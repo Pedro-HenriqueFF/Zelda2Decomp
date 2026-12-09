@@ -784,7 +784,111 @@ c6ef_store:
         .byte $C1, $BF, $C1, $7F, $C3, $FF, $C7, $FF
         .byte $E0, $03, $F0, $03, $F8, $03, $FC, $03
         .byte $FE, $83, $FF, $C3, $FF, $E3, $FF, $FF
-.incbin "build/rom.nes", $1C010 + $755, $381B
+; --- Hand asm: $C755 screen-record interpreter ($C755-$C818).
+        lda #$00
+        sta $010A
+        sta $010B
+        sta $0717
+        ldy #$02
+        lda ($D4),y
+        and #$0F
+        sta $0731
+        lda ($D4),y
+        and #$80
+        sta $0486
+        lda ($D4),y
+        and #$70
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $010C
+        lda #$04
+        sta $072F
+        jsr $C819
+        ldy #$00
+        lda ($D4),y
+        sta $072E
+c755_78a:
+        ldy $072F
+c755_78d:
+        lda ($D4),y
+        sta $0730
+        jsr $C95C
+c755_795:
+        lda $010B
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $0717
+        jsr $C947
+        lda $010A
+        cmp $010B
+        beq c755_7c6
+        bpl c755_7f0
+        iny
+        lda ($D4),y
+        cmp #$0F
+        bne c755_7b4
+        iny
+c755_7b4:
+        iny
+        cpy $072E
+        bcc c755_78d
+        dey
+        lda ($D4),y
+        cmp #$0F
+        bne c755_7c2
+        dey
+c755_7c2:
+        dey
+        jmp $C7F0
+c755_7c6:
+        lda $0730
+        and #$F0
+        cmp #$D0
+        bne c755_7e2
+        iny
+        lda ($D4),y
+        pha
+        and #$0F
+        sta $0731
+        pla
+        and #$80
+        sta $0486
+        iny
+        jmp $C7F0
+c755_7e2:
+        cpy $072E
+        bcs c755_7f0
+        iny
+        lda ($D4),y
+        cmp #$0F
+        bne c755_7ef
+        iny
+c755_7ef:
+        iny
+c755_7f0:
+        sty $072F
+        lda $010B
+        and #$0F
+        sta $0A
+        jsr $C82B
+        inc $010B
+        lda $010B
+        cmp #$40
+        beq c755_818
+        lda $010A
+        cmp $010B
+        bpl c755_812
+        jmp $C78A
+c755_812:
+        ldy $072F
+        jmp $C795
+c755_818:
+        rts
+.incbin "build/rom.nes", $1C010 + $819, $3757
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
