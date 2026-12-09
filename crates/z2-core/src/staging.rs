@@ -125,6 +125,7 @@ impl Stager<'_> {
 
     /// `$C82B` tile placement: expand tile_type pattern from `$C735`
     /// via the lookup table at `look_off` into buffer `frame&3`.
+    #[allow(clippy::too_many_arguments)]
     fn place(
         &mut self,
         frame: u8,
@@ -133,6 +134,7 @@ impl Stager<'_> {
         flag486: u8,
         look_off: usize,
         attr: u8,
+        phase1_only: bool,
     ) -> Result<()> {
         let mut y = tile_type.wrapping_mul(2);
         let mut a0 = col;
@@ -168,6 +170,9 @@ impl Stager<'_> {
             if cnt >= 0 {
                 continue;
             }
+            if phase1_only {
+                return Ok(());
+            }
             y = y.wrapping_add(1);
             if y & 1 == 1 {
                 mask = 0xE0;
@@ -180,7 +185,7 @@ impl Stager<'_> {
     }
 
     /// `$C755` main interpreter phase.
-    fn phase755(&mut self) -> Result<()> {
+    fn phase755(&mut self, placement_limit: u8, partial_next: bool) -> Result<()> {
         let len = self.rec_at(0)?;
         let b2 = self.rec_at(2)?;
         let mut a010a: u8 = 0;
@@ -271,8 +276,30 @@ impl Stager<'_> {
                     }
                 }
                 Pc::Place => {
+                    if b010b >= placement_limit {
+                        if partial_next && b010b == placement_limit {
+                            self.place(
+                                b010b >> 4,
+                                b010b & 0x0F,
+                                tile_type,
+                                flag486,
+                                look_off,
+                                attr,
+                                true,
+                            )?;
+                        }
+                        return Ok(());
+                    }
                     y_stored = y;
-                    self.place(b010b >> 4, b010b & 0x0F, tile_type, flag486, look_off, attr)?;
+                    self.place(
+                        b010b >> 4,
+                        b010b & 0x0F,
+                        tile_type,
+                        flag486,
+                        look_off,
+                        attr,
+                        false,
+                    )?;
                     b010b = b010b.wrapping_add(1);
                     if b010b == 0x40 {
                         return Ok(());
@@ -320,7 +347,8 @@ impl Stager<'_> {
     }
 
     /// `$C89D` overlay interpreter phase.
-    fn phase89d(&mut self) -> Result<()> {
+    fn phase89d(&mut self, pair_limit: u8) -> Result<()> {
+        let mut pairs_done: u8 = 0;
         let len = self.rec_at(0)?;
         let mut a010a: u8 = 0;
         let mut y: u8 = 4;
@@ -337,6 +365,9 @@ impl Stager<'_> {
             a010a = a010a.wrapping_add(cmd & 0x0F);
             cmd = (cmd & 0xF0) | (a010a & 0x0F);
             let frame = a010a >> 4;
+            if pairs_done >= pair_limit {
+                return Ok(());
+            }
             if cmd & 0xF0 == 0xD0 {
                 if stored == len {
                     return Ok(());
@@ -406,6 +437,7 @@ impl Stager<'_> {
                 let y2 = cmd.wrapping_add(1);
                 self.put(e + usize::from(y2), 0x4F)?;
             }
+            pairs_done = pairs_done.wrapping_add(1);
             y = stored;
             if y == len {
                 return Ok(());
@@ -423,6 +455,22 @@ impl Stager<'_> {
 /// when `rec[2]&$70 == 0`) before interpretation, exactly as the
 /// hardware setup does. Bytes past `$6340` in `sram` are untouched.
 pub fn build_screen_buffers(record: &[u8], mode0707: u8, sram: &mut [u8]) -> Result<()> {
+    build_screen_buffers_partial(record, mode0707, sram, 64, false, u8::MAX)
+}
+
+/// Partial variant reproducing per-frame snapshots while the
+/// hardware interpreter is still running: stop `$C755` after
+/// `placement_limit` placements and `$C89D` after `pair_limit`
+/// dispatched pairs. Frame-boundary counts for spawn are traced
+/// (placements 11/32/48/64 by frame, pairs 21 then 3).
+pub fn build_screen_buffers_partial(
+    record: &[u8],
+    mode0707: u8,
+    sram: &mut [u8],
+    placement_limit: u8,
+    partial_next: bool,
+    pair_limit: u8,
+) -> Result<()> {
     if mode0707 != 0 {
         return Err(StagingError::UnsupportedMode(mode0707));
     }
@@ -434,8 +482,8 @@ pub fn build_screen_buffers(record: &[u8], mode0707: u8, sram: &mut [u8]) -> Res
         *slot = fill;
     }
     let mut stager = Stager { rec: record, sram };
-    stager.phase755()?;
-    stager.phase89d()
+    stager.phase755(placement_limit, partial_next)?;
+    stager.phase89d(pair_limit)
 }
 
 /// Outcome of `$D082` palette-stream build.
@@ -542,15 +590,16 @@ pub fn build_strip_stream<F: Fn(u16) -> u8>(
                     p03 >>= 1;
                     p03 >>= 1;
                     p03 >>= 1;
+                    p03 >>= 1;
                 }
             } else if col & 1 != 0 {
                 p03 >>= 1;
                 p03 >>= 1;
                 p04 = p04.wrapping_add(1);
             } else {
-                p03 = rol6502(p03, false).0;
-                p03 = rol6502(p03, false).0;
-                p03 = rol6502(p03, false).0;
+                let (v1, c1) = rol6502(p03, false);
+                let (v2, c2) = rol6502(v1, c1);
+                p03 = rol6502(v2, c2).0;
             }
             let slot = attr0471
                 .get_mut(usize::from(y4))
@@ -561,6 +610,15 @@ pub fn build_strip_stream<F: Fn(u16) -> u8>(
     stream[58] = 0xFF;
     Ok(58)
 }
+
+/// Fixed ROM stream at bank7 `$D0D1` (43 bytes): six attribute/tile
+/// blocks then `$4C` jump to the RAM stream at `$0302`. Uploaded
+/// during load stage 9 before the `$96A8`-built RAM stream.
+pub const ROM_STREAM_D0D1: [u8; 43] = [
+    0x20, 0x44, 0x06, 0xe6, 0xda, 0xe0, 0xe2, 0xdc, 0xf6, 0x20, 0x4d, 0x05, 0xe5, 0xe2, 0xdf, 0xde,
+    0xf6, 0x20, 0x5a, 0x04, 0xe7, 0xde, 0xf1, 0xed, 0x20, 0x61, 0x01, 0xc9, 0x20, 0x6d, 0x01, 0xf7,
+    0x20, 0x7a, 0x05, 0xce, 0xd0, 0xd0, 0xd0, 0xd0, 0x4c, 0x02, 0x03,
+];
 
 /// Bank0 `$962E` / `$9641` stream tables for `$96A8`, and the
 /// `$97BB` tail bytes at `$9689` (values + `$968B` addends).
@@ -927,15 +985,16 @@ fn stage9_strip_block(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<()> {
                 p03 >>= 1;
                 p03 >>= 1;
                 p03 >>= 1;
+                p03 >>= 1;
             }
         } else if col_idx & 1 != 0 {
             p03 >>= 1;
             p03 >>= 1;
             p04 = p04.wrapping_add(1);
         } else {
-            p03 = rol6502(p03, false).0;
-            p03 = rol6502(p03, false).0;
-            p03 = rol6502(p03, false).0;
+            let (v1, c1) = rol6502(p03, false);
+            let (v2, c2) = rol6502(v1, c1);
+            p03 = rol6502(v2, c2).0;
         }
         let slot_addr = 0x0471 + u16::from(y4);
         ram_set(ram, slot_addr, ram_get(ram, slot_addr) | p03);
@@ -967,6 +1026,35 @@ fn stage9_call(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<()> {
         _ => {}
     }
     Ok(())
+}
+
+/// `$FD82` attribute upload (called from NMI `$C0C7` when `$07AE`
+/// is set): writes accumulated `$0471[0..7]` to NT attribute
+/// addresses `$071D|3 : lo`, stride 8, clearing `$0471` and
+/// `$07AE`. Returns the (vram_addr, value) writes in order.
+/// `$01 = $C0 + ((($071E&$1F) - $FD80[$0720>>1]) >> 2)`;
+/// `$FD80` table = [03, 01]. Also stores `$0726` to `$03A3`
+/// (hardware `sty $03A3` with Y=`$0726` from the NMI handler;
+/// the strip builder's `$03A3` is re-zeroed each frame anyway).
+pub fn attr_upload_plan(ram: &mut [u8]) -> Vec<(u16, u8)> {
+    let mut out = Vec::new();
+    if ram_get(ram, 0x7AE) == 0 {
+        return out;
+    }
+    let x = (ram_get(ram, 0x720) >> 1) as usize;
+    let table = [0x03u8, 0x01];
+    let diff = (ram_get(ram, 0x71E) & 0x1F).wrapping_sub(table[x.min(1)]);
+    let mut lo = 0xC0u8.wrapping_add(diff >> 2);
+    let hi = ram_get(ram, 0x71D) | 0x03;
+    ram_set(ram, 0x7AE, 0);
+    for i in 0..7u16 {
+        lo = lo.wrapping_add(8);
+        let v = ram_get(ram, 0x0471 + i);
+        out.push(((u16::from(hi) << 8) | u16::from(lo), v));
+        ram_set(ram, 0x0471 + i, 0);
+    }
+    ram_set(ram, 0x3A3, ram_get(ram, 0x726));
+    out
 }
 
 /// Outcome of one `$D120` stage-9 frame loop.
@@ -1211,7 +1299,7 @@ mod tests {
         assert_eq!(stream[58], 0xFF);
         assert_eq!(
             &attr[..8],
-            &[0x20, 0x30, 0x10, 0x10, 0x10, 0x30, 0x00, 0x00]
+            &[0x22, 0x33, 0x11, 0x11, 0x11, 0x31, 0x03, 0x00]
         );
     }
 
@@ -1397,6 +1485,31 @@ mod tests {
         }
         assert!(advanced_at.is_some());
         assert_eq!(ram[0x736], 10);
+    }
+
+    #[test]
+    fn attr_upload_plan_matches_f595_probe() {
+        let mut ram = [0u8; 0x800];
+        ram[0x7AE] = 1;
+        ram[0x720] = 1;
+        ram[0x71E] = 0x97;
+        ram[0x71D] = 0x20;
+        ram[0x471..0x471 + 7].copy_from_slice(&[0xAA, 0xBB, 0x99, 0x99, 0x99, 0xF9, 0x0F]);
+        let plan = attr_upload_plan(&mut ram);
+        assert_eq!(
+            plan,
+            vec![
+                (0x23CD, 0xAA),
+                (0x23D5, 0xBB),
+                (0x23DD, 0x99),
+                (0x23E5, 0x99),
+                (0x23ED, 0x99),
+                (0x23F5, 0xF9),
+                (0x23FD, 0x0F),
+            ]
+        );
+        assert_eq!(ram[0x7AE], 0);
+        assert!(ram[0x471..0x471 + 7].iter().all(|&b| b == 0));
     }
 
     #[test]

@@ -92,6 +92,7 @@ fn main() -> Result<(), String> {
     let mut input: u8 = 0;
     let mut sidx = 0usize;
     let mut prev_pc: u16 = 0;
+    let mut last736: u8 = 0;
     let mut cur_frame = 0u64;
     let mut writers: BTreeMap<u16, u8> = BTreeMap::new();
     let mut wcount = 0usize;
@@ -195,6 +196,16 @@ fn main() -> Result<(), String> {
                 r.bus.ram_byte(1)
             );
         }
+        if frame >= from && [0xd0fc, 0xd082, 0xd120].contains(&pc) && prev_pc != pc {
+            println!(
+                "f{} ENTRY {:#06x} from {:#06x} $0736={} $0725={}",
+                frame,
+                pc,
+                prev_pc,
+                r.bus.ram_byte(0x736),
+                r.bus.ram_byte(0x725)
+            );
+        }
         if frame >= from && pc == 0xfed0 && prev_pc != 0xfed0 {
             let desc: Vec<String> = (0..13)
                 .map(|i| format!("{:02x}", r.bus.ram_byte(0x464 + i)))
@@ -224,7 +235,25 @@ fn main() -> Result<(), String> {
         }
         prev_pc = pc;
         let cycles = r.cpu.step(&mut r.bus).map_err(|e| e.to_string())?;
+        if frame >= from {
+            let s736 = r.bus.ram_byte(0x736);
+            if s736 != last736 {
+                println!(
+                    "f{} STAGE ${:x}->${:x} pc={:#06x} $0725={} $0722={}",
+                    frame,
+                    last736,
+                    s736,
+                    pc,
+                    r.bus.ram_byte(0x725),
+                    r.bus.ram_byte(0x722)
+                );
+                last736 = s736;
+            }
+        }
         for (addr, _val) in r.bus.write_watch_log.drain(..) {
+            if frame >= from && whi.wrapping_sub(wlo) <= 32 {
+                println!("f{frame} W pc={pc:#06x} ${addr:04x}={_val:#04x}");
+            }
             writers
                 .entry(pc)
                 .or_insert_with(|| r.bus.mapper.prg_bank_reg());

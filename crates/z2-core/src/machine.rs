@@ -317,8 +317,9 @@ impl Machine {
 
     /// $D2EC stream upload engine (ported from bank7 disassembly):
     /// blocks of [addr_hi, addr_lo, ctrl, data...] where ctrl bit7 =
-    /// increment-32, bits5-0 = count (0 = 256). $FF ends the stream,
-    /// $4C jumps to a new stream pointer (lo,hi follows). Each block
+    /// increment-32, bit6 = RLE (repeat the single data byte count
+    /// times), bits5-0 = count (0 = 256). $FF ends the stream, $4C
+    /// jumps to a new stream pointer (lo,hi follows). Each block
     /// resets the $2005/$2006 toggle via a $2002 read and rewrites
     /// $2000 bit2 from ctrl bit7 (other bits from current control).
     pub fn upload_stream(&mut self, mut ptr: u16, read: &dyn Fn(u16) -> u8) {
@@ -343,10 +344,19 @@ impl Machine {
             let count = ctrl & 0x3f;
             let n = if count == 0 { 256 } else { usize::from(count) };
             let mut data_ptr = ptr.wrapping_add(3);
-            for _ in 0..n {
+            if ctrl & 0x40 != 0 {
+                // RLE: one data byte repeated n times.
                 let v = read(data_ptr);
-                self.write_data(v);
+                for _ in 0..n {
+                    self.write_data(v);
+                }
                 data_ptr = data_ptr.wrapping_add(1);
+            } else {
+                for _ in 0..n {
+                    let v = read(data_ptr);
+                    self.write_data(v);
+                    data_ptr = data_ptr.wrapping_add(1);
+                }
             }
             ptr = data_ptr;
         }
@@ -408,6 +418,19 @@ mod tests {
         m.upload_stream(0x9000, &|a| mem[usize::from(a)]);
         assert_eq!(m.vram_read(0x2000), 0);
         assert_eq!(m.vram_read(0x20ff), 255);
+    }
+
+    #[test]
+    fn upload_stream_rle_repeats_single_byte() {
+        // Block $2000 ctrl $43 (RLE, count 3) data $AB, then $FF.
+        let mut mem = vec![0u8; 0x10000];
+        mem[0x8000..0x8005].copy_from_slice(&[0x20, 0x00, 0x43, 0xAB, 0xFF]);
+        let mut m = Machine::new(vec![0; 0x2000]);
+        m.upload_stream(0x8000, &|a| mem[usize::from(a)]);
+        assert_eq!(m.vram_read(0x2000), 0xAB);
+        assert_eq!(m.vram_read(0x2001), 0xAB);
+        assert_eq!(m.vram_read(0x2002), 0xAB);
+        assert_eq!(m.vram_read(0x2003), 0x00);
     }
 
     #[test]

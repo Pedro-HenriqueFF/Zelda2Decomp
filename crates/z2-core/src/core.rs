@@ -748,6 +748,7 @@ impl Core {
             Screen::Gameplay => {
                 let rel = self.frame - self.press3_frame;
                 self.render_gameplay(rel, false);
+                self.gameplay_load_builders(rel);
                 self.apply_gameplay_diffs(rel);
                 if rel >= 241 {
                     self.jump_physics_post_render(input);
@@ -793,6 +794,164 @@ impl Core {
             || input.pressed(BUTTON_RIGHT);
         self.frame += 1;
         &self.m.framebuffer
+    }
+
+    /// Load-phase stream builders (post-render, replacing the
+    /// corresponding NT/SRAM/palette diffs): screen buffers at
+    /// rel124 (`$C4CB` setup), palette stream rel132 (`$D082`),
+    /// initial stream rel133 (`$D0FC` ROM stream + `$96A8`), and
+    /// per-frame strip streams rel134-165 (`$9A04` stage 9).
+    fn gameplay_load_builders(&mut self, rel: u64) {
+        use crate::staging;
+        match rel {
+            125 => {
+                let _ = staging::build_screen_buffers_partial(
+                    &staging::SPAWN_RECORD,
+                    0,
+                    &mut self.m.sram,
+                    32,
+                    true,
+                    0,
+                );
+            }
+            126 => {
+                let _ = staging::build_screen_buffers_partial(
+                    &staging::SPAWN_RECORD,
+                    0,
+                    &mut self.m.sram,
+                    55,
+                    true,
+                    0,
+                );
+            }
+            127 => {
+                let _ = staging::build_screen_buffers_partial(
+                    &staging::SPAWN_RECORD,
+                    0,
+                    &mut self.m.sram,
+                    64,
+                    false,
+                    21,
+                );
+            }
+            128 => {
+                let _ = staging::build_screen_buffers_partial(
+                    &staging::SPAWN_RECORD,
+                    0,
+                    &mut self.m.sram,
+                    64,
+                    false,
+                    u8::MAX,
+                );
+            }
+            124 => {
+                // Load-init state (traced writes: bank5 $B916 template
+                // into $0777-$0785, $CB23 $0773/$0774=$7F, bank0
+                // $A07B/$A081 $0770=0/$0771=$32; $C5F9 tail
+                // $071B/$0720/$0740/$0722 + $697B-derived $0732-$0735).
+                let state: [u8; 22] = [
+                    0, 50, 0, 127, 127, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0,
+                ];
+                self.m.ram[0x770..0x770 + 22].copy_from_slice(&state);
+                self.m.ram[0x720] = 1;
+                self.m.ram[0x71B] = 3;
+                self.m.ram[0x734] = 10;
+                self.m.ram[0x735] = 10;
+                self.m.ram[0x740] = 0;
+                self.m.ram[0x722] = 15;
+                self.m.ram[0x736] = 9;
+                self.m.ram[0x3A3] = 0;
+                let _ = staging::build_screen_buffers_partial(
+                    &staging::SPAWN_RECORD,
+                    0,
+                    &mut self.m.sram,
+                    10,
+                    true,
+                    0,
+                );
+            }
+            132 => {
+                if let Ok(out) =
+                    staging::build_palette_stream(&self.m.sram, &mut self.m.ram[0x300..])
+                {
+                    if let Some(v) = out.ff_replacement {
+                        self.m.ram[0x751] = v;
+                    }
+                }
+                let mut page = [0u8; 256];
+                page.copy_from_slice(&self.m.ram[0x300..0x400]);
+                self.m.upload_stream(0x0302, &|a: u16| {
+                    page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+                });
+            }
+            133 => {
+                self.m.ram[0x301] = 0;
+                let _ = staging::build_initial_stream(&mut self.m.ram);
+                let mut page = [0u8; 256];
+                page.copy_from_slice(&self.m.ram[0x300..0x400]);
+                let rom = staging::ROM_STREAM_D0D1;
+                // ROM stream only: stop at the $4C jump ($D0F9) by
+                // returning $FF there (golden snapshot catches the
+                // following RAM-stream upload mid-block, see below).
+                self.m.upload_stream(0xD0D1, &|a: u16| {
+                    if a == 0xD0F9 {
+                        0xFF
+                    } else if a >= 0xC000 {
+                        rom.get(usize::from(a - 0xD0D1)).copied().unwrap_or(0)
+                    } else {
+                        page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+                    }
+                });
+                // RAM stream truncated: $206E block ctrl -> 11 bytes,
+                // terminator at its 12th data byte (stream index 36);
+                // the remaining 5 bytes upload at rel134.
+                let mut trunc = page;
+                trunc[26] = 0x0B;
+                trunc[38] = 0xFF;
+                self.m.upload_stream(0x0302, &|a: u16| {
+                    trunc[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+                });
+            }
+            134 => {
+                // Remainder of the $206E block (5 bytes at $2079).
+                let mut page = [0u8; 256];
+                page.copy_from_slice(&self.m.ram[0x300..0x400]);
+                let tail = [
+                    0x20, 0x79, 0x05, page[0x26], page[0x27], page[0x28], page[0x29], page[0x2A],
+                    0xFF,
+                ];
+                self.m.upload_stream(0x2000, &|a: u16| {
+                    tail.get(usize::from(a.wrapping_sub(0x2000)))
+                        .copied()
+                        .unwrap_or(0xFF)
+                });
+                self.stage9_upload_frame();
+            }
+            135..=165 => {
+                self.stage9_upload_frame();
+            }
+            _ => {}
+        }
+    }
+
+    /// One stage-9 frame: `$03A3` stream-length reset (NMI handler
+    /// writes it after each upload), driver frame, `$03A4` upload.
+    fn stage9_upload_frame(&mut self) {
+        use crate::staging;
+        self.m.ram[0x3A3] = 0;
+        let bank1: &[u8] = &self.prg[16384..32768];
+        let _ = staging::stage9_frame(&mut self.m.ram, &self.m.sram, bank1);
+        // NMI attr upload ($C0C7->$FD82) when $07AE was set by the
+        // $0740==0 dispatch this frame.
+        let plan = staging::attr_upload_plan(&mut self.m.ram);
+        for (addr, val) in plan {
+            self.m.vram_write(addr, val);
+        }
+        let mut page = [0u8; 256];
+        page.copy_from_slice(&self.m.ram[0x300..0x400]);
+        self.m.upload_stream(0x03A4, &|a: u16| {
+            page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+        });
     }
 
     fn apply_gameplay_diffs(&mut self, rel: u64) {

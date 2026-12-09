@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 63 passing (z2-core 25 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 65 passing (z2-core 27 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -58,6 +58,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Load stream builders: $D082 palette + $9AEA/$FED0 strip builder | done | write-watch trace (bus.watch + trace_stream example); Python sim exact 52/52 stream bytes (f594+f595); Rust ports in staging.rs with probe-vector tests; $96A8 initial builder + $0736 stage machine next |
 | $96A8 initial-stream builder (bank0) | done | Python sim exact 42/42 stream bytes + $02F8 tail + registers vs probe f593 (two $D0FC passes $074F=$80/$40, $A5A4 divider); Rust port build_initial_stream + probe test; $9A04 stage-9 driver mapped next |
 | $9A04 stage-9 driver + $D120 loop | done | staging.rs stage9_frame: $0740 dispatch (desc $9A77/$9A89, strip $9AB8, scroll $9A30, $9B13 flag), $0722 countdown advances $0736; probe-exact f594/f595 streams+state, advance after countdown; load-path wiring next |
+| Load path wired in z2-core (spawn) | done* | core.rs gameplay_load_builders: buffers (progressive 10+1/32+1/55+1 placements), palette $D082, initial $96A8+ROM $D0D1 (mid-block split upload), stage9 frames + $FD82 attr upload; 3889 load diffs removed; next_screen golden PASSES; FCEUX steady frames NT/SRAM/PAL exact (f650/700/2000/2300); *NT rel124/130 clear uploads + walk diffs remain (see Limitations) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -85,11 +86,12 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   palette (ported), bank0 `$96A8` initial stream (ported), bank0
   `$9AEA`+`$FED0` strip builder (ported), `$9A04` stage-9 driver
   (ported: desc copy, strip blocks, scroll counters, $0740/$0722
-  cycle). Remaining: `$0770` state construction (bank5 load-file
-  path), `$D0FC`/`$D120` call-site sequencing ($0725=7 ROM stream,
-  CHR switches, enemy loop $D625 skipped in driver), `$0736`
-  stage-machine wiring into the port load path, `$C4CB`
-  record-selection for other screens (load NT diffs still in use).
+  cycle), `$FD82` attr upload (ported). Remaining: `$0770` state
+  construction is traced-values init in core.rs (generic bank5
+  $B916/$CB23/$A07B construction later), `$D625` enemy loop skipped
+  in driver, NT clear uploads at rel124/130/131 (stale-stream stages
+  18/19/21) + walk scroll/enemy diffs still asset-driven, `$C4CB`
+  record-selection for other screens.
 - **Gameplay movement is diff/series-driven:** load phases, walk scrolling and
   enemy sprites in `z2-core` come from trace-derived per-frame diffs and scroll
   series (assets.rs provenance), not yet routine ports. Link world physics
@@ -99,8 +101,9 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   NMI handler (`$C0D9`) calls `$D2EC` every frame with ptr from `$C03D`
   table by `$0725` (RAM buffers e.g. `$0302` staged by `$C4CB` setups from
   ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
-  Interpreters since ported (see staging bullet). Next: buffer→stream
-  builder + $C4CB selection tables to retire load NT diffs.
+  Interpreters+builders since ported and wired for spawn load
+  (see staging bullet). Next: $0770 generic construction, NT clear
+  uploads (rel124/130), walk/enemy routine ports, $C4CB selection.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
