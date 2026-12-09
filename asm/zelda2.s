@@ -1551,7 +1551,180 @@ cd0f:
         .byte $09, $0A, $0A, $0A, $0A, $0B, $0C, $06
         .byte $00, $10, $20, $20, $30, $30, $30, $30
         .byte $40, $50, $60
-.incbin "build/rom.nes", $1C010 + $D40, $3230
+; --- Hand asm: $CD40 boot-copy head + palette variant.
+        ldy $0707
+        lda $C4B7,y
+        cmp #$01
+        bne cd40_59
+        ldy $0706
+        beq cd40_59
+        dey
+        bne cd40_57
+        ldy $070A
+        beq cd40_59
+cd40_57:
+        lda #$02
+cd40_59:
+        sta $0769
+        jsr $FFCC
+        lda $0769
+        ldy $0707
+        cpy #$03
+        bcc cd40_78
+        lda $0706
+        asl a
+        asl a
+        adc $056C
+        tay
+        lda $CD2A,y
+        sta $070B
+cd40_78:
+        asl a
+        sta $076E
+        ldy $0707
+        bne cd40_8a
+        lda $0706
+        cmp #$01
+        bne cd40_8a
+        ldy #$04
+cd40_8a:
+        lda $C4BD,y
+        tay
+        lda $CD23,y
+        sta $00
+        lda $CD24,y
+        sta $01
+        ldy #$00
+cd40_9a:
+        lda $88A0,y
+        sta $7000,y
+        iny
+        bne cd40_9a
+cd40_a3:
+        lda $89A0,y
+        sta $7100,y
+        iny
+        bne cd40_a3
+cd40_ac:
+        lda $8AA0,y
+        sta $7200,y
+        iny
+        bne cd40_ac
+cd40_b5:
+        lda $8BA0,y
+        sta $7300,y
+        iny
+        bne cd40_b5
+        ldx $0706
+        lda $CD27,x
+        tax
+        lda $8508,x
+        sta $02
+        lda $8509,x
+        sta $03
+cd40_cf:
+        lda ($02),y
+        sta $7C00,y
+        iny
+        bne cd40_cf
+        inc $03
+cd40_d9:
+        lda ($02),y
+        sta $7D00,y
+        iny
+        bne cd40_d9
+        inc $03
+cd40_e3:
+        lda ($02),y
+        sta $7E00,y
+        iny
+        bne cd40_e3
+        inc $03
+cd40_ed:
+        lda ($02),y
+        sta $7F00,y
+        iny
+        bpl cd40_ed
+        ldy #$00
+cd40_f7:
+        lda ($00),y
+        sta $6A00,y
+        iny
+        bne cd40_f7
+        inc $01
+cd40_e01:
+        lda ($00),y
+        sta $6B00,y
+        iny
+        bne cd40_e01
+        inc $01
+cd40_e0b:
+        lda ($00),y
+        sta $6C00,y
+        iny
+        cpy #$58
+        bne cd40_e0b
+        ldy #$00
+cd40_e17:
+        lda $800E,y
+        sta $7919,y
+        iny
+        cpy #$E0
+        bcc cd40_e17
+        lda $0707
+        cmp #$03
+        bcc cd40_end
+        lda $0706
+        asl a
+        asl a
+        adc $056C
+        tay
+        lda $CD35,y
+        tay
+        cmp #$60
+        beq cd40_e63
+        pha
+        pha
+        ldx #$00
+cd40_e3e:
+        lda $8470,y
+        sta $7919,x
+        iny
+        inx
+        cpx #$10
+        bcc cd40_e3e
+        pla
+        tay
+cd40_e4c:
+        lda $BF00,y
+        sta $7919,x
+        iny
+        inx
+        tya
+        and #$0F
+        bne cd40_e4c
+        tya
+        sec
+        sbc #$10
+        tay
+        cpx #$80
+        bcc cd40_e4c
+        pla
+cd40_e63:
+        lsr a
+        lsr a
+        tay
+        ldx #$00
+cd40_e68:
+        lda $84D8,y
+        sta $79C5,x
+        sta $79D5,x
+        iny
+        inx
+        cpx #$04
+        bcc cd40_e68
+cd40_end:
+.incbin "build/rom.nes", $1C010 + $E77, $30F9
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
