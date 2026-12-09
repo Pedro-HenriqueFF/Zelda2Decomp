@@ -1,0 +1,66 @@
+# Zelda II decomp → native Rust port
+
+Goal: staged, proven equivalence to the ROM below — not "looks/plays the same".
+A: matching 6502 disassembly reassembling byte-identical. B: Rust core producing
+identical per-frame state (RAM/SRAM, VRAM/OAM/palette, PPU regs/scroll, APU regs,
+framebuffer) for identical inputs. Never claim B beyond traced scenarios in STATUS.
+
+## Source of truth
+- ROM SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`
+  (MD5 `764d36fa8a2450834da5e8194281035a`). iNES MMC1, 128K PRG + 128K CHR.
+- Never commit `*.nes`, savestates, or ROM-derived dumps (.gitignore covers them).
+  Commit hashes/addresses/labels only. Never edit the ROM binary.
+- Public disasm/labels are LEADS only. A claim is trusted only with: ROM byte at
+  bank+address, OR a trace frame, OR byte-identical rebuild. If sources conflict, ROM wins.
+
+## Layout (Phase 0 created these paths; if a path/command is missing, create it in the current unit)
+- `asm/`          ca65 matching disassembly; builds a ROM, SHA256 must equal the original.
+- `crates/z2-core` pure deterministic simulation. NO wgpu/winit/IO/GPU. Input → state+framebuffer.
+- `crates/z2-nes`  headless reference (6502/MMC1/PPU-state) generating/verifying traces from the ROM.
+- `crates/z2-app`  wgpu+winit window. Presentation only; must not influence simulation.
+- `docs/STATUS.md` work ledger (unit, bank/addr, state, evidence, next). `docs/MAP.md` labels/RAM map.
+- `tools/`         extraction/trace scripts. Golden tests store hashes, not ROM bytes.
+
+## Commands
+- `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings`
+- `cargo test --workspace`
+- `cargo test -p z2-core --test golden <name>`   # single trace test
+- `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
+- Update this file in the same commit when commands/layout change.
+
+## Autonomous loop ("continue" = next unit in STATUS.md; don't ask per routine)
+1. Read this file + STATUS + git log/status; run baseline checks above.
+2. Pick ONE smallest unverified unit (one routine/table/screen/mechanic, one session).
+3. Hypothesize from leads → verify vs ROM bytes/bank mapping → implement smallest increment.
+4. Prove gate A (asm) and/or B (traces) for that unit; zero tolerance for diffs.
+5. Update STATUS.md + MAP.md in the SAME commit as the code. Commit per verified unit.
+6. If blocked after 2 evidence-based hypotheses, log blocker+evidence in STATUS, move on.
+   Ask the user only if the oracle is ambiguous, sources conflict irreconcilably, or scope must change.
+7. End with: unit done, evidence (addrs/trace ids), coverage change, next unit.
+
+Done = code + passing gate + ledger updated + committed. No manual playtest is a gate.
+
+## Decomp / hardware rules
+- MMC1: 16K PRG switchable `$8000-$BFFF`, last bank fixed `$C000-$FFFF`; CHR 4K/8K banking;
+  mirroring/PRG mode from the MMC1 control register, NOT the iNES header. SRAM `$6000-$7FFF`.
+  Address ≠ file offset without bank translation — always record bank+CPU addr.
+- Keep original addresses/banks in labels (e.g. `Bank3_B800_Name`) until a name is verified.
+- Byte-identical skeleton first: untouched banks assembled via `.incbin` of the local ROM
+  (gitignored) so gate A never drifts as routines are replaced with real asm.
+
+## Rust safety & determinism
+- `#![forbid(unsafe_code)]` in our crates. No unwrap/expect/panic on ROM/game data — return errors.
+- 6502 semantics explicit: `wrapping_*` arithmetic (debug/release must never differ).
+- No wall-clock, HashMap iteration order, or GPU state may affect simulation. Fixed timestep,
+  joypad sampled once per frame as the original does. Original RNG algorithm, never invent one.
+- Core runs fully headless. Tests never go through a wgpu window/screenshot.
+
+## Testing rules
+- Golden traces: fixed joypad-per-frame input scripts; compare per frame — first diff
+  (frame, input, expected vs actual digest) is the bug report. Zero tolerance. See docs/GOLDEN.md.
+- Never "fix" a failing golden by regenerating it without a root-cause note in STATUS.
+- Track coverage in STATUS. Untested = unverified; claims must name their trace/asm evidence.
+
+## Mods (later, after vanilla equivalence)
+- Vanilla is default; golden tests always run with mods disabled. Mod hooks live outside
+  the proven-equal path and must not break gates A/B.

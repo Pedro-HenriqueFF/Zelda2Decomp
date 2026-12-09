@@ -1,0 +1,12 @@
+# Original ROM and derived dumps — never commit (local reference only)
+*.nes
+*.sav
+*.state
+*.sram
+trace-raw/
+tools/cc65/
+build/
+asm/build/
+target/
+.DS_Store
+*.pdb
