@@ -69,6 +69,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | $C690 scroll params + $7000 boot-copy chunk | done | staging::{compute_scroll_params,boot_copy_enemy_table} wired (rel124/rel5); probe-value tests; rel124 $697x diffs + rel5 $7000 diffs removed; *$7C00/$6A00/$CE17 chunks + enemy dispatch bodies pending |
 | Boot-copy chunks 2-3 (progressive) | done | staging::boot_copy_chunk rel5-8 ($7C00 type pages 896B BPL-last-page, $6A00 ptr pages via $CD23, palette $800E->$7919, $6D00 673B from $9400); diffs removed rel5-8 ranges; golden green. *mode>=3 palette variant + enemy dispatch bodies pending |
 | Screen39 transition load wired (rel846-889) | done* | Two-pass builders (extra $8C54 + main $8D21, $C5DA tail staged buf0-1+buf2half/full), palette rot64, initial split upload, stage9 frames; ~3.7k diffs removed (PAL rel856 diffs kept: hardware writes on top of builder palette); golden green. *walk rel890+ still diffs (chain window ends rel507) |
+| Walk chain extended to screen39 walk (rel890-988) | done | walk_chain wired rel890-988 + render override + sprite X (rel891+); order per traced RAM series velocity→integrate→walk_scroll→sprite-capture; $D1=0 entry write at rel891 (f1351 traced, walk_scroll early-out, scroll $0100 all walk); $CC=relx per frame; render_next = frame-end scroll (uniform). next_screen golden PASSES full 2400f; FCEUX f1400-1449 NT/SRAM/PAL exact (diverges f1450 = post-rel988 transition, next unit) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -111,11 +112,16 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   table by `$0725` (RAM buffers e.g. `$0302` staged by `$C4CB` setups from
   ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
   Interpreters+builders since ported and wired for spawn load;
-  walk chain now drives render scroll rel166-507 + Link sprite X
-  + Y integrator (jump arc retired); enemy spawn-check wired;
-  $C690 + boot-copy chunks wired (rel5-8). Next: enemy type
-  dispatch bodies, transitions beyond rel507, $C4CB selection
-  for other screens, palette variant for mode>=3.
+  walk chain now drives render scroll rel166-507 and rel890-988
+  (screen39 walk) + Link sprite X/Y integrator (jump arc retired);
+  hardware order velocity→integrate($14 same-frame)→walk_scroll→
+  sprite capture; screen39 entry traced $D1 2->0 at f1351 (so
+  walk_scroll early-outs; scroll stays $0100 all walk) and $CC=relx
+  each frame; enemy spawn-check wired; $C690 + boot-copy chunks
+  wired (rel5-8). FCEUX steady screen39-walk frames f1400-1449
+  NT/SRAM/PAL exact. Next: post-rel988 transition (f1450+),
+  enemy type dispatch bodies, $C4CB selection for other screens,
+  palette variant for mode>=3.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;

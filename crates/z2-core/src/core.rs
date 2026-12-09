@@ -55,8 +55,8 @@ pub struct Core {
     pending_select: bool,
     y_q: i32,
     render_next_scroll16: u16,
-    scroll_before16: u16,
     link_moving: bool,
+    link_sx: [u8; 4],
     prev2_a: bool,
     prev_input_bits: u8,
     resume_at: u64,
@@ -94,8 +94,8 @@ impl Core {
             pending_select: false,
             y_q: 176,
             render_next_scroll16: 0,
-            scroll_before16: 0,
             link_moving: false,
+            link_sx: [0; 4],
             prev_input_bits: 0,
             resume_at: 0,
             held_flag: false,
@@ -272,7 +272,7 @@ impl Core {
         // Walk window rel166-507: computed scroll from the ported
         // accumulator state ($072A:$072C 16-bit, $FD fine) instead
         // of the asset series (validated vs probe 342/342 frames).
-        let (t, fine_x) = if !paused && (166..=507).contains(&rel) {
+        let (t, fine_x) = if !paused && ((166..=507).contains(&rel) || (890..=988).contains(&rel)) {
             let scroll16 = self.render_next_scroll16;
             let coarse_x = (scroll16 >> 3) & 31;
             let coarse_y = u16::from(self.m.ram[0xFC] >> 3) & 31;
@@ -764,11 +764,11 @@ impl Core {
                 let rel = self.frame - self.press3_frame;
                 self.render_gameplay(rel, false);
                 self.gameplay_load_builders(rel);
-                if (166..=507).contains(&rel) {
+                if (166..=507).contains(&rel) || (890..=988).contains(&rel) {
                     self.walk_chain(input, rel);
                 }
                 self.apply_gameplay_diffs(rel);
-                if (167..=507).contains(&rel) {
+                if (167..=507).contains(&rel) || (891..=988).contains(&rel) {
                     self.link_sprite_x();
                 }
                 if rel >= 241 {
@@ -1226,20 +1226,30 @@ impl Core {
     fn walk_chain(&mut self, input: Input, rel: u64) {
         use crate::staging;
         // Render uses previous frame-end scroll state (asset lag).
-        self.scroll_before16 = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
-        if rel == 166 {
-            // Stage-11 entry writes traced at $8D39 (f626): $072A=1
-            // and object frac accumulators zeroed ($03D6 overlaps
+        if rel == 166 || rel == 890 {
+            // Stage-11 entry writes traced at $8D39 (f626/f1350):
+            // $072A=1 and frac accumulators zeroed ($03D6 overlaps
             // the strip-stream page, left as stream data by load).
             self.m.ram[0x72A] = 1;
             self.m.ram[0x3D6] = 0;
             self.m.ram[0x3E6] = 0;
         }
+        // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
+        // placement $CC=112): walk_scroll early-outs all walk long.
+        if rel == 891 {
+            self.m.ram[0xD1] = 0;
+        }
         // Velocity input lags one frame (joypad store lag, traced:
         // Right at f700 ramps velocity at f701).
         let _ = input;
         self.m.ram[0x742] = if self.prev_input_bits & 1 != 0 { 1 } else { 0 };
-        staging::link_velocity_step(&mut self.m.ram);
+        // Velocity ramp starts two frames after screen39 entry
+        // (traced $70 series); spawn entry ramps immediately.
+        // Integrate below uses the post-ramp velocity (traced:
+        // f701 frac accumulator uses vel=2 on the ramp frame).
+        if rel != 890 && rel != 891 {
+            staging::link_velocity_step(&mut self.m.ram);
+        }
         self.link_moving = self.m.ram[0x70] != 0;
         if self.m.ram[0x752] == 0 {
             let d = staging::integrate_x(&mut self.m.ram, 0);
@@ -1251,10 +1261,9 @@ impl Core {
         } else if self.m.ram[0x70] != 0 {
             self.m.ram[0x5F] = 1;
         }
-        // Jump manager ($94C5 + $952D Y-update): $0741 edge from
-        // current A press; A-held for frac select lags one frame.
-        // $0741 edge lags one frame (input routine $95D5 writes it
-        // the frame after the press, manager consumes same frame).
+        // Jump manager ($94C5 + $952D Y-update): $0741 edge lags
+        // one frame (input routine $95D5 writes it the frame after
+        // the press, manager consumes same frame).
         self.m.ram[0x741] = if self.prev_a && !self.prev2_a {
             0x80
         } else {
@@ -1263,17 +1272,28 @@ impl Core {
         self.prev2_a = self.prev_a;
         let ground_contact = i32::from(self.m.ram[0x29]) >= self.y_q;
         staging::link_y_update(&mut self.m.ram, ground_contact, self.prev_a);
+        // Walk scroll consumes this frame's integrate delta $14
+        // (traced: scroll advances on the same frame $4D/$14 do).
         staging::walk_scroll_step(&mut self.m.ram, &self.m.sram);
-        // Sub-frame phase (golden-verified): accumulation lands
-        // before next frame's line-32 split iff this chain ended
-        // at $0740==0 (or is the stage-11 entry frame); otherwise
-        // the render keeps the pre-chain scroll state.
-        let after = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
-        self.render_next_scroll16 = if rel == 166 || self.m.ram[0x740] == 0 {
-            after
-        } else {
-            self.scroll_before16
-        };
+        // Sprite builder runs after integrate+walk_scroll: capture
+        // X from post-integrate world / post-scroll positions.
+        {
+            let world = (u16::from(self.m.ram[0x3B]) << 8) | u16::from(self.m.ram[0x4D]);
+            let scroll = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
+            let relx = (world.wrapping_sub(scroll) & 0xFF) as u8;
+            // $CC = relx (traced: equals $4D-scroll_lo each frame).
+            self.m.ram[0xCC] = relx;
+            let extra: u8 = if self.link_moving { 8 } else { 0 };
+            self.link_sx = [
+                relx.wrapping_add(extra),
+                relx.wrapping_add(8).wrapping_add(extra),
+                relx.wrapping_add(extra),
+                relx.wrapping_add(8).wrapping_add(extra),
+            ];
+        }
+        // Render next frame uses this frame-end scroll state.
+        self.render_next_scroll16 =
+            (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
     }
 
     fn apply_gameplay_diffs(&mut self, rel: u64) {
@@ -1300,12 +1320,8 @@ impl Core {
     /// base +0, entries 3,6 base +8; +8 more while moving).
     /// Runs post-diffs; Y/tile still from diffs + jump physics.
     fn link_sprite_x(&mut self) {
-        let world = (u16::from(self.m.ram[0x3B]) << 8) | u16::from(self.m.ram[0x4D]);
-        let scroll = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
-        let relx = (world.wrapping_sub(scroll) & 0xFF) as u8;
-        let extra: u8 = if self.link_moving { 8 } else { 0 };
-        for (entry, base) in [(2usize, 0u8), (5, 0), (3, 8), (6, 8)] {
-            let x = relx.wrapping_add(base).wrapping_add(extra);
+        for (i, entry) in [2usize, 3, 5, 6].iter().enumerate() {
+            let x = self.link_sx[i];
             self.m.oam[entry * 4 + 3] = x;
             self.m.ram[0x200 + entry * 4 + 3] = x;
         }
