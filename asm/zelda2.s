@@ -453,7 +453,30 @@ c436_store:
         sta $0736
 c446_tail:
         jmp $C3F5
-.incbin "build/rom.nes", $1C010 + $449, $3B27
+; --- Hand asm: $C449 fixed streams + $C4A4 stub + tables.
+; $C449 stream 1 ($3F00/$3F10 x4), $C458 stream 2 ($3F00 x32),
+; $C47C stream 3 ($3F00 x16), $C490 stream 4 ($3F00 x16).
+        .byte $3F, $00, $04, $0F, $30, $12, $16, $3F
+        .byte $10, $04, $0F, $18, $36, $2A, $FF, $3F
+        .byte $00, $20, $0F, $30, $29, $19, $0F, $30
+        .byte $28, $17, $0F, $30, $28, $00, $0F, $30
+        .byte $36, $21, $0F, $18, $36, $2A, $0F, $0F
+        .byte $0F, $0F, $0F, $30, $16, $0F, $0F, $16
+        .byte $27, $30, $FF, $3F, $00, $10, $14, $30
+        .byte $12, $16, $14, $0F, $0F, $0F, $14, $0F
+        .byte $0F, $0F, $14, $0F, $0F, $0F, $FF, $3F
+        .byte $00, $10, $0F, $30, $12, $16, $0F, $07
+        .byte $27, $37, $0F, $07, $16, $30, $0F, $3C
+        .byte $1C, $0C, $FF
+; $C4A4: tail stub.
+        jmp $C722
+; $C4A7/$C4AF overlay tables (rec[1]&$1C indexed, $C5DA tail).
+        .byte $40, $83, $84, $4C, $40, $40, $40, $40
+        .byte $00, $90, $A0, $20, $00, $00, $00, $00
+        .byte $01, $03, $03, $04, $04, $05, $00, $00
+        .byte $00, $00, $02, $00, $23, $85, $00, $A0
+        .byte $A1, $85, $7E, $A0
+.incbin "build/rom.nes", $1C010 + $4CB, $3AA5
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
