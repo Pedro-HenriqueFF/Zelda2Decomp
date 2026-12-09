@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$C3B5`/`$C3E6`/`$C410` | Copy routine (HAND ASM): $6958->$0302 (20B rev), $07A1->$0305 (8B rev), $0314=$0700+$D0, $0501=$70, inc $0738/rts. $C3E6: $0726=0 -> inc tail; else $C3F5 Link placement ($29=$50,$CC=$78,$80=3, halves $9F/$C8/$13/$11/$90) jmp $EC02. $C410 stub by $0738-series (4-word table); $C41E body $075F select -> jmp $C3F5. Gate A PASS. |
 | bank7 `$C38D`/`$C397` | Dispatch stubs (HAND ASM): by $0736 (2-word table $CD19/$C33C) and by $0738-series via $D15C (4-word table $C3A5/$C3B5/$C3E6/$C3ED); $C3A5 body sets $0725=$0C/$0760=0/inc $0726 -> jmp $C3E2. Gate A PASS. |
 | bank7 `$C34F`/`$C364`/`$C388` | $C34F body (HAND ASM): $FFC5/$D293/$AA08, $0700=3, inc counters. $C364 dispatch stub by $0736 (6-word table) with $C378/$C37C/$C382 tails via $C388 (lda #5; jmp $FFCC) to $8B50/$8B69/$8BBF. Gate A PASS. |
 | bank7 `$C31E` | Stage dispatch stub (HAND ASM): jsr $D168, jsr $D385, 12-word inline table; $C33C target (bank5 via $FFCC, $FFB1, $0100=$80, $076C=0). Gate A PASS. |

@@ -380,7 +380,80 @@ c2a5_alt:
         sta $0760
         inc $0726
         jmp $C3E2
-.incbin "build/rom.nes", $1C010 + $3B5, $3BBB
+; --- Hand asm: $C3B5 copy routine + $C3E6/$C410 stubs.
+        lda $076E
+        jsr $FFB1
+        jsr $D266
+        ldy #$13
+copy_loop1:
+        lda $6958,y
+        sta $0302,y
+        dey
+        bpl copy_loop1
+        ldy #$07
+copy_loop2:
+        lda $07A1,y
+        sta $0305,y
+        dey
+        bpl copy_loop2
+        lda $0700
+        clc
+        adc #$D0
+        sta $0314
+        lda #$70
+        sta $0501
+inc_rts:
+        inc $0738
+        rts
+; $C3E6:
+        lda #$00
+        sta $0726
+        beq inc_rts
+        lda $0501
+        bne place_link
+        inc $0736
+place_link:
+        lda #$50
+        sta $29
+        lda #$78
+        sta $CC
+        lda #$03
+        sta $80
+        lsr a
+        sta $9F
+        lsr a
+        sta $C8
+        sta $13
+        sta $11
+        sta $90
+        jmp $EC02
+; $C410: dispatch stub by $0738-series via $D15C.
+        jsr $D15C
+        jsr $D385
+        .byte $A5, $C3, $B5, $C3, $E6, $C3, $1E, $C4
+; $C41E:
+        lda $0501
+        bne c446_tail
+        lda #$02
+        ldy $0707
+        beq c435_asl
+        cpy #$03
+        bcs c436_store
+        ldy $056B
+        cpy #$07
+        bne c436_store
+c435_asl:
+        asl a
+c436_store:
+        sta $075F
+        lda #$01
+        sta $076C
+        sta $076D
+        lda #$07
+        sta $0736
+c446_tail:
+        jmp $C3F5
+.incbin "build/rom.nes", $1C010 + $449, $3B27
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
