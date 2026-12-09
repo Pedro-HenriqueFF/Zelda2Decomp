@@ -317,7 +317,17 @@ c2a5_alt:
         jsr $D385
         .byte $4F, $C3, $E6, $C2, $1E, $C3, $27, $CB
         .byte $64, $C3, $8D, $C3, $10, $C4
-.incbin "build/rom.nes", $1C010 + $2E6, $3C8A
+; --- Hand asm: $C2E6 stage dispatch by $0736 ($D168 index).
+        jsr $D168
+        jsr $D385
+        .byte $40, $CD, $B3, $CC, $49, $81, $F3, $87
+        .byte $2D, $C7, $58, $85, $35, $CB, $A4, $C4
+        .byte $EE, $C6, $3C, $CF, $2F, $C6, $CC, $D3
+        .byte $8A, $C6, $2A, $A8, $EF, $C6, $B7, $8F
+        .byte $4C, $CF, $97, $C3, $3E, $C6, $44, $C6
+        .byte $EE, $C6, $0C, $C7, $FC, $CF, $B1, $81
+        .byte $07, $82
+.incbin "build/rom.nes", $1C010 + $31E, $3C52
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

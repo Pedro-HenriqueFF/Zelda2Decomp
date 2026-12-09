@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$C2E6` | Stage dispatch by $0736 (HAND ASM): jsr $D168 (stage-change detector, returns $0736 in A), jsr $D385, 25-word inline table (idx $0736). $D168/$D174 helpers decoded: cmp+store stage vars ($0736/$0737, $076C/$076D), on change clear $073B/$0738/$073D (and $073C/$0736 for $076C path via $D24C). Gate A PASS. |
 | bank7 `$C2CA` | Stage-dispatch stub (HAND ASM): $0727/$0729=0, jsr $D174, jsr $D385 with 7-word inline table ($C34F $C2E6 $C31E $CB27 $C364 $C38D $C410). Gate A PASS. |
 | bank7 `$C245`/`$C258`/`$C2B3` | Router (HAND ASM): cmp #$05; bcs $C220; jmp $B082 via $FFC9. Copy helper $C258: ($0E),y -> $053E,x/$054C,x. $C265 ptr table ($0600 page, idx via $CF30), mask tables $C285-$C291. $C295/$C2A5: fetch byte via $C2B3 ($00),y bit by $0561>>1, AND mask (store variant). Gate A PASS. |
 | bank7 `$C1B6`/`$C1CD` | CHR cycler (HAND ASM): $07AB+=$D8; on overflow bank6 via $FFCC, jsr $9000, jmp $FFC5. Walk check (HAND ASM): jsr $FFC5; $0736==$0B -> jsr $C1DD (gate: $CF30==1, $056B==2, $0561==6, $3B>=2, $0796 bit0 -> $0524=1, jmp $A7AB) then jmp $FFC9; else $C220: $D385 inline tables by $0524 (bank0 words) or $C233 cmp/$9D54. Gate A PASS. |
