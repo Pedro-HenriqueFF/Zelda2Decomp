@@ -1291,6 +1291,13 @@ impl Core {
                 relx.wrapping_add(8).wrapping_add(extra),
             ];
         }
+        // $D120 enemy loop also runs per-frame during walk
+        // (traced activation f1842): spawn-check empty slots.
+        for slot in (0..=5u8).rev() {
+            if self.m.ram[0xB6 + usize::from(slot)] == 0 {
+                let _ = staging::enemy_spawn_check(&mut self.m.ram, &mut self.m.sram, slot);
+            }
+        }
         // Render next frame uses this frame-end scroll state.
         self.render_next_scroll16 =
             (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);

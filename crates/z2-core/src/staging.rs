@@ -1445,13 +1445,82 @@ pub fn spawn_object_c9a5(ram: &mut [u8], cmd: u8, frame0717: u8, next_byte: u8) 
 const D5F9: [u8; 8] = [0x08, 0xF8, 0x30, 0x50, 0x60, 0x70, 0x80, 0x90];
 const D5FB: [u8; 8] = [0x30, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0];
 
-/// `$D625` enemy spawn check + activation (up to the type
-/// dispatch tail, whose bodies are pending): scans the `$D6`
-/// spawn table in SRAM for an entry matching scroll buffer
-/// `$0732` / column `$0734`; on match marks the entry consumed
-/// (bit7) and initializes the object slot. Returns the enemy
+/// `$DD3D` (bank7): release object slot `y` — clear bit7 of its
+/// `$D6` spawn-table entry (unless `$BC,y` is negative) and
+/// zero `$B6,y`.
+fn dd3d_release(ram: &mut [u8], sram: &mut [u8], y: u8) {
+    let base = usize::from(ram_get(ram, 0xD6)) | (usize::from(ram_get(ram, 0xD7)) << 8);
+    let off = base.wrapping_sub(0x6000);
+    let bc = ram_get(ram, 0xBC + u16::from(y));
+    if bc & 0x80 == 0 {
+        if let Some(slotb) = sram.get_mut(off + usize::from(bc)) {
+            *slotb &= 0x7F;
+        }
+    }
+    ram_set(ram, 0xB6 + u16::from(y), 0);
+}
+
+/// `$D625` activation dispatch tail: reads the type-init routine
+/// word from the SRAM `$6D45` table (`$6D21[type]` was already
+/// stored to `$C2,x` by the caller) and runs the bank1 body the
+/// hardware jumps to with `x` = slot (`$10` = slot). Bodies
+/// ported from bank1 disassembly (all types < 36 in traces):
+/// `$95AD` rts-only (default), `$9620` `$AF=$11`, `$9625`
+/// `$05DD=$2A,x; $05DC=$2A,x+$60`, `$9631` `inc $AF,x`,
+/// `$984E` same-type dedup scan (older active slot released via
+/// `$DD3D`), `$986C` `$AF=1,$60=0,$81=$2A,x+$3F`. Words outside
+/// this set (types >= 36, bank7 bodies) are not yet ported and
+/// leave the activation fields untouched.
+pub fn enemy_init_dispatch(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let ty = usize::from(ram_get(ram, 0xA1 + u16::from(slot)));
+    let lo = sram.get(0xD45 + ty * 2).copied().unwrap_or(0);
+    let hi = sram.get(0xD46 + ty * 2).copied().unwrap_or(0);
+    let word = u16::from(lo) | (u16::from(hi) << 8);
+    let x = u16::from(slot);
+    match word {
+        0x95AD => {}
+        0x9620 => ram_set(ram, 0xAF + x, 0x11),
+        0x9625 => {
+            let v = ram_get(ram, 0x2A + x);
+            ram_set(ram, 0x05DD, v);
+            ram_set(ram, 0x05DC, v.wrapping_add(0x60));
+        }
+        0x9631 => ram_set(ram, 0xAF + x, ram_get(ram, 0xAF + x).wrapping_add(1)),
+        0x984E => {
+            // Scan y=5..0 (skipping self $10 and inactive slots)
+            // for an active slot of the same type; release it.
+            let mut y: i16 = 5;
+            while y >= 0 {
+                let yu = y as u8;
+                if yu != slot
+                    && ram_get(ram, 0xB6 + u16::from(yu)) != 0
+                    && ram_get(ram, 0xA1 + u16::from(yu)) == ram_get(ram, 0xA1 + x)
+                {
+                    dd3d_release(ram, sram, yu);
+                    break;
+                }
+                y -= 1;
+            }
+        }
+        0x986C => {
+            ram_set(ram, 0xAF + x, 1);
+            ram_set(ram, 0x60 + x, 0);
+            ram_set(ram, 0x81 + x, ram_get(ram, 0x2A + x).wrapping_add(0x3F));
+        }
+        _ => {}
+    }
+}
+
+/// `$D625` enemy spawn check + activation + type-init dispatch
+/// (the `$6D45[type]` tail): scans the `$D6` spawn table in SRAM
+/// for an entry matching scroll buffer `$0732` / column `$0734`;
+/// on match marks the entry consumed (bit7), initializes the
+/// object slot and runs the type-init body. Returns the enemy
 /// type id (`$A1`) when activated.
 pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8> {
+    // $D120 loop stores the slot index to $10 before jsr $D625;
+    // the init bodies read it as the current slot.
+    ram_set(ram, 0x10, slot);
     let base = usize::from(ram_get(ram, 0xD6)) | (usize::from(ram_get(ram, 0xD7)) << 8);
     let off = base.wrapping_sub(0x6000);
     let tbl = |sram: &[u8], i: usize| sram.get(off + i).copied().unwrap_or(0);
@@ -1510,6 +1579,8 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
                 ram_set(ram, 0x4A0 + u16::from(slot), 0);
                 let c2 = sram.get(0xD21 + usize::from(ty)).copied().unwrap_or(0);
                 ram_set(ram, 0xC2 + u16::from(slot), c2);
+                // Dispatch tail: jmp ($6D45[type]) with x = slot.
+                enemy_init_dispatch(ram, sram, slot);
                 return Some(ty);
             }
             y = e + 2;
@@ -1862,8 +1933,8 @@ pub fn stage9_frame(ram: &mut [u8], sram: &mut [u8], bank: &[u8]) -> Result<Stag
     let mut advanced = false;
     loop {
         stage9_call(ram, sram, bank)?;
-        // $D120 enemy loop: spawn-check empty $B6 slots (type
-        // dispatch bodies pending; activation fields written).
+        // $D120 enemy loop: spawn-check empty $B6 slots; on
+        // activation the $6D45[type] init body runs (ported).
         for slot in (0..=5u8).rev() {
             if ram_get(ram, 0xB6 + u16::from(slot)) == 0 {
                 let _ = enemy_spawn_check(ram, sram, slot);
@@ -2520,6 +2591,73 @@ mod tests {
         assert_eq!(ram[0x60], 1);
         // Second check: entry consumed (bit7) -> exit, no respawn.
         assert_eq!(enemy_spawn_check(&mut ram, &mut sram, 1), None);
+    }
+
+    #[test]
+    fn enemy_init_dispatch_bodies_match_bank1_bytes() {
+        // $6D45 word setter: bodies traced bank1 $95AD/$9620/$9625/
+        // $9631/$984E/$986C; expected effects from probe activation
+        // frames (type13 f1326 $05DC=$B0/$05DD=$50) and ROM bytes.
+        fn set_word(sram: &mut [u8], ty: usize, word: u16) {
+            sram[0xD45 + ty * 2] = word as u8;
+            sram[0xD46 + ty * 2] = (word >> 8) as u8;
+        }
+        // Type 13 ($9625): $05DD=$2A,x; $05DC=$2A,x+$60.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        set_word(&mut sram, 13, 0x9625);
+        ram[0xA1 + 4] = 13;
+        ram[0x2A + 4] = 0x50;
+        enemy_init_dispatch(&mut ram, &mut sram, 4);
+        assert_eq!(ram[0x05DD], 0x50);
+        assert_eq!(ram[0x05DC], 0xB0);
+        // Type 1 ($9620): $AF,x=$11. Type 20 ($9631): inc $AF,x.
+        set_word(&mut sram, 1, 0x9620);
+        ram[0xA1 + 1] = 1;
+        enemy_init_dispatch(&mut ram, &mut sram, 1);
+        assert_eq!(ram[0xAF + 1], 0x11);
+        set_word(&mut sram, 20, 0x9631);
+        ram[0xA1 + 2] = 20;
+        ram[0xAF + 2] = 0x07;
+        enemy_init_dispatch(&mut ram, &mut sram, 2);
+        assert_eq!(ram[0xAF + 2], 0x08);
+        // Type 32 ($986C): $AF=1, $60=0, $81=$2A+$3F.
+        set_word(&mut sram, 32, 0x986C);
+        ram[0xA1 + 3] = 32;
+        ram[0x2A + 3] = 0x40;
+        ram[0x60 + 3] = 0x55;
+        enemy_init_dispatch(&mut ram, &mut sram, 3);
+        assert_eq!(ram[0xAF + 3], 1);
+        assert_eq!(ram[0x60 + 3], 0);
+        assert_eq!(ram[0x81 + 3], 0x7F);
+        // Type 34 ($95AD): rts only, $AF untouched.
+        set_word(&mut sram, 34, 0x95AD);
+        ram[0xA1 + 5] = 34;
+        ram[0xAF + 5] = 0x42;
+        enemy_init_dispatch(&mut ram, &mut sram, 5);
+        assert_eq!(ram[0xAF + 5], 0x42);
+    }
+
+    #[test]
+    fn enemy_init_dispatch_type33_dedup_releases_older_slot() {
+        // Probe f1339: slot3 type33 activation releases slot5
+        // ($B6,5=0, table byte $8F->$0F via $DD3D).
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xD45 + 33 * 2] = 0x4E;
+        sram[0xD46 + 33 * 2] = 0x98;
+        ram[0xD6] = 0xCC;
+        ram[0xD7] = 0x70;
+        ram[0x10] = 3;
+        ram[0xA1 + 3] = 33;
+        ram[0xB6 + 5] = 1;
+        ram[0xA1 + 5] = 33;
+        ram[0xBC + 5] = 1;
+        sram[0x10CC + 1] = 0x8F;
+        enemy_init_dispatch(&mut ram, &mut sram, 3);
+        assert_eq!(ram[0xB6 + 5], 0);
+        assert_eq!(sram[0x10CC + 1], 0x0F);
+        assert_eq!(ram[0xB6 + 3], 0); // new slot untouched by dedup
     }
 
     #[test]
