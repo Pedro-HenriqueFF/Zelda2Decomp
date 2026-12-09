@@ -66,8 +66,11 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   `$B677+`, letter table `$BD75`, cursor `$1F/$20`, name pos `$1E`, mode
   `$073E` stage machine via `$B433`/`$B3F0`); ruled out by probing: A on
   END-candidate cells (3,10)=`$F4` and (2,5)=`$CF`, Start after full name,
-  B after wrap, END-at-wrap. Gameplay (overworld) has NOT been reached or
-  golden-recorded yet. Next: finish reading `$B433/$B677` state machine.
+  B after wrap, END-at-wrap, Select-cycle+Start (exits back to SELECT).
+  Sequencer map: `$B433` stages `$073E` 0→1 (`$0725`=6) →2 (`$0725`=7,
+  `$19`=0); stage2 Start+`$19`==3 → `$0736`=1 (name screen). Gameplay entry
+  likely via `$0736`=8/`$14` dispatcher (`$C4CB`) trigger not yet located.
+  Gameplay (overworld) has NOT been reached or golden-recorded yet.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
