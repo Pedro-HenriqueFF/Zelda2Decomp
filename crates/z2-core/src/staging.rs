@@ -438,6 +438,130 @@ pub fn build_screen_buffers(record: &[u8], mode0707: u8, sram: &mut [u8]) -> Res
     stager.phase89d()
 }
 
+/// Outcome of `$D082` palette-stream build.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PaletteOutcome {
+    /// Value stored to `$0751` when a `$FF` byte was replaced in the
+    /// palette's second half (the first palette byte), if any.
+    pub ff_replacement: Option<u8>,
+}
+
+/// `$D082` palette stream builder: 32-byte palette from SRAM
+/// `$7919`/`$79A9` (16 bytes each) into a `$3F00` upload block in
+/// the `$0300` stream page (`stream[0]` = `$0300`, needs >= 37
+/// bytes). `$FF` bytes in the second half are replaced by the first
+/// palette byte (hardware loads `$0305` into A on the `$FF` path)
+/// and reported via `ff_replacement` (`$0751`).
+pub fn build_palette_stream(sram: &[u8], stream: &mut [u8]) -> Result<PaletteOutcome> {
+    if sram.len() < 0x19A9 + 16 || stream.len() < 37 {
+        return Err(StagingError::SramOutOfRange);
+    }
+    stream[2] = 0x3F;
+    stream[3] = 0x00;
+    stream[5..5 + 16].copy_from_slice(&sram[0x1919..0x1919 + 16]);
+    let first = stream[5];
+    let mut ff_replacement = None;
+    for i in 0..16 {
+        let b = sram[0x19A9 + i];
+        if b == 0xFF {
+            ff_replacement = Some(first);
+            stream[5 + 16 + i] = first;
+        } else {
+            stream[5 + 16 + i] = b;
+        }
+    }
+    stream[4] = 32;
+    stream[5 + 32] = 0xFF;
+    Ok(PaletteOutcome { ff_replacement })
+}
+
+fn asl6502(v: u8) -> (u8, bool) {
+    (v << 1, v & 0x80 != 0)
+}
+
+fn rol6502(v: u8, carry: bool) -> (u8, bool) {
+    ((v << 1) | u8::from(carry), v & 0x80 != 0)
+}
+
+/// `$FED0/$FED3` column copier + `$9AEA` strip-stream builder:
+/// two 26-byte inc-32 blocks (ctrl `$9A`) into the `$03A4` stream
+/// buffer, terminated by `$FF` at offset 58 (returns that offset).
+///
+/// `read` resolves CPU memory with the `$0769` bank mapped at
+/// `$8000-$BFFF` (the builder's `$FFC9` trampoline state): it
+/// supplies the descriptor table at `$0464` (13 bytes, one per
+/// column row), the pointer table at `$8500`, and the pointed-to
+/// source bytes. `stream[0]` corresponds to `$03A4` (needs >= 59
+/// bytes). `attr0471` is the RAM `$0471` page slice (offset 0 =
+/// `$0471`), OR-accumulated exactly like hardware.
+///
+/// The two blocks use `blocks[i] = (addr_lo, $0740)`: the caller
+/// (stage code) increments the address low byte and decrements
+/// `$0740` between calls; `zp05` selects the attribute-twiddle
+/// variant (`$05` at `$FED0` entry, alternating per frame pair)
+/// and `hi071d` is `$071D` for both block address high bytes.
+#[allow(clippy::too_many_arguments)]
+pub fn build_strip_stream<F: Fn(u16) -> u8>(
+    read: &F,
+    stream: &mut [u8],
+    attr0471: &mut [u8],
+    hi071d: u8,
+    zp05: u8,
+    blocks: &[(u8, u8); 2],
+) -> Result<usize> {
+    if stream.len() < 59 {
+        return Err(StagingError::SramOutOfRange);
+    }
+    for (bi, &(lo, zp740)) in blocks.iter().enumerate() {
+        let off = bi * 29;
+        stream[off] = hi071d;
+        stream[off + 1] = lo;
+        stream[off + 2] = 0x9A;
+        let mut p03: u8;
+        let mut p04: u8 = 0;
+        for col in 0..13u8 {
+            let desc = read(0x0464 + u16::from(col));
+            p03 = desc & 0xC0;
+            let mut a = p03;
+            let mut c;
+            (a, c) = asl6502(a);
+            (a, c) = rol6502(a, c);
+            (a, _) = rol6502(a, c);
+            (a, _) = asl6502(a);
+            let ptr =
+                u16::from_le_bytes([read(0x8500 + u16::from(a)), read(0x8501 + u16::from(a))]);
+            let y2 = ((desc & 0x3F) << 2).wrapping_add(((zp740 & 1) ^ 1) << 1);
+            let data_idx = off + 3 + usize::from(col) * 2;
+            stream[data_idx] = read(ptr.wrapping_add(u16::from(y2)));
+            stream[data_idx + 1] = read(ptr.wrapping_add(u16::from(y2)).wrapping_add(1));
+            let y4 = p04;
+            if zp05 != 0 {
+                if col & 1 != 0 {
+                    p04 = p04.wrapping_add(1);
+                } else {
+                    p03 >>= 1;
+                    p03 >>= 1;
+                    p03 >>= 1;
+                }
+            } else if col & 1 != 0 {
+                p03 >>= 1;
+                p03 >>= 1;
+                p04 = p04.wrapping_add(1);
+            } else {
+                p03 = rol6502(p03, false).0;
+                p03 = rol6502(p03, false).0;
+                p03 = rol6502(p03, false).0;
+            }
+            let slot = attr0471
+                .get_mut(usize::from(y4))
+                .ok_or(StagingError::SramOutOfRange)?;
+            *slot |= p03;
+        }
+    }
+    stream[58] = 0xFF;
+    Ok(58)
+}
+
 // ---- ROM tables (provenance: bank addresses in comments) ----
 
 /// Bank7 `$C735` tile-pattern table (64 bytes; first 32 are patterns,
@@ -528,6 +652,143 @@ mod tests {
         // Traced at $C755 return: row 0 all $8B, attr row $C9.
         assert!(sram[..16].iter().all(|&b| b == 0x8B));
         assert!(sram[0xC0..0xD0].iter().all(|&b| b == 0xC9));
+    }
+
+    /// (addr, value) memory image for the f594 `$FED0` test, from
+    /// the z2-nes probe dump (desc `$0464`, bank1 `$8500` table,
+    /// source bytes actually read).
+    const STRIP_PAIRS: &[(u16, u8)] = &[
+        (1124, 139),
+        (1125, 139),
+        (1126, 192),
+        (1127, 193),
+        (1128, 64),
+        (1129, 64),
+        (1130, 64),
+        (1131, 64),
+        (1132, 64),
+        (1133, 64),
+        (1134, 64),
+        (1135, 201),
+        (1136, 201),
+        (33815, 244),
+        (33816, 244),
+        (33817, 244),
+        (33818, 244),
+        (33995, 154),
+        (33996, 155),
+        (33997, 154),
+        (33998, 155),
+        (34048, 23),
+        (34049, 132),
+        (34050, 23),
+        (34051, 132),
+        (34052, 159),
+        (34053, 132),
+        (34054, 125),
+        (34055, 147),
+        (34056, 92),
+        (34057, 144),
+        (34058, 76),
+        (34059, 166),
+        (34060, 72),
+        (34061, 41),
+        (34062, 192),
+        (34063, 24),
+        (34064, 42),
+        (34065, 42),
+        (34066, 42),
+        (34067, 168),
+        (34068, 136),
+        (34069, 104),
+        (34070, 217),
+        (34071, 169),
+        (34072, 147),
+        (34073, 96),
+        (34074, 0),
+        (34075, 0),
+        (34076, 0),
+        (34077, 0),
+        (34078, 97),
+        (34079, 96),
+        (37757, 132),
+        (37758, 132),
+        (37759, 134),
+        (37760, 134),
+        (37761, 132),
+        (37762, 133),
+        (37763, 134),
+        (37764, 135),
+        (37793, 126),
+        (37794, 126),
+        (37795, 126),
+        (37796, 126),
+    ];
+
+    #[test]
+    fn strip_stream_matches_f594_probe() {
+        let mut image = [0u8; 0x10000];
+        for &(addr, val) in STRIP_PAIRS {
+            image[usize::from(addr)] = val;
+        }
+        let read = |a: u16| image[usize::from(a)];
+        let mut stream = [0u8; 64];
+        let mut attr = [0u8; 16];
+        let end = build_strip_stream(
+            &read,
+            &mut stream,
+            &mut attr,
+            0x20,
+            0,
+            &[(0x94, 7), (0x95, 6)],
+        )
+        .unwrap();
+        assert_eq!(end, 58);
+        let expected_data: [u8; 52] = {
+            let mut a = [0u8; 52];
+            a[0..8].copy_from_slice(&[0x9a, 0x9b, 0x9a, 0x9b, 0x84, 0x84, 0x84, 0x85]);
+            a[8..22].fill(0xf4);
+            a[22..26].fill(0x7e);
+            a[26..34].copy_from_slice(&[0x9a, 0x9b, 0x9a, 0x9b, 0x86, 0x86, 0x86, 0x87]);
+            a[34..48].fill(0xf4);
+            a[48..52].fill(0x7e);
+            a
+        };
+        assert_eq!(&stream[0..3], &[0x20, 0x94, 0x9A]);
+        assert_eq!(&stream[3..29], &expected_data[..26]);
+        assert_eq!(&stream[29..32], &[0x20, 0x95, 0x9A]);
+        assert_eq!(&stream[32..58], &expected_data[26..]);
+        assert_eq!(stream[58], 0xFF);
+        assert_eq!(
+            &attr[..8],
+            &[0x20, 0x30, 0x10, 0x10, 0x10, 0x30, 0x00, 0x00]
+        );
+    }
+
+    #[test]
+    fn palette_stream_matches_f592_probe() {
+        let mut sram = [0u8; 0x2000];
+        let src1: [u8; 16] = [
+            0x0f, 0x30, 0x12, 0x16, 0x0f, 0x36, 0x16, 0x07, 0x0f, 0x00, 0x10, 0x30, 0x0f, 0x23,
+            0x03, 0x0f,
+        ];
+        let src2: [u8; 16] = [
+            0xff, 0x18, 0x36, 0x2a, 0xff, 0x16, 0x27, 0x30, 0xff, 0x0f, 0x16, 0x30, 0xff, 0x0f,
+            0x2c, 0x30,
+        ];
+        sram[0x1919..0x1919 + 16].copy_from_slice(&src1);
+        sram[0x19A9..0x19A9 + 16].copy_from_slice(&src2);
+        let mut stream = [0u8; 64];
+        let outcome = build_palette_stream(&sram, &mut stream).unwrap();
+        assert_eq!(outcome.ff_replacement, Some(0x0F));
+        assert_eq!(&stream[2..5], &[0x3F, 0x00, 0x20]);
+        let expected: [u8; 32] = [
+            0x0f, 0x30, 0x12, 0x16, 0x0f, 0x36, 0x16, 0x07, 0x0f, 0x00, 0x10, 0x30, 0x0f, 0x23,
+            0x03, 0x0f, 0x0f, 0x18, 0x36, 0x2a, 0x0f, 0x16, 0x27, 0x30, 0x0f, 0x0f, 0x16, 0x30,
+            0x0f, 0x0f, 0x2c, 0x30,
+        ];
+        assert_eq!(&stream[5..37], &expected);
+        assert_eq!(stream[37], 0xFF);
     }
 
     #[test]

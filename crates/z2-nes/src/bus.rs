@@ -66,6 +66,10 @@ pub struct NesBus {
     /// (addr, value, v-at-write, dot_in_frame).
     pub ppu_write_log: Vec<(u16, u8, u16, u64)>,
     pub log_ppu_writes: bool,
+    /// Optional diagnostic: record (addr, value) of CPU writes whose
+    /// address falls in this inclusive range (inert when None).
+    pub write_watch: Option<(u16, u16)>,
+    pub write_watch_log: Vec<(u16, u8)>,
     pub dot_in_frame: u64,
     pub frames_completed: u64,
     nmi_pending: bool,
@@ -85,6 +89,8 @@ impl NesBus {
             apu_writes: Vec::new(),
             ppu_write_log: Vec::new(),
             log_ppu_writes: false,
+            write_watch: None,
+            write_watch_log: Vec::new(),
             dot_in_frame: 0,
             frames_completed: 0,
             nmi_pending: false,
@@ -290,6 +296,11 @@ impl Bus6502 for NesBus {
     }
 
     fn write(&mut self, addr: u16, value: u8) {
+        if let Some((lo, hi)) = self.write_watch {
+            if (lo..=hi).contains(&addr) {
+                self.write_watch_log.push((addr, value));
+            }
+        }
         match addr {
             0x0000..=0x1fff => {
                 let idx = usize::from(addr & 0x07ff);

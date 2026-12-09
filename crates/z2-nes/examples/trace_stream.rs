@@ -1,0 +1,177 @@
+//! Diagnostic: watch writes to the $0300 stream-buffer page during a
+//! scripted run; per frame report writer PCs, address range, count,
+//! and $D2EC upload entries (parsed blocks).
+//! Usage: trace_stream <from_frame> <to_frame> <script>
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+use z2_nes::rom::Rom;
+use z2_nes::trace::Runner;
+
+fn find_rom() -> Result<Vec<u8>, String> {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let rd = std::fs::read_dir(&root).map_err(|e| e.to_string())?;
+    for entry in rd.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|ext| ext == "nes") {
+            return std::fs::read(&path).map_err(|e| e.to_string());
+        }
+    }
+    Err("no .nes ROM at repo root".to_string())
+}
+
+fn word(r: &Runner, lo: u16, hi: u16) -> u16 {
+    u16::from(r.bus.ram_byte(lo)) | (u16::from(r.bus.ram_byte(hi)) << 8)
+}
+
+fn parse_blocks(r: &Runner, start: u16) -> String {
+    let read = |a: u16| {
+        if a >= 0x8000 {
+            r.bus.cpu_peek(a)
+        } else {
+            r.bus.ram_byte(a)
+        }
+    };
+    let mut ptr = start;
+    let mut out: Vec<String> = Vec::new();
+    for _ in 0..8 {
+        let tag = read(ptr);
+        if tag == 0xFF {
+            out.push("END".to_string());
+            break;
+        }
+        if tag == 0x4C {
+            let lo = read(ptr.wrapping_add(1));
+            let hi = read(ptr.wrapping_add(2));
+            out.push(format!("JMP${:02x}{:02x}", hi, lo));
+            ptr = u16::from_le_bytes([lo, hi]);
+            continue;
+        }
+        let lo = read(ptr.wrapping_add(1));
+        let ctrl = read(ptr.wrapping_add(2));
+        let n: u16 = if ctrl & 0x3F == 0 {
+            256
+        } else {
+            u16::from(ctrl & 0x3F)
+        };
+        let d0 = read(ptr.wrapping_add(3));
+        out.push(format!(
+            "blk${:02x}{:02x}c{:02x}n{}d{:02x}",
+            tag, lo, ctrl, n, d0
+        ));
+        ptr = ptr.wrapping_add(3).wrapping_add(n);
+    }
+    out.join(" ")
+}
+
+fn main() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let from: u64 = args.first().and_then(|s| s.parse().ok()).unwrap_or(580);
+    let to: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(700);
+    let spec = args.get(2).cloned().unwrap_or_default();
+    let mut script: Vec<(u64, u8)> = Vec::new();
+    for part in spec.split(',') {
+        if let Some((f, b)) = part.split_once(':') {
+            if let (Ok(f), Ok(b)) = (f.parse(), u8::from_str_radix(b, 16)) {
+                script.push((f, b));
+            }
+        }
+    }
+    script.sort_by_key(|(f, _)| *f);
+    let rom = Rom::parse(&find_rom()?).map_err(|e| e.to_string())?;
+    let mut r = Runner::new(rom);
+    r.bus.write_watch = Some((0x300, 0x3FF));
+    let mut input: u8 = 0;
+    let mut sidx = 0usize;
+    let mut prev_pc: u16 = 0;
+    let mut cur_frame = 0u64;
+    let mut writers: BTreeMap<u16, u8> = BTreeMap::new();
+    let mut wcount = 0usize;
+    let mut wmin: u16 = 0xFFFF;
+    let mut wmax: u16 = 0;
+    let flush = |r: &Runner,
+                 writers: &BTreeMap<u16, u8>,
+                 wcount: usize,
+                 wmin: u16,
+                 wmax: u16,
+                 frame: u64| {
+        if frame >= from && wcount > 0 {
+            let pcs: Vec<String> = writers
+                .iter()
+                .map(|(p, b)| format!("{p:#06x}@b{b}"))
+                .collect();
+            println!(
+                "f{} WRITES n={} ${:04x}-${:04x} pcs={} $0736={} $0725={} $071B={} $071F={} $0720={} $0722={} $0717={} $072F={}",
+                frame, wcount, wmin, wmax, pcs.join(","),
+                r.bus.ram_byte(0x736), r.bus.ram_byte(0x725), r.bus.ram_byte(0x71b),
+                r.bus.ram_byte(0x71f), r.bus.ram_byte(0x720), r.bus.ram_byte(0x722),
+                r.bus.ram_byte(0x717), r.bus.ram_byte(0x72f)
+            );
+        }
+    };
+    loop {
+        let frame = r.bus.frames_completed;
+        if frame > to {
+            break;
+        }
+        if frame != cur_frame {
+            flush(&r, &writers, wcount, wmin, wmax, cur_frame);
+            writers.clear();
+            wcount = 0;
+            wmin = 0xFFFF;
+            wmax = 0;
+            cur_frame = frame;
+        }
+        while sidx < script.len() && script[sidx].0 == frame {
+            input = script[sidx].1;
+            sidx += 1;
+        }
+        r.bus.set_input(input);
+        if r.bus.take_nmi() {
+            let c = r.cpu.interrupt(&mut r.bus, 0xfffa);
+            r.bus.tick(u64::from(c));
+            continue;
+        }
+        let pc = r.cpu.pc;
+        if frame >= from && pc == 0xfed0 && prev_pc != 0xfed0 {
+            let desc: Vec<String> = (0..13)
+                .map(|i| format!("{:02x}", r.bus.ram_byte(0x464 + i)))
+                .collect();
+            println!(
+                "f{} FED0 entry $00={} $01={} $03={} $04={} $05={} $071D={:#04x} $0740={} $0769={} bank={} desc={}",
+                frame, r.bus.ram_byte(0), r.bus.ram_byte(1), r.bus.ram_byte(3),
+                r.bus.ram_byte(4), r.bus.ram_byte(5), r.bus.ram_byte(0x71d),
+                r.bus.ram_byte(0x740), r.bus.ram_byte(0x769),
+                r.bus.mapper.prg_bank_reg(), desc.join(" ")
+            );
+        }
+        if frame >= from && pc == 0xd2ec && prev_pc != 0xd2ec {
+            let ptr = word(&r, 0, 1);
+            let raw: Vec<String> = (0..24)
+                .map(|i| format!("{:02x}", r.bus.cpu_peek(ptr.wrapping_add(i))))
+                .collect();
+            println!(
+                "f{} D2EC ptr={:#06x} $0725={} $0736={} blocks: {} raw24={}",
+                frame,
+                ptr,
+                r.bus.ram_byte(0x725),
+                r.bus.ram_byte(0x736),
+                parse_blocks(&r, ptr),
+                raw.join(" ")
+            );
+        }
+        prev_pc = pc;
+        let cycles = r.cpu.step(&mut r.bus).map_err(|e| e.to_string())?;
+        for (addr, _val) in r.bus.write_watch_log.drain(..) {
+            writers
+                .entry(pc)
+                .or_insert_with(|| r.bus.mapper.prg_bank_reg());
+            wcount += 1;
+            wmin = wmin.min(addr);
+            wmax = wmax.max(addr);
+        }
+        let stall = r.bus.take_dma_stall();
+        r.bus.tick(u64::from(cycles) + stall);
+    }
+    Ok(())
+}
