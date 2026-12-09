@@ -80,6 +80,11 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   series (assets.rs provenance), not yet routine ports. Link world physics
   (collision, camera) is reproduced behaviorally for the spawn area only;
   `$2007` read buffering still unmodelled (may affect later areas).
+  `$D2EC` engine itself is ported (unit-tested); screen staging traced:
+  NMI handler (`$C0D9`) calls `$D2EC` every frame with ptr from `$C03D`
+  table by `$0725` (RAM buffers e.g. `$0302` staged by `$C4CB` setups from
+  ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
+  Next: port `$C4CB` staging for spawn/next screens to replace load NT diffs.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
