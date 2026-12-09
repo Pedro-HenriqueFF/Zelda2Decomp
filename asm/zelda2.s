@@ -29,7 +29,164 @@
 .incbin "build/rom.nes", $18010, $4000
 
 .segment "PRG7"
-.incbin "build/rom.nes", $1C010, $3F70
+.incbin "build/rom.nes", $1C010, $7B
+; --- Hand asm: $C07B NMI handler ($C07B-$C1B5).
+; The head's two outward branches (to the $C060 save-tail and
+; the $C077 plp/jmp tail, both before this block) are encoded
+; as raw displacements; all other branches use local labels.
+nmi:
+        php
+        bit $0100
+        .byte $10, $DF             ; bpl $C060 (save regs tail)
+        .byte $50, $F4             ; bvc $C077 (plp; jmp $A610)
+        plp
+        pha
+        lda $FF
+        and #$7C
+        ora $0747
+        sta $FF
+        sta $2000
+        lda $0727
+        beq nmi_body
+nmi_body:
+        ldy #$00
+        lda $FE
+        and #$E0
+        ldy $0726
+        bne nmi_mask
+        lda $FE
+        ora #$18
+        ora $0768
+nmi_mask:
+        sta $FE
+        and #$E1
+        sta $2001
+        ldx $2002
+        lda #$00
+        sta $2005
+        sta $2005
+        sta $2003
+        lda #$02
+        sta $4014
+        lda $07AE
+        beq nmi_upload
+        jsr $FD82
+nmi_upload:
+        lda $0725
+        asl a
+        tax
+        lda $C03D,x
+        sta $00
+        lda $C03E,x
+        sta $01
+        jsr $D2EC
+        lda #$3F
+        sta $2006
+        ldy #$00
+        sty $2006
+        sty $2006
+        sty $2006
+        lda $0768
+        bne nmi_tail
+        lda $FF
+        sta $2000
+        ldx $2002
+        lda $FD
+        sta $2005
+        lda $FC
+        sta $2005
+nmi_tail:
+        lda $FE
+        sta $2001
+        ldx $0725
+        beq nmi_stream
+        iny
+        cpx #$01
+        beq nmi_dec
+        iny
+        lda #$00
+        cpx #$02
+        bne nmi_store
+nmi_dec:
+        dec $0725
+nmi_stream:
+        ldx $C05D,y
+        lda #$00
+        sta $0301,x
+        lda #$FF
+        sta $0302,x
+        lda $0725
+nmi_store:
+        sta $0725
+        jsr $C1C1
+        lda $F7
+        sta $0744
+        jsr $D346
+        lda $DE
+        beq nmi_c146
+        lda $0763
+        ora $0764
+        bne nmi_after
+nmi_c146:
+        lda $0729
+        beq nmi_after
+        jsr $C1CD
+nmi_after:
+        lda $074C
+        beq nmi_c164
+        cmp #$02
+        bcc nmi_exit
+        lda $0524
+        cmp #$03
+        bcc nmi_c169
+        cmp #$07
+        bcs nmi_c169
+        bcc nmi_exit
+nmi_c164:
+        lda $0524
+        bne nmi_exit
+nmi_c169:
+        ldx #$0C
+        dec $0500
+        bpl nmi_loop1
+        lda #$14
+        sta $0500
+        ldx #$18
+nmi_loop1:
+        lda $0501,x
+        beq nmi_next
+        dec $0501,x
+nmi_next:
+        dex
+        bpl nmi_loop1
+        .byte $EE, $12, $00       ; inc $0012 (absolute in ROM)
+        ldx #$00
+        ldy #$09
+        lda $051A
+        and #$02
+        sta $00
+        lda $051B
+        and #$02
+        eor $00
+        clc
+        beq nmi_ror_clear
+        sec
+nmi_ror_clear:
+        ror $051A,x
+        inx
+        dey
+        bne nmi_ror_clear
+        jsr $D250
+        jsr $C2CA
+nmi_exit:
+        lda $2002
+        lda $FF
+        ora #$80
+        sta $FF
+        sta $2000
+        pla
+        rti
+.incbin "build/rom.nes", $1C010 + $1B6, $3DBA
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

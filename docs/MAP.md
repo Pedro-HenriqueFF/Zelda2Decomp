@@ -31,7 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
-| bank7 `$C07B` | NMI handler entry (vector). Body updates PPU ctrl/mask from `$FF`, sprite DMA via `$4014`, scroll from `$FC/$FD`, sets `$FF` bit7 at end (`$C1A8` area) as NMI-occurred flag. |
+| bank7 `$C07B` | NMI handler (vector), HAND ASM in asm/zelda2.s ($C07B-$C1B5, Gate A PASS): php/bit $0100 guard -> $C060 save-tail / $C077 plp+jmp $A610; $FF ctrl bits | $0747 -> $2000; $FE mask ($0726/$0768 select) -> $2001; scroll zero + $4014 DMA; $FD82 if $07AE; stream ptr $C03D[$0725*2] -> jsr $D2EC; palette addr $3F00 latch; scroll $FD/$FC -> $2005 (unless $0768); $FE -> $2001; $0725 dec + $0301+x=0/$0302+x=$FF (x=$C05D[y]); jsr $C1C1 (bank6 + $9000), $F7->/bin/bash744, jsr $D346; $DE/$0729 gates -> jsr $C1CD; $074C/$0524-gated $0500 counters + inc $0012 + $051A ror flags; jsr $D250/$C2CA; exit: latch, $FF|=$80 -> $FF/$2000, pla/rti |
 | bank7 `$C182` | `INC $12` — gated frame-counter increment in NMI handler (path via `$074C`/`$0524` checks at `$C14E-$C169`). |
 | bank0 `$A7B1` | Main-loop sprite-0 wait: `BIT $2002 / BVC` (V = sprite-0-hit flag), then scroll writes and `INC $12` at `$A7CD`, every-8th-frame sprite-shadow update. Explains stall without PPU rendering (see STATUS). |
 | `$FF` (zp) | PPU control shadow + NMI flag (bit7 handshake between NMI handler and main loop). |
