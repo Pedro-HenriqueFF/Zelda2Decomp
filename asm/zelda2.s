@@ -1724,7 +1724,100 @@ cd40_e68:
         cpx #$04
         bcc cd40_e68
 cd40_end:
-.incbin "build/rom.nes", $1C010 + $E77, $30F9
+; --- Hand asm: $CE77 generic copy tail + stage tails.
+        lda #$00
+        sta $00
+        lda #$94
+        sta $01
+        lda $0707
+        cmp #$04
+        bne ce77_8e
+        lda #$00
+        sta $00
+        lda #$A9
+        sta $01
+ce77_8e:
+        lda #$00
+        sta $02
+        lda #$6D
+        sta $03
+        lda #$A1
+        sta $04
+        lda #$02
+        sta $05
+        ldy #$00
+ce77_a0:
+        lda ($00),y
+        sta ($02),y
+        lda $00
+        clc
+        adc #$01
+        sta $00
+        lda $01
+        adc #$00
+        sta $01
+        lda $02
+        clc
+        adc #$01
+        sta $02
+        lda $03
+        adc #$00
+        sta $03
+        lda $04
+        sec
+        sbc #$01
+        sta $04
+        lda $05
+        sbc #$00
+        sta $05
+        ora $04
+        bne ce77_a0
+        ldy $0707
+        dey
+        cpy #$02
+        bcs ce77_f6
+        ldy $056B
+        dey
+        cpy #$06
+        bcs ce77_f6
+        tya
+        asl a
+        tay
+        lda $9624,y
+        sta $00
+        lda $9625,y
+        sta $01
+        ldy #$13
+ce77_ee:
+        lda ($00),y
+        sta $6DE2,y
+        dey
+        bpl ce77_ee
+ce77_f6:
+        ldy $0707
+        bne ce77_f9
+        lda $0709
+        bne ce77_f5
+        lda #$06
+        jmp $CF0B
+ce77_f5:
+        inc $0736
+        rts
+ce77_f9:
+        lda #$07
+ce77_fb:
+        sta $0736
+        lda #$01
+        cpy #$02
+        bne ce77_1d
+        ldy $056B
+        cpy #$07
+        bne ce77_1d
+        lda #$08
+ce77_1d:
+        sta $075F
+        rts
+.incbin "build/rom.nes", $1C010 + $F21, $304F
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
