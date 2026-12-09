@@ -315,6 +315,43 @@ impl Machine {
         self.render_lines(0, 240);
     }
 
+    /// $D2EC stream upload engine (ported from bank7 disassembly):
+    /// blocks of [addr_hi, addr_lo, ctrl, data...] where ctrl bit7 =
+    /// increment-32, bits5-0 = count (0 = 256). $FF ends the stream,
+    /// $4C jumps to a new stream pointer (lo,hi follows). Each block
+    /// resets the $2005/$2006 toggle via a $2002 read and rewrites
+    /// $2000 bit2 from ctrl bit7 (other bits from current control).
+    pub fn upload_stream(&mut self, mut ptr: u16, read: &dyn Fn(u16) -> u8) {
+        loop {
+            let tag = read(ptr);
+            if tag == 0xff {
+                break;
+            }
+            if tag == 0x4c {
+                let lo = read(ptr.wrapping_add(1));
+                let hi = read(ptr.wrapping_add(2));
+                ptr = u16::from_le_bytes([lo, hi]);
+                continue;
+            }
+            let _ = self.read_status();
+            self.write_register(6, tag);
+            let lo = read(ptr.wrapping_add(1));
+            self.write_register(6, lo);
+            let ctrl = read(ptr.wrapping_add(2));
+            let base = (self.control & !0x04) | if ctrl & 0x80 != 0 { 0x04 } else { 0 };
+            self.write_register(0, base);
+            let count = ctrl & 0x3f;
+            let n = if count == 0 { 256 } else { usize::from(count) };
+            let mut data_ptr = ptr.wrapping_add(3);
+            for _ in 0..n {
+                let v = read(data_ptr);
+                self.write_data(v);
+                data_ptr = data_ptr.wrapping_add(1);
+            }
+            ptr = data_ptr;
+        }
+    }
+
     pub fn observable_digest(&self) -> u64 {
         crate::digest::observable_digest(
             &self.sram,
@@ -339,6 +376,38 @@ mod tests {
         m.write_data(0x5a);
         assert_eq!(m.vram_read(0x2100), 0x5a);
         assert_eq!(m.vram_addr(), 0x2101);
+    }
+
+    #[test]
+    fn upload_stream_blocks_jump_and_inc32() {
+        // Stream at $8000: block1 $2000 count4 data 1,2,3,4;
+        // $4C jump to $8010: block2 $2000+32(ctrl inc32,count1) data 9; $FF end.
+        let mut mem = vec![0u8; 0x10000];
+        mem[0x8000..0x8007].copy_from_slice(&[0x20, 0x00, 0x04, 1, 2, 3, 4]);
+        mem[0x8007..0x800a].copy_from_slice(&[0x4c, 0x10, 0x80]);
+        mem[0x8010..0x8013].copy_from_slice(&[0x20, 0x00, 0x81]);
+        mem[0x8013] = 9;
+        mem[0x8014] = 0xff;
+        let mut m = Machine::new(vec![0; 0x2000]);
+        m.upload_stream(0x8000, &|a| mem[usize::from(a)]);
+        assert_eq!(m.vram_read(0x2001), 2);
+        assert_eq!(m.vram_read(0x2003), 4);
+        // Block2 (inc32, count1) at $2000 overwrites the first byte.
+        assert_eq!(m.vram_read(0x2000), 9);
+    }
+
+    #[test]
+    fn upload_stream_count_zero_means_256() {
+        let mut mem = vec![0u8; 0x10000];
+        mem[0x9000..0x9003].copy_from_slice(&[0x20, 0x00, 0x00]);
+        for i in 0..256 {
+            mem[0x9003 + i] = i as u8;
+        }
+        mem[0x9003 + 256] = 0xff;
+        let mut m = Machine::new(vec![0; 0x2000]);
+        m.upload_stream(0x9000, &|a| mem[usize::from(a)]);
+        assert_eq!(m.vram_read(0x2000), 0);
+        assert_eq!(m.vram_read(0x20ff), 255);
     }
 
     #[test]

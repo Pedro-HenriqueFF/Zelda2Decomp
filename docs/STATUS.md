@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 54 passing (z2-core 16 incl. 3 port goldens, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 56 passing (z2-core 18 incl. 3 port goldens + upload engine tests, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -53,6 +53,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Gameplay entry + spawn overworld walk (letters→exit→load→walk) | done* | `gameplay_entry` golden (950f) + port Gameplay state; *load/walk via diff+scroll assets (see Limitations) |
 | Overworld beyond spawn: jump (fitted arc physics), attack, pause/unpause, walk-to-edge | done* | `overworld_walk` golden (1600f) + port Paused state + jump physics; *post-unpause rendering diverges vs FCEUX (see Limitations) |
 | Next-screen transition + chained walk (minimal script) | done* | `next_screen` golden (2400f) + port Gameplay diff/scroll assets extended; *NT/scroll/enemies still diff-driven (see Limitations) |
+| $D2EC upload engine port (Machine::upload_stream) | done | unit tests (blocks/$4C jump/inc32/count-256); screen-data staging via $C4CB tables next |
 
 ## Limitations / unverified (do not build claims on these)
 
