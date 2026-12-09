@@ -65,7 +65,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Walk chain wired into render scroll (rel166-507) | done* | core.rs walk_chain (velocity->integrate->scroll step, $0742 joypad-lag) + computed (t,fine_x) from $072A:$072C/$FD with sub-frame phase rule ($0740==0 exit); mapping validated 342/342 vs probe; *Link sprite X + transitions still diffs (see Limitations) |
 | Link sprite X from integrator | done | core.rs link_sprite_x (entries 2,5 +0/+8, 3,6 +8/+16 by moving state, rel167-507); X diffs removed in window; golden green. Y/tile still diffs+jump arc |
 | Link Y integrator (jump arc retired) | done | staging::{link_y_update,integrate_y_gravity} ($94C5 manager/$952D frac select/$D19B integrator with frac-carry gravity); unit test exact vs probe jump series f801-834; core walk_chain drives it ($0741 edge lag, $A7-contact via $479/ground sync); sprite Y from $29. next_screen golden green (no-jump script); overworld_walk port replay remains superseded (script-specific diffs) |
-| Enemy spawn: $C9A5 record spawn + $D625 check + init dispatch | done* | staging::{spawn_object_c9a5,enemy_spawn_check,enemy_init_dispatch,dd3d_release} wired ($C89D $0F path; $D120 loop in stage9_frame and per-frame in walk_chain rel166-507/890-988); $6D45[type] bank1 init bodies ported ($95AD rts, $9620, $9625, $9631, $984E dedup+$DD3D, $986C) from disassembly, unit-tested vs probe activations f1322/f1326/f1339 (type13 $05DC/$05DD, type33 dedup unconsumes $8F->$0F); *per-frame $6D8D[type] update bodies + $D5F1 dispatcher pending |
+| Enemy spawn: $C9A5 record spawn + $D625 check + init dispatch | done* | staging::{spawn_object_c9a5,enemy_spawn_check,enemy_init_dispatch,dd3d_release} wired ($C89D $0F path; $D120 loop in stage9_frame and per-frame in walk_chain rel166-507/890-988); $6D45[type] bank1 init bodies ported ($95AD rts, $9620, $9625, $9631, $984E dedup+$DD3D, $986C) from disassembly, unit-tested vs probe activations f1322/f1326/f1339 (type13 $05DC/$05DD, type33 dedup unconsumes $8F->$0F); *per-frame $6D8D[type] dispatch PORTED (staging::enemy_update_dispatch wired in walk_chain; $D5F1 by $B6 -> $D6CA -> word; bodies $992F type33 incl $9B31 child spawn, $994F type34, $D6DF type13 incl helpers $DA02/$DE40-release/$DEB8/$DEC8/$DEBE/$DAC1/$DC91; unit-tested vs probe f1326; $D5FB index fixed to (entry>>4)&7); collision heap ($EF11/$E563/$E2EF), $B6>=2 states, type0 $D91E body pending |
 | $C690 scroll params + $7000 boot-copy chunk | done | staging::{compute_scroll_params,boot_copy_enemy_table} wired (rel124/rel5); probe-value tests; rel124 $697x diffs + rel5 $7000 diffs removed; *$7C00/$6A00/$CE17 chunks + enemy dispatch bodies pending |
 | Boot-copy chunks 2-3 (progressive) | done | staging::boot_copy_chunk rel5-8 ($7C00 type pages 896B BPL-last-page, $6A00 ptr pages via $CD23, palette $800E->$7919, $6D00 673B from $9400); diffs removed rel5-8 ranges; golden green. *mode>=3 palette variant + enemy dispatch bodies pending |
 | Screen39 transition load wired (rel846-889) | done* | Two-pass builders (extra $8C54 + main $8D21, $C5DA tail staged buf0-1+buf2half/full), palette rot64, initial split upload, stage9 frames; ~3.7k diffs removed (PAL rel856 diffs kept: hardware writes on top of builder palette); golden green. *walk rel890+ still diffs (chain window ends rel507) |
@@ -124,9 +124,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   stage sequences identical but FCEUX one frame ahead from
   f1447 ($0736 0B->10->01->02->03 shifted; transient NT/SRAM
   diffs on wipe/staging frames only; port matches golden).
-  Next: per-frame enemy update bodies ($6D8D[$D5F1 dispatcher]),
-  $C4CB selection for other screens, palette variant mode>=3,
-  z2-nes transition phase lag root-cause.
+  Next: collision heap port ($EF11 tile probe + $051B ground flags,
+  $E563/$E2EF), $B6>=2 + type0 update bodies, $C4CB selection
+  for other screens, palette variant mode>=3, z2-nes transition
+  phase lag root-cause.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;

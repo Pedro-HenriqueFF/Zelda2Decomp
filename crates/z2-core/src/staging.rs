@@ -1511,6 +1511,284 @@ pub fn enemy_init_dispatch(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     }
 }
 
+/// `$DC91` (bank7): facing of object `slot` toward Link
+/// (Link X+8 vs object X at `$4E/$3C`); writes `$60,slot` =
+/// facing (1/2) and returns facing-1 (0/1) in the hardware Y.
+pub fn dc91_facing(ram: &mut [u8], slot: u8) -> usize {
+    let x = u16::from(slot);
+    let (link_lo, c1) = ram_get(ram, 0x4D).overflowing_add(8);
+    let link_hi = ram_get(ram, 0x3B).wrapping_add(u8::from(c1));
+    let (_d_lo, b1) = link_lo.overflowing_sub(ram_get(ram, 0x4E + x));
+    let d_hi = link_hi
+        .wrapping_sub(ram_get(ram, 0x3C + x))
+        .wrapping_sub(u8::from(b1));
+    let yi = usize::from(d_hi & 0x80 != 0);
+    ram_set(ram, 0x60 + x, (yi + 1) as u8);
+    yi
+}
+
+/// `$DA02` gate: true when the caller must tail-jump `$DE40`
+/// (dead slot, `$040E,x` != 0), discarding the rest of the body.
+fn da02_dead(ram: &[u8], slot: u8) -> bool {
+    ram_get(ram, 0x040E + u16::from(slot)) != 0
+}
+
+/// `$DE3D`/`$DE40` step: release the slot when `$1A,x` >= 2
+/// (`$DD3D`); otherwise the tile-collision branch (`$EF11` heap)
+/// runs in hardware — not yet ported (no-op here).
+fn de40_tail(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    if ram_get(ram, 0x1A + u16::from(slot)) >= 2 {
+        dd3d_release(ram, sram, slot);
+    }
+}
+
+/// `$DEB8`: X-integrate wrapper (`inx; jsr $D1CE; dex`).
+fn deb8(ram: &mut [u8], slot: u8) {
+    let _ = integrate_object(ram, 0x70, 0x03D6, 0x4D, 0x3B, slot.wrapping_add(1));
+}
+
+/// `$DEC8`: Y-integrate wrapper (`inx; jsr $D20A; dex`).
+fn dec8(ram: &mut [u8], slot: u8) {
+    let _ = integrate_object(ram, 0x057D, 0x03E6, 0x29, 0x19, slot.wrapping_add(1));
+}
+
+/// `$DEBE`: Y-integrate wrapper then `$057E,x` += 2 twice.
+fn debe(ram: &mut [u8], slot: u8) {
+    dec8(ram, slot);
+    let a = 0x057E + u16::from(slot);
+    ram_set(ram, a, ram_get(ram, a).wrapping_add(1));
+    ram_set(ram, a, ram_get(ram, a).wrapping_add(1));
+}
+
+/// `$DAC1`: snap `$2A,x` down to a multiple of $10, zero `$057E,x`.
+fn dac1_snap(ram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    ram_set(ram, 0x2A + x, ram_get(ram, 0x2A + x) & 0xF0);
+    ram_set(ram, 0x057E + x, 0);
+}
+
+/// `$D6C1`: if `$A8,x` bit4 set, jump `$E2EF` (combat/knockback
+/// heap — not yet ported, no-op here); else return.
+fn d6c1_step(ram: &mut [u8], slot: u8) {
+    let _ = ram_get(ram, 0xA8 + u16::from(slot)) & 0x10;
+}
+
+/// `$E563`: tile-collision probes (`$E5F3/$E9D8/$E9F9` heap) —
+/// not yet ported (no-op here).
+fn e563_step() {}
+
+/// `$9B22`: if (`$A8,x` & 3) == 0, tail into `$DEB8`.
+fn b22_step(ram: &mut [u8], slot: u8) {
+    if ram_get(ram, 0xA8 + u16::from(slot)) & 3 == 0 {
+        deb8(ram, slot);
+    }
+}
+
+/// Bank1 `$9B2D` child-spawn X offsets (index by `$051B,x`&1,
+/// +2 when parent type is $21).
+const T9B2D: [u8; 4] = [0x30, 0xD0, 0x00, 0xF8];
+/// Bank1 `$992C` pattern bytes (index by `$60,x` facing).
+const T992C: [u8; 3] = [0x60, 0x10, 0xF0];
+/// Bank7 `$D6DB`/`$D6DD` pattern byte pairs (index facing-1).
+const TD6DB: [u8; 2] = [0x20, 0xF0];
+const TD6DD: [u8; 2] = [0x08, 0xF8];
+
+/// `$9B31` (bank1): spawn a child (type $1E) into the highest
+/// free `$B6` slot when (`$12`&$7F)==0 and a slot is free.
+/// Returns true when a child was spawned (hardware carry
+/// clear); sets `$00` = child slot. Parent type saved to `$0D`.
+fn spawn_child_9b31(ram: &mut [u8], parent: u8) -> bool {
+    if ram_get(ram, 0x12) & 0x7F != 0 {
+        return false;
+    }
+    let ptype = ram_get(ram, 0xA1 + u16::from(parent));
+    ram_set(ram, 0x0D, ptype);
+    let mut child: Option<u8> = None;
+    let mut y: i16 = 5;
+    while y >= 0 {
+        if ram_get(ram, 0xB6 + y as u16) == 0 {
+            child = Some(y as u8);
+            break;
+        }
+        y -= 1;
+    }
+    let Some(c) = child else { return false };
+    let cx = u16::from(c);
+    ram_set(ram, 0xB6 + cx, ram_get(ram, 0xB6 + cx).wrapping_add(1));
+    ram_set(ram, 0xBC + cx, 0xFF);
+    ram_set(ram, 0xC2 + cx, 3);
+    ram_set(ram, 0xA1 + cx, 0x1E);
+    let mut yi = usize::from(ram_get(ram, 0x051B + cx) & 1);
+    if ptype == 0x21 {
+        yi += 2;
+    }
+    // cmp carry from the $21 compare survives the iny steps.
+    let carry = u8::from(ptype >= 0x21);
+    let (lo, c1) = ram_get(ram, 0x072C).overflowing_add(T9B2D[yi]);
+    let (lo2, c2) = lo.overflowing_add(carry);
+    ram_set(ram, 0x4E + cx, lo2);
+    let (hi, _) = ram_get(ram, 0x072A).overflowing_add(u8::from(c1));
+    let (hi2, _) = hi.overflowing_add(u8::from(c2));
+    ram_set(ram, 0x3C + cx, hi2);
+    ram_set(ram, 0x2A + cx, 0x20);
+    ram_set(ram, 0x057E + cx, 0x20);
+    dc91_facing(ram, c);
+    ram_set(ram, 0x1A + cx, 1);
+    ram_set(ram, 0x040E + cx, 0);
+    ram_set(ram, 0xAF + cx, 0);
+    ram_set(ram, 0x71 + cx, 0);
+    ram_set(ram, 0x0444 + cx, 0);
+    ram_set(ram, 0x00, c);
+    true
+}
+
+/// Type-33 update body (bank1 `$992F`, via `$6D8D[33]`): when
+/// `$05C9`==0, spawn a child via `$9B31`; on success transform
+/// the child to type 34 (`$C2`--, `$A1`=$22, pattern from
+/// `$992C[$60]`, `$2A`=$A0).
+fn upd_type33_992f(ram: &mut [u8], slot: u8) {
+    if ram_get(ram, 0x5C9) != 0 {
+        return;
+    }
+    if !spawn_child_9b31(ram, slot) {
+        return;
+    }
+    let child = ram_get(ram, 0x00);
+    let cx = u16::from(child);
+    ram_set(ram, 0xC2 + cx, ram_get(ram, 0xC2 + cx).wrapping_sub(1));
+    ram_set(ram, 0xA1 + cx, 0x22);
+    let yi = usize::from(ram_get(ram, 0x60 + cx)).min(2);
+    ram_set(ram, 0x71 + cx, T992C[yi]);
+    ram_set(ram, 0x2A + cx, 0xA0);
+}
+
+/// Type-34 update body (bank1 `$994F`, via `$6D8D[34]`).
+fn upd_type34_994f(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    ram_set(ram, 0x0504 + x, 8);
+    if da02_dead(ram, slot) {
+        de40_tail(ram, sram, slot);
+        return;
+    }
+    de40_tail(ram, sram, slot);
+    e563_step();
+    d6c1_step(ram, slot);
+    b22_step(ram, slot);
+    debe(ram, slot);
+    if ram_get(ram, 0xA8 + x) & 4 != 0 {
+        dac1_snap(ram, slot);
+    }
+}
+
+/// Shared `$D773` tail of the type-13 body: integrate, bump
+/// `$057E,x`, release-check, optional snap+pattern clear.
+fn type13_tail_d773(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    deb8(ram, slot);
+    dec8(ram, slot);
+    ram_set(ram, 0x057E + x, ram_get(ram, 0x057E + x).wrapping_add(1));
+    de40_tail(ram, sram, slot);
+    if ram_get(ram, 0xA8 + x) & 4 != 0 {
+        dac1_snap(ram, slot);
+        ram_set(ram, 0x71 + x, 0);
+    }
+}
+
+/// Type-13 update body (bank7 `$D6DF`, via `$6D8D[13]`): `$AF`
+/// state machine. `word_hi` is the `$0F` dispatch hi byte ($D6).
+fn upd_type13_d6df(ram: &mut [u8], sram: &mut [u8], slot: u8, word_hi: u8) {
+    let x = u16::from(slot);
+    if da02_dead(ram, slot) {
+        de40_tail(ram, sram, slot);
+        return;
+    }
+    d6c1_step(ram, slot);
+    if ram_get(ram, 0xAF + x) & 0x80 != 0 {
+        // $D750: launched state.
+        if ram_get(ram, 0x0504 + x) == 0 {
+            ram_set(ram, 0x0504 + x, (ram_get(ram, 0x051B + x) & 0x3F) | 0x40);
+            let yi = dc91_facing(ram, slot);
+            ram_set(ram, 0x71 + x, TD6DD[yi] << 2);
+            ram_set(ram, 0x057E + x, (ram_get(ram, 0x051B + x) & 7) | 0xE8);
+        }
+        type13_tail_d773(ram, sram, slot);
+        return;
+    }
+    // $D6EC:
+    let yi = dc91_facing(ram, slot);
+    let af = ram_get(ram, 0xAF + x);
+    if af == 0 {
+        let sum = word_hi.wrapping_add(0x40);
+        if sum >= 0x80 {
+            // $D6FB:
+            ram_set(ram, 0x71 + x, TD6DD[yi]);
+            deb8(ram, slot);
+            de40_tail(ram, sram, slot);
+            return;
+        }
+        if (ram_get(ram, 0x051B + x) & 0x1F) | ram_get(ram, 0xC9) != 0 {
+            ram_set(ram, 0x71 + x, TD6DD[yi]);
+            deb8(ram, slot);
+            de40_tail(ram, sram, slot);
+            return;
+        }
+        ram_set(ram, 0xAF + x, af.wrapping_add(1));
+    }
+    // $D711 loop:
+    loop {
+        let af = ram_get(ram, 0xAF + x);
+        let y = usize::from(af >> 1).min(1);
+        if ram_get(ram, 0x2A + x) == ram_get(ram, 0x05DC + y as u16) {
+            if af == 2 {
+                ram_set(ram, 0xAF + x, 0);
+                de40_tail(ram, sram, slot);
+                return;
+            }
+            ram_set(ram, 0xAF + x, af.wrapping_add(1));
+            continue;
+        }
+        // $D728:
+        if ram_get(ram, 0xA1 + x) == 0x0E && ram_get(ram, 0x2A + x) >= 0x8E {
+            // ror $AF,x with carry set from the $8E compare.
+            ram_set(ram, 0xAF + x, (af >> 1) | 0x80);
+            ram_set(ram, 0x71 + x, 0);
+            ram_set(ram, 0x057E + x, 0x20);
+            ram_set(ram, 0x0504 + x, 0x20);
+            type13_tail_d773(ram, sram, slot);
+            return;
+        }
+        ram_set(ram, 0x057E + x, TD6DB[y]);
+        dec8(ram, slot);
+        de40_tail(ram, sram, slot);
+        return;
+    }
+}
+
+/// Per-frame enemy update dispatch (`$D5DA`/`$D6CA`): for an
+/// active slot (`$B6`==1) jump to the `$6D8D[type]` body. Bodies
+/// ported for the traced types 13 (`$D6DF`), 33 (`$992F`), 34
+/// (`$994F`); other words (incl. type 0 `$D91E` and the
+/// `$B6`>=2 states `$DCAE/$DD6C`) are not yet ported (no-op).
+/// `$B6`==0 slots take the `$D603` spawn-guard path in hardware;
+/// callers here route those to `enemy_spawn_check` directly
+/// (the guard's `$0759/$071F/$0732/$0733` conditions are not
+/// yet modelled — see STATUS).
+pub fn enemy_update_dispatch(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    if ram_get(ram, 0xB6 + u16::from(slot)) != 1 {
+        return;
+    }
+    let ty = usize::from(ram_get(ram, 0xA1 + u16::from(slot)));
+    let lo = sram.get(0xD8D + ty * 2).copied().unwrap_or(0);
+    let hi = sram.get(0xD8E + ty * 2).copied().unwrap_or(0);
+    let word = u16::from(lo) | (u16::from(hi) << 8);
+    match word {
+        0x992F => upd_type33_992f(ram, slot),
+        0x994F => upd_type34_994f(ram, sram, slot),
+        0xD6DF => upd_type13_d6df(ram, sram, slot, hi),
+        _ => {}
+    }
+}
+
 /// `$D625` enemy spawn check + activation + type-init dispatch
 /// (the `$6D45[type]` tail): scans the `$D6` spawn table in SRAM
 /// for an entry matching scroll buffer `$0732` / column `$0734`;
@@ -1548,10 +1826,13 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
                     0xB6 + u16::from(slot),
                     ram_get(ram, 0xB6 + u16::from(slot)).wrapping_add(1),
                 );
+                // $D5FB index: hardware pushes the post-asl entry
+                // byte, then lsr*5 — net (entry>>4)&7 (probe
+                // f1326: entry $13 -> $2A=$50).
                 ram_set(
                     ram,
                     0x2A + u16::from(slot),
-                    D5FB[usize::from((entry >> 5) & 7)],
+                    D5FB[usize::from((entry >> 4) & 7)],
                 );
                 ram_set(ram, 0xBC + u16::from(slot), e as u8);
                 ram_set(ram, 0x3C + u16::from(slot), buf);
@@ -1559,16 +1840,8 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
                 let ty = tbl(sram, e + 1) & 0x3F;
                 ram_set(ram, 0xA1 + u16::from(slot), ty);
                 // $DC91: facing from Link X+8 vs object X.
-                let (link_lo, c1) = ram_get(ram, 0x4D).overflowing_add(8);
-                let link_hi = ram_get(ram, 0x3B).wrapping_add(u8::from(c1));
-                let (d_lo, b1) = link_lo.overflowing_sub(ram_get(ram, 0x4E + u16::from(slot)));
-                let d_hi = link_hi
-                    .wrapping_sub(ram_get(ram, 0x3C + u16::from(slot)))
-                    .wrapping_sub(u8::from(b1));
-                let facing: u8 = if d_hi & 0x80 == 0 { 1 } else { 2 };
-                let _ = d_lo;
-                ram_set(ram, 0x60 + u16::from(slot), facing);
-                ram_set(ram, 0x71 + u16::from(slot), D5F9[usize::from(facing - 1)]);
+                let yi = dc91_facing(ram, slot);
+                ram_set(ram, 0x71 + u16::from(slot), D5F9[yi]);
                 ram_set(ram, 0x1A + u16::from(slot), 1);
                 ram_set(ram, 0x40E + u16::from(slot), 0);
                 ram_set(ram, 0xAF + u16::from(slot), 0);
@@ -2658,6 +2931,125 @@ mod tests {
         assert_eq!(ram[0xB6 + 5], 0);
         assert_eq!(sram[0x10CC + 1], 0x0F);
         assert_eq!(ram[0xB6 + 3], 0); // new slot untouched by dedup
+    }
+
+    #[test]
+    fn enemy_spawn_check_d5fb_index_is_entry_shr4() {
+        // Probe f1326: entry byte $13 -> $2A=$50 (post-asl push,
+        // net (entry>>4)&7); init $9625 then $05DD=$50/$05DC=$B0.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xD6] = 0x00;
+        ram[0xD7] = 0x70;
+        ram[0x732] = 0;
+        ram[0x734] = 3;
+        sram[0x1000] = 3;
+        sram[0x1001] = 0x13;
+        sram[0x1002] = 0x0D;
+        sram[0xD45 + 13 * 2] = 0x25;
+        sram[0xD46 + 13 * 2] = 0x96;
+        assert_eq!(enemy_spawn_check(&mut ram, &mut sram, 4), Some(13));
+        assert_eq!(ram[0x2A + 4], 0x50);
+        assert_eq!(ram[0x05DD], 0x50);
+        assert_eq!(ram[0x05DC], 0xB0);
+    }
+
+    #[test]
+    fn enemy_update_type33_spawns_and_transforms_child() {
+        // $992F + $9B31: parent slot5 type33, child slot4.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xD8D + 33 * 2] = 0x2F;
+        sram[0xD8E + 33 * 2] = 0x99;
+        ram[0xB6 + 5] = 1;
+        ram[0xA1 + 5] = 33;
+        ram[0x072C] = 0x10;
+        ram[0x072A] = 1;
+        ram[0x4D] = 112;
+        ram[0x3B] = 1;
+        enemy_update_dispatch(&mut ram, &mut sram, 5);
+        assert_eq!(ram[0xB6 + 4], 1);
+        assert_eq!(ram[0xA1 + 4], 0x22);
+        assert_eq!(ram[0xC2 + 4], 2);
+        assert_eq!(ram[0x71 + 4], 0x10);
+        assert_eq!(ram[0x2A + 4], 0xA0);
+        assert_eq!(ram[0x4E + 4], 0x11);
+        assert_eq!(ram[0x3C + 4], 1);
+        assert_eq!(ram[0x00], 4);
+        assert_eq!(ram[0xA1 + 5], 33);
+    }
+
+    #[test]
+    fn enemy_update_type33_early_outs() {
+        // $05C9!=0 and ($12&$7F)!=0 both suppress the spawn.
+        for (c9, fr12) in [(1u8, 0u8), (0, 1)] {
+            let mut ram = [0u8; 0x800];
+            let mut sram = [0u8; 0x2000];
+            sram[0xD8D + 33 * 2] = 0x2F;
+            sram[0xD8E + 33 * 2] = 0x99;
+            ram[0xB6 + 5] = 1;
+            ram[0xA1 + 5] = 33;
+            ram[0x5C9] = c9;
+            ram[0x12] = fr12;
+            enemy_update_dispatch(&mut ram, &mut sram, 5);
+            assert_eq!(ram[0xB6 + 4], 0);
+        }
+    }
+
+    #[test]
+    fn enemy_update_type34_body_and_release() {
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xD8D + 34 * 2] = 0x4F;
+        sram[0xD8E + 34 * 2] = 0x99;
+        ram[0xB6 + 2] = 1;
+        ram[0xA1 + 2] = 34;
+        ram[0x1A + 2] = 1;
+        ram[0xA8 + 2] = 4;
+        ram[0x2A + 2] = 0x53;
+        enemy_update_dispatch(&mut ram, &mut sram, 2);
+        assert_eq!(ram[0x0504 + 2], 8);
+        assert_eq!(ram[0x2A + 2], 0x50); // $DAC1 snap
+        assert_eq!(ram[0x057E + 2], 0); // $DEBE inc then snap zero
+        assert_eq!(ram[0xB6 + 2], 1);
+        // $1A>=2 releases via $DD3D.
+        ram[0xA1 + 2] = 34;
+        ram[0xB6 + 2] = 1;
+        ram[0x1A + 2] = 2;
+        ram[0xBC + 2] = 3;
+        ram[0xD6] = 0x00;
+        ram[0xD7] = 0x70;
+        sram[0x1003] = 0x85;
+        enemy_update_dispatch(&mut ram, &mut sram, 2);
+        assert_eq!(ram[0xB6 + 2], 0);
+        assert_eq!(sram[0x1003], 0x05);
+    }
+
+    #[test]
+    fn enemy_update_type13_body_paths() {
+        // $AF=0 with $C9!=0 -> $D6FB: pattern $D6DD[1]=$F8
+        // (probe f1326 $71,4=$F8).
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xD8D + 13 * 2] = 0xDF;
+        sram[0xD8E + 13 * 2] = 0xD6;
+        ram[0xB6 + 4] = 1;
+        ram[0xA1 + 4] = 13;
+        ram[0xC9] = 1;
+        ram[0x4E + 4] = 0x30;
+        ram[0x3C + 4] = 1;
+        enemy_update_dispatch(&mut ram, &mut sram, 4);
+        assert_eq!(ram[0x71 + 4], 0xF8);
+        assert_eq!(ram[0xAF + 4], 0);
+        // $AF<0 launched path ($D750 + $D773 tail).
+        ram[0xAF + 4] = 0x80;
+        ram[0x0504 + 4] = 0;
+        ram[0x051B + 4] = 0x21;
+        ram[0x1A + 4] = 1;
+        enemy_update_dispatch(&mut ram, &mut sram, 4);
+        assert_eq!(ram[0x0504 + 4], 0x61);
+        assert_eq!(ram[0x71 + 4], 0xE0);
+        assert_eq!(ram[0x057E + 4], 0xEA);
     }
 
     #[test]
