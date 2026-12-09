@@ -14,6 +14,7 @@ pub mod golden;
 pub mod input;
 pub mod machine;
 pub mod render;
+pub mod staging;
 
 pub use core::Core;
 

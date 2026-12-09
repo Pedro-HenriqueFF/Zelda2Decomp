@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 56 passing (z2-core 18 incl. 3 port goldens + upload engine tests, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 59 passing (z2-core 21 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -54,6 +54,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Overworld beyond spawn: jump (fitted arc physics), attack, pause/unpause, walk-to-edge | done* | `overworld_walk` golden (1600f) + port Paused state + jump physics; *post-unpause rendering diverges vs FCEUX (see Limitations) |
 | Next-screen transition + chained walk (minimal script) | done* | `next_screen` golden (2400f) + port Gameplay diff/scroll assets extended; *NT/scroll/enemies still diff-driven (see Limitations) |
 | $D2EC upload engine port (Machine::upload_stream) | done | unit tests (blocks/$4C jump/inc32/count-256); screen-data staging via $C4CB tables next |
+| $C755+$C89D screen staging port (spawn record, $0707=0) | done | z2-core `staging.rs`: Python sim + Rust port reproduce all 832 SRAM buffer bytes of z2-nes probe dump (arm-level trace: bank1 $8CB5 record — bank5 reading was wrong bank); buffer→stream step next |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -75,10 +76,12 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   pause-style single-segment rendering (static scroll) while FCEUX resumes
   segmented gameplay rendering (FB diff ~30k px at steady frames; NT exact).
   Port matches z2-nes goldens; investigate $2005 handling in exit wipe next.
-- **Screen staging not yet ported:** `$C4CB` setups + `$BA40` copier stage
-  ROM screen data into RAM buffers for `$D2EC` uploads (trace: ptr $0302
-  per-NMI from $C0D9, fixed $C449 palette stream at $0725=12, CHR bank2
-  from load, PRG bank switches 5→0→1). Engine itself is ported+tested.
+- **Screen staging partially ported:** `$C755`+`$C89D` interpreters are
+  ported and byte-validated for the spawn record (`$0707`=0; record is
+  bank1 `$8CB5` per live trace). Remaining: `$C4CB` record-selection
+  tables for other screens/modes, and the buffer→`$0300` stream
+  builder + per-NMI `$D2EC` scheduling that turns the $6000 buffers
+  into NT uploads during load stages (load NT diffs still in use).
 - **Gameplay movement is diff/series-driven:** load phases, walk scrolling and
   enemy sprites in `z2-core` come from trace-derived per-frame diffs and scroll
   series (assets.rs provenance), not yet routine ports. Link world physics
@@ -88,7 +91,8 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   NMI handler (`$C0D9`) calls `$D2EC` every frame with ptr from `$C03D`
   table by `$0725` (RAM buffers e.g. `$0302` staged by `$C4CB` setups from
   ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
-  Next: port `$C4CB` staging for spawn/next screens to replace load NT diffs.
+  Interpreters since ported (see staging bullet). Next: buffer→stream
+  builder + $C4CB selection tables to retire load NT diffs.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;

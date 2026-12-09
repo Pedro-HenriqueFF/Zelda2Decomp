@@ -122,6 +122,11 @@ impl NesBus {
         stall
     }
 
+    /// Side-effect-free CPU-space read for diagnostics/traces.
+    pub fn cpu_peek(&self, addr: u16) -> u8 {
+        self.peek(addr)
+    }
+
     fn peek(&self, addr: u16) -> u8 {
         match addr {
             0x0000..=0x1fff => self.ram[usize::from(addr & 0x07ff)],
