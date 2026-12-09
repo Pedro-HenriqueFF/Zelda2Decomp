@@ -2111,7 +2111,213 @@ d15c_95:
         sty $073D
 d15c_9a:
         rts
-.incbin "build/rom.nes", $1C010 + $119B, $2DD5
+; --- Hand asm: $D19B integrators + $D24C/$D266/$D280/$D2BE.
+        ldy #$00
+        lda $057D,x
+        bpl d19b_a3
+        dey
+d19b_a3:
+        sty $07
+        clc
+        adc $29,x
+        sta $29,x
+        lda $19,x
+        adc $07
+        sta $19,x
+        lda $03E6,x
+        clc
+        adc $00
+        sta $03E6,x
+        lda $057D,x
+        adc #$00
+        sta $057D,x
+        cmp $02
+        bne d19b_cd
+        sta $057D,x
+        lda #$00
+        sta $03E6,x
+d19b_cd:
+        rts
+; $D1CE: X integrator.
+        lda $70,x
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $01
+        lda $70,x
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp #$08
+        bcc d1ce_e2
+        ora #$F0
+d1ce_e2:
+        sta $00
+        ldy #$00
+        cmp #$00
+        bpl d1ce_eb
+        dey
+d1ce_eb:
+        sty $02
+        lda $03D6,x
+        clc
+        adc $01
+        sta $03D6,x
+        lda #$00
+        rol a
+        pha
+        ror a
+        lda $4D,x
+        adc $00
+        sta $4D,x
+        lda $3B,x
+        adc $02
+        sta $3B,x
+        jmp $D247
+; $D205: Y integrator.
+        lda $057D,x
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $01
+        lda $057D,x
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp #$08
+        bcc d205_20
+        ora #$F0
+d205_20:
+        sta $00
+        ldy #$00
+        cmp #$00
+        bpl d205_29
+        dey
+d205_29:
+        sty $02
+        lda $03E6,x
+        clc
+        adc $01
+        sta $03E6,x
+        lda #$00
+        rol a
+        pha
+        ror a
+        .byte $BD, $29, $00         ; lda $0029,x (absolute)
+        adc $00
+        .byte $9D, $29, $00         ; sta $0029,x (absolute)
+        lda $19,x
+        adc $02
+        sta $19,x
+d247:
+        pla
+        clc
+        adc $00
+        rts
+; $D24C:
+        ldy #$00
+        beq d24c_52
+        ldy #$04
+d24c_52:
+        lda #$F8
+d24c_54:
+        sta $0200,y
+        iny
+        iny
+        iny
+        iny
+        bne d24c_54
+        rts
+; $D25E:
+        jsr $D27D
+; $D261:
+        lda #$24
+; $D263:
+        jmp $D2BE
+; $D266:
+        jsr $D261
+        lda #$20
+        jsr $D263
+        lda #$00
+        sta $FC
+        sta $FD
+        sta $0746
+        sta $2005
+        sta $2005
+; $D27D:
+        inc $073D
+        rts
+; $D280:
+        ldx #$00
+        txa
+d280_84:
+        sta $0700,x
+        dex
+        bne d280_84
+        ldx #$00
+        txa
+d280_8d:
+        sta $0600,x
+        dex
+        bne d280_8d
+        ldx #$00
+        txa
+d280_96:
+        sta $0500,x
+        dex
+        bne d280_96
+        ldx #$00
+        txa
+d280_9f:
+        sta $0400,x
+        dex
+        bne d280_9f
+        ldx #$00
+        txa
+d280_a8:
+        sta $0300,x
+        dex
+        bne d280_a8
+        ldx #$DF
+d280_b0:
+        sta $00,x
+        dex
+        cpx #$FF
+        bne d280_b0
+        stx $0302
+        stx $0363
+        rts
+; $D2BE:
+        ldy $2002
+        ldy #$30
+        sty $2000
+        ldy #$00
+        sta $2006
+        sty $2006
+        ldx #$03
+        lda #$F4
+d2be_d2:
+        sta $2007
+        iny
+        bne d2be_d2
+        dex
+        bne d2be_d2
+d2be_db:
+        sta $2007
+        iny
+        cpy #$C0
+        bne d2be_db
+        lda #$00
+d2be_e5:
+        sta $2007
+        iny
+        bne d2be_e5
+        rts
+.incbin "build/rom.nes", $1C010 + $12EC, $2C84
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
