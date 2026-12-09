@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$C4CB` | Screen-setup dispatcher (HAND ASM, $C4CB-$C62E): $2000=$30, MMC1 ctrl $0F via $FF9D, $FFC9 bank latch, $D29C -> $FD/$0747/scroll-state zero, tables $C4BD/$C4C3/$C4C7 by ($0707,$0706) -> $D4/$D6 words by $0561, $075A>=2 table-offset add + unconsuming loop, 4x$D0 buffer fill ($40/$42 by rec[2]&$70), extra-record pre-pass via $8000,x ptrs (rec[3]&7), $C755+$C89D, $C947 tail-fill loop by rec[1]&$1C ($C4AF/$C4A7), epilogue ($071B/$071F/$0720/$071C/$0721/$0740/$0722, $697B/$6982 -> $0732-$0735), jmp $C722. Gate A PASS. |
 | bank7 `$C449` | Fixed streams (HAND .byte data): 4 palette/screen $D2EC streams at $C449/$C458/$C47C/$C490 (all $3F00 uploads); $C4A4 jmp $C722 stub; $C4A7/$C4AF overlay tables for $C5DA tail fill. Gate A PASS. |
 | bank7 `$C3B5`/`$C3E6`/`$C410` | Copy routine (HAND ASM): $6958->$0302 (20B rev), $07A1->$0305 (8B rev), $0314=$0700+$D0, $0501=$70, inc $0738/rts. $C3E6: $0726=0 -> inc tail; else $C3F5 Link placement ($29=$50,$CC=$78,$80=3, halves $9F/$C8/$13/$11/$90) jmp $EC02. $C410 stub by $0738-series (4-word table); $C41E body $075F select -> jmp $C3F5. Gate A PASS. |
 | bank7 `$C38D`/`$C397` | Dispatch stubs (HAND ASM): by $0736 (2-word table $CD19/$C33C) and by $0738-series via $D15C (4-word table $C3A5/$C3B5/$C3E6/$C3ED); $C3A5 body sets $0725=$0C/$0760=0/inc $0726 -> jmp $C3E2. Gate A PASS. |

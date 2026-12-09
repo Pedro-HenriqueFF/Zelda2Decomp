@@ -476,7 +476,180 @@ c446_tail:
         .byte $01, $03, $03, $04, $04, $05, $00, $00
         .byte $00, $00, $02, $00, $23, $85, $00, $A0
         .byte $A1, $85, $7E, $A0
-.incbin "build/rom.nes", $1C010 + $4CB, $3AA5
+; --- Hand asm: $C4CB screen-setup dispatcher ($C4CB-$C62E).
+        lda #$30
+        sta $2000
+        lda #$0E
+        jsr $FF9D
+        jsr $FFC9
+        lda $FF
+        sta $2000
+        jsr $D29C
+        .byte $8D, $FD, $00         ; sta $FD (absolute in ROM)
+        sta $0747
+        sta $072A
+        sta $072B
+        sta $0732
+        sta $0734
+        sta $0733
+        sta $0735
+        sta $0763
+        sta $0764
+        ldy $0707
+        bne c4cb_idx
+        lda $0706
+        cmp #$01
+        bne c4cb_idx
+        ldy #$04
+c4cb_idx:
+        lda $C4BD,y
+        tay
+        lda $C4C3,y
+        sta $00
+        lda $C4C4,y
+        sta $01
+        lda $C4C7,y
+        sta $02
+        lda $C4C8,y
+        sta $03
+        lda $0561
+        asl a
+        tay
+        lda ($00),y
+        sta $D4
+        lda ($02),y
+        sta $D6
+        iny
+        lda ($00),y
+        sta $D5
+        lda ($02),y
+        sta $D7
+        lda $075A
+        pha
+        cmp #$02
+        bcc c4cb_551
+        ldy #$00
+        lda $D6
+        clc
+        adc ($D6),y
+        sta $D6
+        lda $D7
+        adc #$00
+        sta $D7
+c4cb_551:
+        pla
+        beq c4cb_568
+        ldy #$01
+c4cb_556:
+        tya
+        ldy #$00
+        cmp ($D6),y
+        bcs c4cb_568
+        tay
+        lda ($D6),y
+        and #$7F
+        sta ($D6),y
+        iny
+        iny
+        bne c4cb_556
+c4cb_568:
+        ldx #$40
+        ldy #$02
+        lda ($D4),y
+        and #$70
+        bne c4cb_574
+        ldx #$42
+c4cb_574:
+        ldy #$D0
+        sty $00
+        txa
+c4cb_579:
+        ldy $00
+        sta $5FFF,y
+        sta $60CF,y
+        sta $619F,y
+        sta $626F,y
+        dec $00
+        bne c4cb_579
+        ldy #$03
+        lda ($D4),y
+        sta $07AF
+        lda #$00
+        sta $072F
+        sta $010A
+        ldy #$03
+        lda ($D4),y
+        and #$07
+        beq c4cb_5c2
+        asl a
+        tax
+        dex
+        dex
+        lda $D4
+        pha
+        lda $D5
+        pha
+        lda $8000,x
+        sta $D4
+        lda $8001,x
+        sta $D5
+        jsr $C755
+        jsr $C89D
+        pla
+        sta $D5
+        pla
+        sta $D4
+c4cb_5c2:
+        jsr $C755
+        ldy #$01
+        lda ($D4),y
+        and #$1C
+        lsr a
+        lsr a
+        tax
+        dey
+        sty $0717
+        lda $C4AF,x
+        sta $010A
+        beq c4cb_5f9
+c4cb_5da:
+        jsr $C947
+        ldy $010A
+c4cb_5e0:
+        lda $00
+        lda $C4A7,x
+        sta ($0E),y
+        lda $00
+        iny
+        tya
+        and #$0F
+        bne c4cb_5e0
+        inc $0717
+        lda $0717
+        cmp #$04
+        bne c4cb_5da
+c4cb_5f9:
+        jsr $C89D
+        lda #$03
+        sta $071B
+        lsr a
+        sta $071F
+        sta $0720
+        lsr a
+        sta $071C
+        sta $0721
+        sta $0740
+        ldy $075C
+        lda #$0F
+        sta $0722
+        lda $697B,y
+        sta $0732
+        sta $0733
+        lda $6982,y
+        sta $0734
+        sta $0735
+        jmp $C722
+.incbin "build/rom.nes", $1C010 + $62F, $3941
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
