@@ -1443,9 +1443,9 @@ pub fn compute_scroll_params(ram: &[u8], sram: &mut [u8], x: usize) {
 
 /// `$CD23` pointer bytes and `$CD27` index bytes for the boot copier.
 const CD23_BYTES: [u8; 16] = [
-    0x03, 0xA9, 0xFF, 0x9D, 0x02, 0x03, 0xAD, 0x25, 0x07, 0x8D, 0x25, 0x07, 0x20, 0xC1, 0xC1, 0xA5,
+    0x1F, 0x86, 0xFC, 0xA0, 0x00, 0x02, 0x00, 0x04, 0x05, 0x09, 0x09, 0x0A, 0x0A, 0x0A, 0x0A, 0x0B,
 ];
-const CD27_BYTES: [u8; 8] = [0x02, 0x03, 0xAD, 0x25, 0x07, 0x8D, 0x25, 0x07];
+const CD27_BYTES: [u8; 8] = [0x00, 0x02, 0x00, 0x04, 0x05, 0x09, 0x09, 0x0A];
 /// Bank7 `$C4BD` dispatcher index table (16 bytes).
 const C4BD_BYTES: [u8; 16] = [
     0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x23, 0x85, 0x00, 0xA0, 0xA1, 0x85, 0x7E, 0xA0, 0xA9, 0x30,
@@ -1467,36 +1467,73 @@ pub fn boot_copy_enemy_table(sram: &mut [u8], bank1: &[u8]) {
 /// `($00)` pages (ptr via `$C4BD[$0707/$0706]` -> `$CD23` word)
 /// 2K+0x58 -> `$6A00`. `bank1` is the 16 KiB switchable bank.
 pub fn boot_copy_tables(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8) {
-    boot_copy_enemy_table(sram, bank1);
+    for chunk in 0..4 {
+        boot_copy_chunk(sram, bank1, type0706, mode0707, chunk);
+    }
+}
+
+/// One progressive boot-copy chunk (traced frame boundaries:
+/// chunk0 = $7000 full + $7C00 first 804B; chunk1 = $7C00 rest +
+/// $6A00 pages + palette copy + $6D00 first 219B; chunk2/3 =
+/// $6D00 rest). Palette variant for mode>=3 pending.
+pub fn boot_copy_chunk(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8, chunk: u8) {
     let copy = |sram: &mut [u8], dst: usize, src: &[u8]| {
         if let Some(d) = sram.get_mut(dst..dst + src.len()) {
             d.copy_from_slice(src);
         }
     };
-    if let Some(src) = bank1.get(0x8A0..0x8A0 + 1024) {
-        let src = src.to_vec();
-        copy(sram, 0x1000, &src);
-    }
-    let tax = usize::from(CD27_BYTES[usize::from(type0706 & 7)]);
-    if let Some(w) = bank1.get(0x508 + tax..0x508 + tax + 2) {
-        let ptr = usize::from(u16::from_le_bytes([w[0], w[1]])).wrapping_sub(0x8000);
-        if let Some(src) = bank1.get(ptr..ptr + 1024) {
-            let src = src.to_vec();
-            copy(sram, 0x1C00, &src);
-        }
-    }
-    let y0 = if mode0707 == 0 && type0706 == 1 {
-        4
-    } else {
-        usize::from(mode0707)
+    let bank1_slice = |bank1: &[u8], start: usize, len: usize| -> Vec<u8> {
+        bank1
+            .get(start..start + len)
+            .map(|s| s.to_vec())
+            .unwrap_or_default()
     };
-    let idx = usize::from(C4BD_BYTES[y0.min(15)]);
-    let lo = CD23_BYTES[idx.min(15)];
-    let hi = CD23_BYTES[(idx + 1).min(15)];
-    let ptr = (usize::from(hi) << 8 | usize::from(lo)).wrapping_sub(0x8000);
-    if let Some(src) = bank1.get(ptr..ptr + 0x258) {
-        let src = src.to_vec();
-        copy(sram, 0xA00, &src);
+    match chunk {
+        0 => {
+            boot_copy_enemy_table(sram, bank1);
+            let tax = usize::from(CD27_BYTES[usize::from(type0706 & 7)]);
+            if let Some(w) = bank1.get(0x508 + tax..0x508 + tax + 2) {
+                let ptr = usize::from(u16::from_le_bytes([w[0], w[1]])).wrapping_sub(0x8000);
+                let src = bank1_slice(bank1, ptr, 804);
+                copy(sram, 0x1C00, &src);
+            }
+        }
+        1 => {
+            let tax = usize::from(CD27_BYTES[usize::from(type0706 & 7)]);
+            if let Some(w) = bank1.get(0x508 + tax..0x508 + tax + 2) {
+                let ptr = usize::from(u16::from_le_bytes([w[0], w[1]])).wrapping_sub(0x8000);
+                // Last page copies only 128 bytes (BPL loop): total 896.
+                let src = bank1_slice(bank1, ptr + 804, 92);
+                copy(sram, 0x1C00 + 804, &src);
+            }
+            let y0 = if mode0707 == 0 && type0706 == 1 {
+                4
+            } else {
+                usize::from(mode0707)
+            };
+            let idx = usize::from(C4BD_BYTES[y0.min(15)]);
+            let lo = CD23_BYTES[idx.min(15)];
+            let hi = CD23_BYTES[(idx + 1).min(15)];
+            let ptr = (usize::from(hi) << 8 | usize::from(lo)).wrapping_sub(0x8000);
+            let src = bank1_slice(bank1, ptr, 0x258);
+            copy(sram, 0xA00, &src);
+            let src = bank1_slice(bank1, 0xE, 224);
+            copy(sram, 0x1919, &src);
+            let base = if mode0707 == 4 { 0x2900 } else { 0x1400 };
+            let src = bank1_slice(bank1, base, 219);
+            copy(sram, 0xD00, &src);
+        }
+        2 => {
+            let base = if mode0707 == 4 { 0x2900 } else { 0x1400 };
+            let src = bank1_slice(bank1, base + 219, 419);
+            copy(sram, 0xD00 + 219, &src);
+        }
+        3 => {
+            let base = if mode0707 == 4 { 0x2900 } else { 0x1400 };
+            let src = bank1_slice(bank1, base + 638, 35);
+            copy(sram, 0xD00 + 638, &src);
+        }
+        _ => {}
     }
 }
 

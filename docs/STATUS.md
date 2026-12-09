@@ -67,6 +67,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Link Y integrator (jump arc retired) | done | staging::{link_y_update,integrate_y_gravity} ($94C5 manager/$952D frac select/$D19B integrator with frac-carry gravity); unit test exact vs probe jump series f801-834; core walk_chain drives it ($0741 edge lag, $A7-contact via $479/ground sync); sprite Y from $29. next_screen golden green (no-jump script); overworld_walk port replay remains superseded (script-specific diffs) |
 | Enemy spawn: $C9A5 record spawn + $D625 check | done* | staging::{spawn_object_c9a5,enemy_spawn_check} wired ($C89D $0F path; $D120 loop in stage9_frame); synthetic activation tests + spawn-screen no-op verified by trace ($B6 stays 0); *type dispatch bodies + $D6 boot init + $C690 SRAM tables pending |
 | $C690 scroll params + $7000 boot-copy chunk | done | staging::{compute_scroll_params,boot_copy_enemy_table} wired (rel124/rel5); probe-value tests; rel124 $697x diffs + rel5 $7000 diffs removed; *$7C00/$6A00/$CE17 chunks + enemy dispatch bodies pending |
+| Boot-copy chunks 2-3 (progressive) | done | staging::boot_copy_chunk rel5-8 ($7C00 type pages 896B BPL-last-page, $6A00 ptr pages via $CD23, palette $800E->$7919, $6D00 673B from $9400); diffs removed rel5-8 ranges; golden green. *mode>=3 palette variant + enemy dispatch bodies pending |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -111,9 +112,9 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   Interpreters+builders since ported and wired for spawn load;
   walk chain now drives render scroll rel166-507 + Link sprite X
   + Y integrator (jump arc retired); enemy spawn-check wired;
-  $C690 + $7000 boot chunk wired. Next: boot-copy chunks
-  2-3 ($7C00/$6A00/$CE17 tables), enemy dispatch bodies,
-  transitions beyond rel507, $C4CB selection for other screens.
+  $C690 + boot-copy chunks wired (rel5-8). Next: enemy type
+  dispatch bodies, transitions beyond rel507, $C4CB selection
+  for other screens, palette variant for mode>=3.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;

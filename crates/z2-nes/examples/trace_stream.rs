@@ -170,6 +170,22 @@ fn main() -> Result<(), String> {
                 (0..8).map(|i| r.bus.ram_byte(0x7dc + i)).collect::<Vec<_>>()
             );
         }
+        if frame >= from && pc == 0xcdb8 && prev_pc != 0xcdb8 {
+            println!(
+                "f{} CDB8 $0706={} $0707={} CD27byte={}",
+                frame,
+                r.bus.ram_byte(0x706),
+                r.bus.ram_byte(0x707),
+                r.bus.cpu_peek(0xcd27 + u16::from(r.bus.ram_byte(0x706)))
+            );
+        }
+        if frame >= from && pc == 0xcdcf && prev_pc != 0xcdcf {
+            println!(
+                "f{} CDCF ptr={:#06x}",
+                frame,
+                u16::from(r.bus.ram_byte(2)) | (u16::from(r.bus.ram_byte(3)) << 8)
+            );
+        }
         if frame >= from && (pc == 0x9963 || pc == 0xc9a5 || pc == 0xd625) && prev_pc != pc {
             println!(
                 "f{} ENTRY9963 from {:#06x} pc={:#06x} $00={} $EC={} $0721={}",
