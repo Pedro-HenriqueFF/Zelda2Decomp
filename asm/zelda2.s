@@ -1151,7 +1151,59 @@ c9ed_15:
         lda #$04
         sta $0725
         rts
-.incbin "build/rom.nes", $1C010 + $A1B, $3555
+; --- Hand asm: $CA1B stub + $CA24 reset routine + tails.
+        jsr $D382
+        rti
+        .byte $81, $24, $CA, $72, $CA
+; $CA24:
+        ldx #$01
+ca24_loop:
+        jsr $CB18
+        dex
+        bpl ca24_loop
+        lda #$00
+        sta $074C
+        sta $0524
+        sta $0525
+        sta $DE
+        sta $048D
+        ldy #$05
+ca24_loop2:
+        sta $05C3,y
+        dey
+        bpl ca24_loop2
+        dec $0700
+        bne ca6c
+        lda #$02
+        sta $E9
+        lda #$F0
+        sta $0501
+        inc $0726
+        inc $073D
+        lda #$09
+        jsr $CA17
+        lda #$00
+        sta $0775
+        sta $0776
+        sta $0756
+        sta $0755
+        rts
+ca6c:
+        lda #$06
+        sta $076C
+ca71:
+        rts
+; $CA72:
+        lda #$00
+        sta $0726
+        lda $F7
+        and #$10
+        bne ca82
+        lda $0501
+        bne ca71
+ca82:
+        jmp $CF05
+.incbin "build/rom.nes", $1C010 + $A85, $34EB
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

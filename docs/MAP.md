@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$CA1B`/`$CA24` | Stub + reset routine (HAND ASM, $CA1B-$CA84): jsr $D382/rti + table bytes; $CA24 clears stage state ($074C/$0524/$0525/$DE/$048D, $05C3 fill), $0700 countdown path ($0501=$F0, inc $0726/$073D, $0725=9 via $CA17, $0775/$0776/$0756/$0755=0); $CA6C/$CA72 tails. Gate A PASS. |
 | bank7 `$C9A5` | Spawn routine (HAND ASM, $C9A5-$CA1A): free $B6 slot scan (5..0), $C2A6 gate, slot init fields; $C9ED tail routine with overlapped $C9EA mask table. Gate A PASS. |
 | bank7 `$C944`/`$C95D`/`$C989` | Buffer-select (HAND ASM, $C941-$C9A4): ptr from $C93C/$C940 tables by $0717&3 (overlaps table tail at $C941); $C95D jsr $C988 (rts-tail no-op) + $0730/$010A bit merge; $C989 $E0-nibble expand. Gate A PASS. |
 | bank7 `$C89D`/`$C912`/`$C927` | Pairs interpreter (HAND ASM, $C89D-$C940): ($D4) pair walk via $C988/$C95F, $D0-continue, hi-nibble dispatch: $C912 (6-word $80EE/$9B86 bank1 table), $0F -> $C9A5 spawn, else $C927 (7-word $812F/$9BCB/$D000 table). Gate A PASS. |
