@@ -1030,7 +1030,63 @@ c89d_909:
 ; $C93E:
         ldy #$70
         rts
-.incbin "build/rom.nes", $1C010 + $941, $362F
+; --- Hand asm: $C941 buffer-select cluster + $C989 helper.
+        .byte $60, $61, $62
+; $C944:
+        ldy $0730
+        tya
+        pha
+        lda $0717
+        and #$03
+        tay
+        lda $C93C,y
+        sta $0E
+        lda $C940,y
+        sta $0F
+        pla
+        tay
+        rts
+; $C95D:
+        jsr $C988
+        lda $0730
+        and #$0F
+        clc
+        adc $010A
+        sta $010A
+        and #$0F
+        pha
+        lda $0730
+        and #$F0
+        sta $0730
+        pla
+        ora $0730
+        sta $0730
+        lda $010A
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $0717
+        rts
+; $C989:
+        lda $0730
+        and #$F0
+        cmp #$E0
+        bne c989_rts
+        lda $0730
+        and #$03
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $010A
+        iny
+        iny
+        lda ($D4),y
+        sta $0730
+c989_rts:
+        rts
+.incbin "build/rom.nes", $1C010 + $9A5, $35CB
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
