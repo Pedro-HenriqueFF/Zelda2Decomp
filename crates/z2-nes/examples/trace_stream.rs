@@ -159,14 +159,36 @@ fn main() -> Result<(), String> {
             let sp = r.cpu.sp;
             let delta = r.bus.ram_byte(0x100 + u16::from(sp) + 1);
             println!(
-                "f{} 99B8 entry pc={:#06x} A={} $00={} stack_delta={} $072C={} $072A={}",
+                "f{} 99B8 entry pc={:#06x} from {:#06x} A={} $00={} stack_delta={} $072C={} vel={:?}",
                 frame,
                 pc,
+                prev_pc,
                 r.cpu.a,
                 r.bus.ram_byte(0),
                 delta,
                 r.bus.ram_byte(0x72c),
-                r.bus.ram_byte(0x72a)
+                (0..8).map(|i| r.bus.ram_byte(0x7dc + i)).collect::<Vec<_>>()
+            );
+        }
+        if frame >= from && pc == 0x9963 && prev_pc != 0x9963 {
+            println!(
+                "f{} 9963 entry from {:#06x} $00={} $EC={} $0721={}",
+                frame,
+                prev_pc,
+                r.bus.ram_byte(0),
+                r.bus.ram_byte(0xec),
+                r.bus.ram_byte(0x721)
+            );
+        }
+        if frame >= from && pc == 0x9977 && prev_pc != 0x9977 {
+            println!(
+                "f{} 9977 entry from {:#06x} $00={} $0721={} $0720={} $072C={}",
+                frame,
+                prev_pc,
+                r.bus.ram_byte(0),
+                r.bus.ram_byte(0x721),
+                r.bus.ram_byte(0x720),
+                r.bus.ram_byte(0x72c)
             );
         }
         if frame >= from && pc == 0x9a04 && prev_pc != 0x9a04 {

@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 67 passing (z2-core 29 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 70 passing (z2-core 32 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -61,6 +61,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Load path wired in z2-core (spawn) | done* | core.rs gameplay_load_builders: buffers (progressive 10+1/32+1/55+1 placements), palette $D082, initial $96A8+ROM $D0D1 (mid-block split upload), stage9 frames + $FD82 attr upload; 3889 load diffs removed; next_screen golden PASSES; FCEUX steady frames NT/SRAM/PAL exact (f650/700/2000/2300); *NT rel124/130 clear uploads + walk diffs remain (see Limitations) |
 | NT clear uploads + generic $0770 load state | done | $D2BD clears wired rel130 ($24)/rel131 ($20); rel124 = H->V mirroring flip (scroll assets, zero physical writes); build_load_state generic (save template copy + derived $0773/$0774 + min-table $0770/$0771); ~5.7k more diffs removed, golden+FCEUX still green |
 | $99BD walk scroll accumulator | done | staging::scroll_accumulate (pushed-delta entry, $00=0 traced); unit test vs traced f705-720 $FD series; delta source (bank6 object dispatch velocity) next |
+| Walk scroll step + Link velocity + integrator | done | staging::walk_scroll_step ($9928 edge limits/fraction/direction), link_velocity_step ($93BC ramp, tables embedded), integrate_object X/Y ($D1CE 8.4 fixed-point); all validated vs traced f700-729 series; wiring into render/sprite composition next |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -102,9 +103,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   NMI handler (`$C0D9`) calls `$D2EC` every frame with ptr from `$C03D`
   table by `$0725` (RAM buffers e.g. `$0302` staged by `$C4CB` setups from
   ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
-  Interpreters+builders since ported and wired for spawn load
-  (see staging bullet). Next: $C690 generic scroll params, walk/
-  enemy routine ports, $C4CB selection for other screens.
+  Interpreters+builders since ported and wired for spawn load;
+  walk scroll/velocity/integrator ported standalone. Next: wire
+  Link movement into render/sprite OAM, $C690 generic scroll
+  params, enemy routines, $C4CB selection for other screens.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;

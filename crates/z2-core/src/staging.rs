@@ -893,16 +893,121 @@ pub fn build_initial_stream(ram: &mut [u8]) -> Result<()> {
 /// all traced calls), `$FD = $072C`, `$0746 = $072A&1`,
 /// `$072D = $072C-1`, `$072B = $072A + carry($072C+$FF)`.
 /// Entry `$99B8` additionally zeroes `$0740` first.
-pub fn scroll_accumulate(ram: &mut [u8], delta: u8) {
+fn scroll_accumulate_hi(ram: &mut [u8], delta: u8, hi_delta: u8) {
     let (lo, carry) = ram_get(ram, 0x72C).overflowing_add(delta);
     ram_set(ram, 0x72C, lo);
     ram_set(ram, 0xFD, lo);
-    let hi = ram_get(ram, 0x72A).wrapping_add(u8::from(carry));
+    let hi = ram_get(ram, 0x72A)
+        .wrapping_add(hi_delta)
+        .wrapping_add(u8::from(carry));
     ram_set(ram, 0x72A, hi);
     ram_set(ram, 0x746, hi & 1);
     let (lo2, carry2) = lo.overflowing_add(0xFF);
     ram_set(ram, 0x72D, lo2);
-    ram_set(ram, 0x72B, hi.wrapping_add(u8::from(carry2)));
+    ram_set(
+        ram,
+        0x72B,
+        hi.wrapping_add(hi_delta).wrapping_add(u8::from(carry2)),
+    );
+}
+
+pub fn scroll_accumulate(ram: &mut [u8], delta: u8) {
+    scroll_accumulate_hi(ram, delta, 0);
+}
+
+/// `$99D4` tail: `$072D = $072C-1`, `$072B = $072A + $00 + carry`.
+fn scroll_tail_99d4(ram: &mut [u8]) {
+    let (lo2, carry2) = ram_get(ram, 0x72C).overflowing_add(0xFF);
+    ram_set(ram, 0x72D, lo2);
+    let hi = ram_get(ram, 0x72A)
+        .wrapping_add(ram_get(ram, 0x00))
+        .wrapping_add(u8::from(carry2));
+    ram_set(ram, 0x72B, hi);
+}
+
+/// `$9928-$99E5` walk scroll step (bank0): screen-edge limits from
+/// SRAM `$69C1/$69C4` (indexed by `$D1`), fraction accumulator
+/// `$0721`, direction adoption ($9A30 counters + `$0740=0`), then
+/// `$99BD` accumulate. `$05C9` set on transition-edge paths.
+/// `$14` is the caller velocity byte for this frame.
+pub fn walk_scroll_step(ram: &mut [u8], sram: &[u8]) {
+    if ram_get(ram, 0xD1) == 0 || ram_get(ram, 0x728) != 0 {
+        return;
+    }
+    ram_set(ram, 0x5C9, 0);
+    let delta = ram_get(ram, 0x14);
+    ram_set(ram, 0x00, delta);
+    let y = usize::from(ram_get(ram, 0xD1));
+    let lim1 = sram.get(0x9C1 + y).copied().unwrap_or(0);
+    let lim2 = sram.get(0x9C4 + y).copied().unwrap_or(0);
+    let mut x = ram_get(ram, 0x5F);
+    let a72a = ram_get(ram, 0x72A);
+    let to_9955 = if a72a < lim1 {
+        false
+    } else if a72a != lim1 {
+        true
+    } else {
+        ram_get(ram, 0x72C) >= 4
+    };
+    if !to_9955 {
+        // $9949: dex loop boundary check.
+        x = x.wrapping_sub(1);
+        if x != 0 {
+            ram_set(ram, 0x5C9, ram_get(ram, 0x5C9).wrapping_add(1));
+            scroll_tail_99d4(ram);
+            return;
+        }
+        if ram_get(ram, 0xCC).wrapping_add(0x20) < 0x90 {
+            ram_set(ram, 0x5C9, ram_get(ram, 0x5C9).wrapping_add(1));
+            scroll_tail_99d4(ram);
+            return;
+        }
+    }
+    // $9955: lookahead $072C+2 vs lim2.
+    let (lo2, carry) = ram_get(ram, 0x72C).overflowing_add(2);
+    let _ = lo2;
+    let hi2 = ram_get(ram, 0x72A).wrapping_add(u8::from(carry));
+    if hi2 == lim2 {
+        x = x.wrapping_sub(1);
+        if x == 0 {
+            ram_set(ram, 0x5C9, ram_get(ram, 0x5C9).wrapping_add(1));
+            scroll_tail_99d4(ram);
+            return;
+        }
+        if ram_get(ram, 0xCC).wrapping_sub(0x20) >= 0x51 {
+            ram_set(ram, 0x5C9, ram_get(ram, 0x5C9).wrapping_add(1));
+            scroll_tail_99d4(ram);
+            return;
+        }
+    }
+    // $9977: fraction accumulator + direction + accumulate.
+    if delta == 0 {
+        return;
+    }
+    ram_set(ram, 0x721, ram_get(ram, 0x721).wrapping_add(delta));
+    let (hi_delta, dir) = if delta & 0x80 == 0 {
+        ram_set(ram, 0x71F, 1);
+        (0u8, 1u8)
+    } else {
+        ram_set(ram, 0x71F, 2);
+        (0xFFu8, 2u8)
+    };
+    ram_set(ram, 0x00, hi_delta);
+    if dir != ram_get(ram, 0x720) {
+        let frac = ram_get(ram, 0x721);
+        if frac & 0x80 != 0 || frac >= 0x20 {
+            ram_set(ram, 0x720, dir);
+            let z740 = ram_get(ram, 0x740);
+            if z740 < 6 {
+                if z740 < 2 {
+                    stage9_scroll(ram);
+                }
+                stage9_scroll(ram);
+            }
+            ram_set(ram, 0x740, 0);
+        }
+    }
+    scroll_accumulate_hi(ram, delta, hi_delta);
 }
 
 /// `$99B8` variant: `$0740 = 0` then accumulate.
@@ -948,6 +1053,115 @@ pub fn build_load_state(ram: &mut [u8], sram: &[u8], slot: u8) -> Result<()> {
     ram_set(ram, 0x770, cur_hi);
     ram_set(ram, 0x771, cur_lo);
     Ok(())
+}
+
+/// Bank0 velocity ramp tables at `$93B1/$93B3/$93B5`
+/// (delta/threshold pairs; `$93B5` for the `$0503` select path).
+const T93B1: [u8; 16] = [
+    0x01, 0xff, 0x18, 0xe8, 0x08, 0xf8, 0x08, 0x07, 0x05, 0x04, 0x03, 0xad, 0x03, 0x05, 0xf0, 0x0c,
+];
+const T93B3: [u8; 16] = [
+    0x18, 0xe8, 0x08, 0xf8, 0x08, 0x07, 0x05, 0x04, 0x03, 0xad, 0x03, 0x05, 0xf0, 0x0c, 0xac, 0x01,
+];
+const T93B5: [u8; 16] = [
+    0x08, 0xf8, 0x08, 0x07, 0x05, 0x04, 0x03, 0xad, 0x03, 0x05, 0xf0, 0x0c, 0xac, 0x01, 0x07, 0xb9,
+];
+
+fn velocity_ramp_up(ram: &mut [u8], mut y: u8) {
+    if ram_get(ram, 0x70) == T93B3[usize::from(y)] {
+        return;
+    }
+    let mut v = ram_get(ram, 0x70).wrapping_add(T93B1[usize::from(y)]);
+    y = y.wrapping_add(1);
+    if y == ram_get(ram, 0x5F) {
+        ram_set(ram, 0x70, v);
+        return;
+    }
+    y = y.wrapping_sub(1);
+    if v == T93B3[usize::from(y)] {
+        ram_set(ram, 0x70, v);
+        return;
+    }
+    v = v.wrapping_add(T93B1[usize::from(y)]);
+    ram_set(ram, 0x70, v);
+}
+
+/// `$93BC-$9419` Link X-velocity step (bank0): `$0503` select
+/// path, `$17/$0742` ramp-up, else deceleration; writes `$70`.
+pub fn link_velocity_step(ram: &mut [u8]) {
+    if ram_get(ram, 0x503) != 0 {
+        let y = usize::from(ram_get(ram, 0x701));
+        ram_set(ram, 0x70, T93B5[y.min(15)] << 1);
+        return;
+    }
+    if ram_get(ram, 0x502) == 0 && ram_get(ram, 0x400) != 0 && ram_get(ram, 0x479) == 0 {
+        return;
+    }
+    if ram_get(ram, 0x17) != 0 {
+        let y = ram_get(ram, 0x742).wrapping_sub(1);
+        if y & 0x80 == 0 {
+            velocity_ramp_up(ram, y);
+            return;
+        }
+    }
+    if ram_get(ram, 0x479) != 0 {
+        return;
+    }
+    let y = ram_get(ram, 0x5F).wrapping_sub(1);
+    if ram_get(ram, 0x70) == 0 {
+        return;
+    }
+    let v = ram_get(ram, 0x70).wrapping_sub(T93B1[usize::from(y)]);
+    ram_set(ram, 0x70, v);
+    if v != 0 {
+        return;
+    }
+    velocity_ramp_up(ram, y);
+}
+
+/// `$D1CE` fixed-point object integrator (bank7): velocity byte
+/// is 8.4 fixed-point (hi nibble sign-extended integer part, lo
+/// nibble fraction <<4 into the frac accumulator). Updates
+/// frac/pos_lo/pos_hi arrays at `idx` and returns the integer
+/// pixel delta for this call (two's complement byte).
+pub fn integrate_object(
+    ram: &mut [u8],
+    vel_addr: u16,
+    frac_addr: u16,
+    pos_lo_addr: u16,
+    pos_hi_addr: u16,
+    idx: u8,
+) -> u8 {
+    let vel = ram_get(ram, vel_addr + u16::from(idx));
+    let frac_lo = vel << 4;
+    let mut hi = vel >> 4;
+    if hi >= 8 {
+        hi |= 0xF0;
+    }
+    let hi_neg: u8 = if hi & 0x80 != 0 { 0xFF } else { 0 };
+    let frac_idx = frac_addr + u16::from(idx);
+    let (new_frac, carry) = ram_get(ram, frac_idx).overflowing_add(frac_lo);
+    ram_set(ram, frac_idx, new_frac);
+    let lo_idx = pos_lo_addr + u16::from(idx);
+    let lo_sum = u16::from(ram_get(ram, lo_idx)) + u16::from(hi) + u16::from(carry);
+    let carry2 = lo_sum > 0xFF;
+    ram_set(ram, lo_idx, lo_sum as u8);
+    let hi_idx = pos_hi_addr + u16::from(idx);
+    let hi_sum = u16::from(ram_get(ram, hi_idx)) + u16::from(hi_neg) + u16::from(carry2);
+    ram_set(ram, hi_idx, hi_sum as u8);
+    hi.wrapping_add(u8::from(carry))
+}
+
+/// X integrator (`$D1CE` entry): vel `$70,x`, frac `$03D6,x`,
+/// pos `$4D,x`/`$3B,x`.
+pub fn integrate_x(ram: &mut [u8], idx: u8) -> u8 {
+    integrate_object(ram, 0x70, 0x03D6, 0x4D, 0x3B, idx)
+}
+
+/// Y integrator (`$D205` entry): vel `$057D,x`, frac `$03E6,x`,
+/// pos `$29,x`/`$19,x`.
+pub fn integrate_y(ram: &mut [u8], idx: u8) -> u8 {
+    integrate_object(ram, 0x057D, 0x03E6, 0x29, 0x19, idx)
 }
 
 /// `$FFF`-switched bank read for the `$FED0` copier: RAM mirrors,
@@ -1648,6 +1862,98 @@ mod tests {
             assert_eq!(ram[0x72B], 2);
             assert_eq!(ram[0x72D], expect_fd.wrapping_sub(1));
             assert_eq!(ram[0x746], 1);
+        }
+    }
+
+    #[test]
+    fn walk_scroll_step_matches_trace() {
+        // Probe f700 init + $14 velocity series f700-729; assert
+        // $FD after each frame vs traced STATE series (f701-730).
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xD1] = 2;
+        ram[0x5F] = 2;
+        ram[0xCC] = 112;
+        ram[0x72A] = 1;
+        ram[0x72B] = 1;
+        ram[0x72D] = 255;
+        sram[0x9C1 + 2] = 0;
+        sram[0x9C4 + 2] = 2;
+        let vel: [u8; 30] = [
+            0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1, 2,
+            1,
+        ];
+        let expect_fd: [u8; 30] = [
+            0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 4, 4, 5, 6, 7, 8, 9, 10, 11, 13, 14, 15, 17, 18, 20, 21,
+            23, 24, 26, 27,
+        ];
+        for (i, &v) in vel.iter().enumerate() {
+            ram[0x14] = v;
+            walk_scroll_step(&mut ram, &sram);
+            assert_eq!(ram[0xFD], expect_fd[i], "frame offset {i}");
+            assert_eq!(ram[0x72C], expect_fd[i]);
+            assert_eq!(ram[0x5C9], 0);
+        }
+        assert_eq!(ram[0x720], 0);
+        assert_eq!(ram[0x721], 27);
+    }
+
+    #[test]
+    fn integrate_x_matches_walk_trace() {
+        // Probe f700 init ($70 ramp fed per frame; integrate on
+        // odd-$12 frames: $12 at f700 is odd per probe series
+        // alignment — calls at f705,707,709,... from $99BD trace,
+        // i.e. integrate when (frame-700) is odd-indexed call).
+        let mut ram = [0u8; 0x800];
+        ram[0x4D] = 112;
+        ram[0x3B] = 1;
+        let vel: [u8; 30] = [
+            0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+            24, 24, 24, 24, 24, 24,
+        ];
+        let expect_x: [u8; 30] = [
+            112, 112, 112, 112, 112, 113, 113, 114, 114, 115, 116, 116, 117, 118, 119, 120, 121,
+            122, 123, 125, 126, 127, 129, 130, 132, 133, 135, 136, 138, 139,
+        ];
+        let expect_delta: [u8; 30] = [
+            0, 0, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 2, 1, 1, 2, 1, 2, 1, 2, 1, 2,
+            1,
+        ];
+        for i in 0..30 {
+            ram[0x70] = vel[i];
+            // $0752=0 during walk: $9626 gate integrates every frame.
+            let d = integrate_x(&mut ram, 0);
+            assert_eq!(d, expect_delta[i], "delta offset {i}");
+            assert_eq!(ram[0x4D], expect_x[i], "x offset {i}");
+        }
+        // Y integrator: zero velocity leaves $29 unchanged.
+        ram[0x29] = 176;
+        ram[0x19] = 1;
+        assert_eq!(integrate_y(&mut ram, 0), 0);
+        assert_eq!(ram[0x29], 176);
+    }
+
+    #[test]
+    fn link_velocity_matches_walk_trace() {
+        // Probe f700-729: $17=1, $0742=[0,1,1,...], $5F=[2,1,1,...],
+        // velocity ramps 0,2,3,...,24 then holds.
+        let mut ram = [0u8; 0x800];
+        ram[0x17] = 1;
+        ram[0x5F] = 2;
+        let expect: [u8; 30] = [
+            0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+            24, 24, 24, 24, 24, 24,
+        ];
+        for (i, &e) in expect.iter().enumerate() {
+            ram[0x742] = if i == 0 { 0 } else { 1 };
+            link_velocity_step(&mut ram);
+            assert_eq!(ram[0x70], e, "frame offset {i}");
+            // $938A (runs after $93BC each pass): $5F by velocity sign.
+            if ram[0x70] & 0x80 != 0 {
+                ram[0x5F] = 2;
+            } else if ram[0x70] != 0 {
+                ram[0x5F] = 1;
+            }
         }
     }
 
