@@ -2019,7 +2019,99 @@ cd05_a3:
         sta $0305,y
         inc $073D
         rts
-.incbin "build/rom.nes", $1C010 + $10B8, $2EB8
+; --- Hand asm: $D0B8 stub + stream + $D0FB/$D120 + helpers.
+        lda #$03
+        jmp $D11A
+; $D0BD: fixed $0302 stream data + trailing bytes.
+        .byte $3F, $00, $10, $0F, $30, $12, $16, $0F
+        .byte $30, $30, $30, $0F, $30, $30, $30, $0F
+        .byte $26, $0F, $0F, $FF, $20, $44, $06, $E6
+        .byte $DA, $E0, $E2, $DC, $F6, $20, $4D, $05
+        .byte $E5, $E2, $DF, $DE, $F6, $20, $5A, $04
+        .byte $E7, $DE, $F1, $ED, $20, $61, $01, $C9
+        .byte $20, $6D, $01, $F7, $20, $7A, $05, $CE
+        .byte $D0, $D0, $D0, $D0, $4C, $02, $03
+; $D0FB:
+        jsr $FFC5
+        lda #$80
+        sta $074F
+        sta $0750
+        ldy $0301
+        jsr $96A8
+        lda #$40
+        sta $074F
+        ldy $0301
+        jsr $96A8
+        lda #$07
+d0fb_11a:
+        inc $073D
+        jmp $D158
+; $D120: stage-9 loop (spawn-check slots, $0740 exit test).
+d120_top:
+        jsr $FFC5
+        jsr $9A04
+        jsr $FFC9
+        ldx #$05
+d120_2b:
+        stx $10
+        lda $B6,x
+        bne d120_35
+        tax
+        jsr $D625
+d120_35:
+        dex
+        bpl d120_2b
+        lda $0740
+        beq d120_43
+        cmp #$05
+        beq d120_4b
+        bne d120_top
+d120_43:
+        dec $0722
+        bpl d120_4b
+        inc $0736
+d120_4b:
+        lda #$02
+        jmp $D158
+; $D152:
+        inc $0736
+        lda #$08
+        jmp $D158
+; $D158:
+        sta $0725
+        rts
+; $D15C:
+        lda $0738
+        cmp $0739
+        sta $0739
+        bne d15c_95
+        rts
+; $D168:
+        lda $0736
+        cmp $0737
+        sta $0737
+        bne d15c_8d
+        rts
+; $D174:
+        lda $076C
+        cmp $076D
+        sta $076D
+        beq d15c_9a
+        jsr $D24C
+        lda $076C
+        ldy #$00
+        sty $073C
+        sty $0736
+d15c_8d:
+        ldy #$00
+        sty $073B
+        sty $0738
+d15c_95:
+        ldy #$00
+        sty $073D
+d15c_9a:
+        rts
+.incbin "build/rom.nes", $1C010 + $119B, $2DD5
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
