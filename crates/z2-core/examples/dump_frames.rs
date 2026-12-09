@@ -45,6 +45,7 @@ fn main() -> Result<(), String> {
     let (prg, chr) = load_rom()?;
     let mut core = Core::new(prg, chr);
     let mut buf = Vec::with_capacity(frames * 256 * 240);
+    let mut regions = Vec::with_capacity(frames * 14624);
     let mut cur: u8 = 0;
     let mut sidx = 0;
     for f in 0..frames {
@@ -61,11 +62,19 @@ fn main() -> Result<(), String> {
         };
         let fb = core.step_frame(input);
         buf.extend_from_slice(fb.as_slice());
+        let m = core.machine();
+        regions.extend_from_slice(&m.ram);
+        regions.extend_from_slice(&m.sram);
+        regions.extend_from_slice(&m.logical_nametables());
+        regions.extend_from_slice(m.palette());
+        regions.extend_from_slice(&m.oam);
     }
     if let Some(parent) = PathBuf::from(&out).parent() {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     std::fs::write(&out, &buf).map_err(|e| e.to_string())?;
+    let regions_out = out.replace(".fb", ".bin");
+    std::fs::write(&regions_out, &regions).map_err(|e| e.to_string())?;
     eprintln!("wrote {} bytes to {out}", buf.len());
     Ok(())
 }

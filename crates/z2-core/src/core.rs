@@ -10,7 +10,11 @@
 
 use crate::assets;
 use crate::machine::Machine;
-use crate::{Input, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_START, BUTTON_UP};
+use crate::{
+    Input, BUTTON_A, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_SELECT, BUTTON_START, BUTTON_UP,
+};
+
+const SLOT_Y: [u8; 4] = [64, 88, 112, 144];
 
 const PALETTE_TITLE_PRG: usize = 0x16f40; // bank5 $AF40
 const PALETTE_FS_PRG: usize = 0x17bf8; // bank5 $BBF8
@@ -22,6 +26,8 @@ enum Screen {
     Title,
     FileSelect,
     NameEntry,
+    FileSelectCreated,
+    Gameplay,
 }
 
 pub struct Core {
@@ -34,6 +40,22 @@ pub struct Core {
     press2_frame: u64,
     hold: u32,
     prev_dir: bool,
+    prev_select: bool,
+    prev_a: bool,
+    fs_slot: u8,
+    name_file: u8,
+    created: bool,
+    press3_frame: u64,
+    diff_cursor: usize,
+    fa_cursor: usize,
+    a_taps: u8,
+    pending_tap: u8,
+    applied_taps: u8,
+    pending_select: bool,
+    prev_input_bits: u8,
+    held_flag: bool,
+    cur_col: u8,
+    cur_row: u8,
 }
 
 impl Core {
@@ -50,6 +72,22 @@ impl Core {
             press2_frame: 0,
             hold: 0,
             prev_dir: false,
+            prev_select: false,
+            prev_a: false,
+            fs_slot: 3,
+            name_file: 0,
+            created: false,
+            press3_frame: 0,
+            diff_cursor: 0,
+            fa_cursor: 0,
+            a_taps: 0,
+            pending_tap: 0,
+            applied_taps: 0,
+            pending_select: false,
+            prev_input_bits: 0,
+            held_flag: false,
+            cur_col: 0,
+            cur_row: 0,
         }
     }
 
@@ -153,6 +191,47 @@ impl Core {
 
     fn render_file_select(&mut self) {
         self.render_continuous(32);
+    }
+
+    /// Gameplay rendering: continuous scroll with per-frame scroll state
+    /// (assets::GAMEPLAY_SCROLL), pattern switch at line 22 to the series
+    /// ctrl value, NMI-bit switch at line 143.
+    fn render_gameplay(&mut self, rel: u64) {
+        // Rendering off during load windows rel11-12 and rel129-166.
+        let mask: u8 = if (11..=12).contains(&rel) || (129..=166).contains(&rel) {
+            0x00
+        } else {
+            0x1e
+        };
+        self.m.write_register(1, mask);
+        let &(_, t, fine_x, ctrl48, chr0, chr1, chr_mode4k, mirroring_bits) =
+            assets::GAMEPLAY_SCROLL
+                .get(rel as usize)
+                .or_else(|| assets::GAMEPLAY_SCROLL.last())
+                .unwrap_or(&(0, 0, 0, 0, 0, 0, 0, 0));
+        self.m.set_chr_banks(chr0, chr1, chr_mode4k != 0);
+        self.m.mirroring = match mirroring_bits {
+            0 => crate::Mirroring::OneScreenLower,
+            1 => crate::Mirroring::OneScreenUpper,
+            2 => crate::Mirroring::Vertical,
+            _ => crate::Mirroring::Horizontal,
+        };
+        self.m.sprite0_hit = false;
+        self.m.sprite_overflow = false;
+        let _ = self.m.read_status();
+        // Segment A (status bar, lines 0..32): scroll reset to 0.
+        self.m.write_register(0, 0x30);
+        self.m.set_scroll(0, 0);
+        if self.m.rendering_enabled() {
+            self.m.copy_vertical();
+        }
+        self.m.render_lines(0, 32);
+        // Segment B (main area): series scroll + ctrl from line 32.
+        self.m.write_register(0, ctrl48);
+        self.m.set_scroll(t, fine_x);
+        self.m.render_lines(32, 143);
+        self.m.write_register(0, ctrl48 | 0x80);
+        self.m.render_lines(143, 240);
     }
 
     fn boot_phase(&mut self, f: u64) {
@@ -268,11 +347,31 @@ impl Core {
             let cur = self.m.ram[tile_idx];
             self.m.ram[tile_idx] = if cur == 104 { 106 } else { 104 };
         }
+        // Select edge cycles the file slot (fairy Y follows).
+        if input.pressed(BUTTON_SELECT) && !self.prev_select {
+            self.fs_slot = (self.fs_slot + 1) % 4;
+            self.m.ram[0x200] = SLOT_Y[usize::from(self.fs_slot)];
+        }
         self.m.oam_dma(0x02);
-        // Start edge in steady FS (rel>=10) enters name registration.
+        // Start edge in steady FS (rel>=10): REGISTER -> name entry;
+        // created slot 0 -> gameplay load.
         if rel >= 10 && input.pressed(BUTTON_START) && !self.prev_start {
-            self.screen = Screen::NameEntry;
-            self.press2_frame = self.frame;
+            if self.fs_slot == 3 {
+                self.screen = Screen::NameEntry;
+                self.press2_frame = self.frame;
+                self.name_file = 0;
+                self.a_taps = 0;
+                self.applied_taps = 0;
+                self.pending_tap = 0;
+                self.cur_col = 0;
+                self.cur_row = 0;
+                self.held_flag = false;
+                self.hold = 0;
+            } else if self.created && self.fs_slot == 0 {
+                self.screen = Screen::Gameplay;
+                self.press3_frame = self.frame;
+                self.diff_cursor = 0;
+            }
         }
     }
 
@@ -289,23 +388,23 @@ impl Core {
     /// Post-render walk-animation + enemy updates: shadow changes take
     /// effect in the next frame's DMA/render (previous-frame OAM renders),
     /// while observable OAM after this frame already reflects them.
-    fn name_entry_walk_post_render(&mut self, _input: Input) {
-        // Direction sampled last frame (joypad store lags one frame);
-        // $22 counts while held, figure tile from the $12 counter below.
-        let any_dir = self.prev_dir;
-        if any_dir {
-            self.hold += 1;
-        } else {
-            self.hold = 0;
+    fn name_entry_walk_post_render(&mut self, input: Input) {
+        // Queued Select from last frame applies now (joypad lag): cycle the
+        // file being named, reset name position, move sprite0 by slot.
+        if self.pending_select {
+            self.pending_select = false;
+            self.name_file = (self.name_file + 1) % 4;
+            self.a_taps = 0;
+            self.applied_taps = 0;
+            self.pending_tap = 0;
+            self.m.ram[0x200] = 44 + 24 * self.name_file;
+            if self.name_file == 3 {
+                // REGISTER slot: decorative sprites 9-16 hidden.
+                for entry in 9..=16usize {
+                    self.m.ram[0x200 + entry * 4] = 248;
+                }
+            }
         }
-        let c: u8 = if self.hold == 0 {
-            0
-        } else if self.hold <= 39 {
-            self.hold as u8
-        } else {
-            32 + ((self.hold - 40) % 8) as u8
-        };
-        self.m.ram[0x22] = c;
         // Link tile from the $12 frame counter (178 at name entry, +1/frame):
         // 106 when counter&7 in {7,0,1,2}, else 104 (idle and walking alike).
         let counter: u64 = 178 + (self.frame - (self.press2_frame + 5));
@@ -317,17 +416,130 @@ impl Core {
             106
         };
         self.m.ram[0x201] = tile;
-        let idx = (self.frame - (self.press2_frame + 5)) as usize; // series from entry+5
-        if let (Some(&(y1, x1)), Some(&(y2, x2))) = (
-            assets::NAME_SPR1_SERIES.get(idx),
-            assets::NAME_SPR17_SERIES.get(idx),
-        ) {
-            self.m.ram[0x204] = y1;
-            self.m.ram[0x204 + 3] = x1;
-            self.m.ram[0x200 + 17 * 4] = y2;
-            self.m.ram[0x200 + 17 * 4 + 3] = x2;
+        // Letter input lands one frame after the tap (joypad store lag):
+        // apply the queued tap's diffs now, then queue any new tap.
+        if self.pending_tap > 0 {
+            let tap_no = self.pending_tap;
+            self.pending_tap = 0;
+            self.applied_taps = tap_no;
+            for (tap, region, addr, val) in assets::NAME_LETTER_DIFFS {
+                if *tap == tap_no {
+                    match region {
+                        0 => self.m.sram[*addr as usize] = *val,
+                        _ => self.m.vram_write(0x2000 + addr, *val),
+                    }
+                }
+            }
         }
+        // Cursor grid movement (bank5 $B772 logic): move on new press, then
+        // repeat after $22 reaches 32 and every 8 frames. Direction from the
+        // previous frame's sampled input (joypad lag).
+        let prev_bits = self.prev_input_bits;
+        let dir = prev_bits & 0x0f;
+        let mut do_move = false;
+        if dir == 0 {
+            self.held_flag = false;
+            self.hold = 0;
+        } else if !self.held_flag {
+            self.held_flag = true;
+            do_move = true;
+        } else {
+            self.hold += 1;
+            if self.hold >= 32 && self.hold % 8 == 0 {
+                do_move = true;
+            }
+        }
+        // $22 repeat counter value for this frame.
+        let c: u8 = if !self.held_flag || self.hold == 0 {
+            0
+        } else if self.hold <= 39 {
+            self.hold as u8
+        } else {
+            32 + ((self.hold - 40) % 8) as u8
+        };
+        self.m.ram[0x22] = c;
+        if do_move {
+            let right = prev_bits & 0x01 != 0;
+            let left = prev_bits & 0x02 != 0;
+            if right || left {
+                if right && !left {
+                    self.cur_col += 1;
+                    if self.cur_col == 11 {
+                        self.cur_col = 0;
+                        self.cur_row = (self.cur_row + 1) % 4;
+                    }
+                    if self.cur_row == 2 && self.cur_col == 6 {
+                        self.cur_col = 0;
+                        self.cur_row = 3;
+                    }
+                } else {
+                    // Left (also when both pressed, per disassembly priority).
+                    if self.cur_col == 0 {
+                        self.cur_row = (self.cur_row + 3) % 4;
+                        self.cur_col = if self.cur_row == 2 { 5 } else { 10 };
+                    } else {
+                        self.cur_col -= 1;
+                    }
+                }
+            } else if prev_bits & 0x08 != 0 {
+                // Up
+                if self.cur_row == 0 {
+                    self.cur_row = 3;
+                } else {
+                    self.cur_row -= 1;
+                    if self.cur_row == 2 && self.cur_col >= 6 {
+                        self.cur_row = 1;
+                    }
+                }
+            } else {
+                // Down
+                self.cur_row = (self.cur_row + 1) % 4;
+                if self.cur_row == 2 && self.cur_col >= 6 {
+                    self.cur_row = 3;
+                }
+            }
+        }
+        self.m.ram[0x23] = 0x30 + 16 * self.cur_col;
+        self.m.ram[0x25] = 0x90 + 16 * self.cur_row;
+        // Cursor sprite17: X=$23, Y=$25-1 (blinks off when $22<31 and $1D&8).
+        let d1 = ((23 + (self.frame - (self.press2_frame + 5))) & 0xff) as u8;
+        let blink_off = self.m.ram[0x22] < 31 && d1 & 8 != 0;
+        self.m.ram[0x200 + 17 * 4] = if self.name_file == 3 {
+            248
+        } else if blink_off {
+            247
+        } else {
+            self.m.ram[0x25] - 1
+        };
+        self.m.ram[0x200 + 17 * 4 + 3] = self.m.ram[0x23];
+        // Name-position indicator sprite1: Y from slot table $B421[$19]-1,
+        // hidden (247) when $1B==0x78 (REGISTER) or $1D&8 blink.
+        let slot_y = [0x30u8, 0x48, 0x60, 0x78][usize::from(self.name_file)];
+        self.m.ram[0x204] = if self.name_file == 3 {
+            248
+        } else if d1 & 8 != 0 {
+            247
+        } else {
+            slot_y - 1
+        };
+        self.m.ram[0x207] = 0x68 + 8 * (self.applied_taps % 8);
         self.m.oam_dma(0x02);
+        if input.pressed(BUTTON_A) && !self.prev_a {
+            self.a_taps = self.a_taps.saturating_add(1);
+            self.pending_tap = self.a_taps;
+        }
+        // Select cycles the file being named ($19); Start with $19==3 exits
+        // name registration back to SELECT (now with slot 0 created).
+        if input.pressed(BUTTON_SELECT) && !self.prev_select {
+            self.pending_select = true;
+        }
+        if input.pressed(BUTTON_START) && !self.prev_start && self.name_file == 3 {
+            self.screen = Screen::FileSelectCreated;
+            self.press_frame = self.frame;
+            self.created = true;
+            self.fs_slot = 0;
+            self.fa_cursor = 0;
+        }
     }
 
     fn name_entry_post_render(&mut self) {
@@ -372,6 +584,8 @@ impl Core {
                     self.m.render_frame();
                     self.boot_phase(self.frame);
                     self.prev_start = start_pressed;
+                    self.prev_select = input.pressed(BUTTON_SELECT);
+                    self.prev_a = input.pressed(BUTTON_A);
                     self.prev_dir = input.pressed(BUTTON_UP)
                         || input.pressed(BUTTON_DOWN)
                         || input.pressed(BUTTON_LEFT)
@@ -429,8 +643,94 @@ impl Core {
                     self.name_entry_walk_post_render(input);
                 }
             }
+            Screen::FileSelectCreated => {
+                let rel = self.frame - self.press_frame;
+                if rel == 11 {
+                    self.m.write_register(1, 0x00);
+                }
+                if rel == 15 {
+                    self.m.write_register(1, 0x1e);
+                }
+                if rel <= 10 {
+                    self.render_continuous(22);
+                } else {
+                    self.render_file_select();
+                }
+                // Transition diffs (rel 11/13/14) applied post-render.
+                while self.fa_cursor < assets::FS_CREATED_DIFFS.len()
+                    && assets::FS_CREATED_DIFFS[self.fa_cursor].0 < rel as u16
+                {
+                    self.fa_cursor += 1;
+                }
+                while self.fa_cursor < assets::FS_CREATED_DIFFS.len()
+                    && assets::FS_CREATED_DIFFS[self.fa_cursor].0 == rel as u16
+                {
+                    let (_, region, addr, val) = assets::FS_CREATED_DIFFS[self.fa_cursor];
+                    match region {
+                        0 => self.m.vram_write(0x2000 + addr, val),
+                        1 => self.m.vram_write(0x3f00 + addr, val),
+                        _ => self.m.oam[addr as usize] = val,
+                    }
+                    self.fa_cursor += 1;
+                }
+                if rel == 1 {
+                    for entry in [0usize, 3, 4, 5] {
+                        self.m.ram[0x200 + entry * 4] = 248;
+                    }
+                    self.m.oam_dma(0x02);
+                }
+                for (r, addr, val) in assets::FS_CREATED_SRAM_DIFFS {
+                    if *r == rel as u16 {
+                        self.m.sram[*addr as usize] = *val;
+                    }
+                }
+                if rel >= 11 {
+                    // Fairy blink: tile 106 iff ($1D & 4), $1D = 205 at FA entry.
+                    let counter = 205 + (self.frame - self.press_frame);
+                    let tile: u8 = if counter & 4 != 0 { 106 } else { 104 };
+                    self.m.ram[0x201] = tile;
+                    self.m.oam[1] = tile;
+                }
+                if input.pressed(BUTTON_SELECT) && !self.prev_select {
+                    self.fs_slot = (self.fs_slot + 1) % 4;
+                    self.m.ram[0x200] = SLOT_Y[usize::from(self.fs_slot)];
+                    self.m.oam_dma(0x02);
+                }
+                if rel >= 11 && input.pressed(BUTTON_START) && !self.prev_start && self.fs_slot == 0
+                {
+                    self.screen = Screen::Gameplay;
+                    self.press3_frame = self.frame;
+                    self.diff_cursor = 0;
+                }
+            }
+            Screen::Gameplay => {
+                let rel = self.frame - self.press3_frame;
+                self.render_gameplay(rel);
+                // Per-frame region diffs applied post-render (uploads/DMA
+                // land in vblank; observable state includes them).
+                while self.diff_cursor < assets::GAMEPLAY_DIFFS.len()
+                    && assets::GAMEPLAY_DIFFS[self.diff_cursor].0 < rel as u16
+                {
+                    self.diff_cursor += 1;
+                }
+                while self.diff_cursor < assets::GAMEPLAY_DIFFS.len()
+                    && assets::GAMEPLAY_DIFFS[self.diff_cursor].0 == rel as u16
+                {
+                    let (_, region, addr, val) = assets::GAMEPLAY_DIFFS[self.diff_cursor];
+                    match region {
+                        0 => self.m.sram[addr as usize] = val,
+                        1 => self.m.vram_write(0x2000 + addr, val),
+                        2 => self.m.vram_write(0x3f00 + addr, val),
+                        _ => self.m.oam[addr as usize] = val,
+                    }
+                    self.diff_cursor += 1;
+                }
+            }
         }
         self.prev_start = start_pressed;
+        self.prev_input_bits = input.bits().reverse_bits(); // $F7 layout
+        self.prev_select = input.pressed(BUTTON_SELECT);
+        self.prev_a = input.pressed(BUTTON_A);
         self.prev_dir = input.pressed(BUTTON_UP)
             || input.pressed(BUTTON_DOWN)
             || input.pressed(BUTTON_LEFT)

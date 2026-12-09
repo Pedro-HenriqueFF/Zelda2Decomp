@@ -241,6 +241,12 @@ impl Machine {
         self.v
     }
 
+    pub fn set_scroll(&mut self, t: u16, fine_x: u8) {
+        self.t = t;
+        self.fine_x = fine_x;
+        self.toggle = false;
+    }
+
     /// OAM DMA: copy 256 bytes from CPU page `page` (mirrored RAM) to OAM.
     pub fn oam_dma(&mut self, page: u8) {
         let base = usize::from(page) << 8;

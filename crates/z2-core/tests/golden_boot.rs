@@ -92,3 +92,8 @@ fn start_file_select_port_golden() {
 fn name_registration_port_golden() {
     run_golden("name_registration.txt");
 }
+
+#[test]
+fn gameplay_entry_port_golden() {
+    run_golden("gameplay_entry.txt");
+}

@@ -40,6 +40,7 @@ fn main() -> Result<(), String> {
     let mut hist: HashMap<u16, u64> = HashMap::new();
     let mut input: u8 = 0;
     let mut sidx = 0usize;
+    let mut prev_pc: u16 = 0;
     loop {
         let frame = r.bus.frames_completed;
         if frame > to {
@@ -56,6 +57,16 @@ fn main() -> Result<(), String> {
             continue;
         }
         let pc_before = r.cpu.pc;
+        if frame >= from
+            && (0xb677..0xb710).contains(&pc_before)
+            && !(0xb677..0xb710).contains(&prev_pc)
+        {
+            println!(
+                "f{} enter $B677-range pc={pc_before:#06x} from {prev_pc:#06x}",
+                frame
+            );
+        }
+        prev_pc = pc_before;
         let mut before = [0u8; 5];
         if frame >= from {
             for (i, a) in watch.iter().enumerate() {
@@ -86,6 +97,10 @@ fn main() -> Result<(), String> {
     }
     println!("-- PCs in $B600-$B900 --");
     for (n, pc) in v.iter().filter(|(_, pc)| (0xb600..0xb900).contains(pc)) {
+        println!("{pc:#06x} x{n}");
+    }
+    println!("-- PCs in $B300-$B500 (stage dispatcher) --");
+    for (n, pc) in v.iter().filter(|(_, pc)| (0xb300..0xb500).contains(pc)) {
         println!("{pc:#06x} x{n}");
     }
     Ok(())

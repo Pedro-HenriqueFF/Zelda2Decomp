@@ -111,6 +111,20 @@ fn name_registration_golden() {
 }
 
 #[test]
+fn gameplay_entry_golden() {
+    let (expected, actual) = run_golden("gameplay_entry.txt");
+    if actual.is_empty() {
+        return;
+    }
+    assert_eq!(expected.len(), 950);
+    // Reached gameplay: framebuffer at 800 (walking) differs from name screen at 250.
+    assert_ne!(
+        actual[250].framebuffer_digest, actual[800].framebuffer_digest,
+        "framebuffer must change from name registration to gameplay"
+    );
+}
+
+#[test]
 fn start_file_select_golden() {
     let (expected, actual) = run_golden("start_file_select.txt");
     if actual.is_empty() {

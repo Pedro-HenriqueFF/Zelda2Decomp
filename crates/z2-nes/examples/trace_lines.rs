@@ -71,6 +71,14 @@ fn main() -> Result<(), String> {
                     r.bus.ppu.mask(),
                     r.bus.ppu.fine_x()
                 );
+                if seg % 48 == 0 {
+                    println!(
+                        "  chr={:?} mmc1ctrl={:#04x} prgbank={}",
+                        r.bus.mapper.chr_banks(),
+                        r.bus.mapper.control(),
+                        r.bus.mapper.prg_bank_reg()
+                    );
+                }
             }
         }
     }
