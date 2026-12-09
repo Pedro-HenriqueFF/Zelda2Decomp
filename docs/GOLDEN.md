@@ -10,7 +10,8 @@ identically in `z2-core::digest` and `z2-nes::trace` (known-vector tests pin bot
 
 Reference-emulator `state_digest` mixes tagged regions into one running hash:
 `1`=RAM, `2`=SRAM, `3`=CIRAM, `4`=palette RAM, `5`=OAM, `6`=MMC1 regs,
-`7`=CPU regs (a,x,y,sp,pc,status), `8`=APU write log so far.
+`7`=CPU regs (a,x,y,sp,pc,status), `8`=APU write log so far, `9`=framebuffer
+(palette indices, 256×240). `FrameRecord` also carries `framebuffer_digest` (tag 9 alone).
 Tag mixing: `hash ^= tag * 0x9e3779b97f4a7c15`, then per byte `hash ^= b; hash *= prime`,
 region ends with `hash ^= len * prime`. Port-framebuffer goldens (when they exist)
 digest the 256×240 palette-index framebuffer the same plain way (`Framebuffer::digest`).
@@ -29,7 +30,8 @@ except through the CPU-regs tag). Report format:
 - Regenerating a golden requires a root-cause note in `docs/STATUS.md` (what changed
   in hardware/model understanding), never a silent re-bless.
 - Real-ROM digests remain PROVISIONAL (regression pins for our own emulator), not
-  Gate B evidence, until the PPU-rendering unit makes framebuffers comparable.
-  Cross-check vs FCEUX (`tools/oracle/run_cross_check.sh`) currently validates
-  SRAM/nametable/palette bytes at frames ≥ boot transient; RAM stack page differs
-  by power-on pattern, and sprite-0-dependent counters differ until rendering lands.
+  Gate B evidence, until recorded as goldens in the input-trace unit.
+  Cross-check vs FCEUX (`tools/oracle/run_cross_check.sh`) validates SRAM/nametable/
+  palette exactly and framebuffers to 99.7% (split line only); boot phase differs
+  by 2 frames between emulators (comparator auto-aligns lag −4..+4), RAM stack page
+  differs by power-on pattern, and sampler phase affects the `$FF` shadow byte.

@@ -38,6 +38,7 @@ fn main() -> Result<(), String> {
         std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
     }
     let mut buf: Vec<u8> = Vec::with_capacity(frames * (2048 + 8192 + 4096 + 32 + 256));
+    let mut fb_buf: Vec<u8> = Vec::with_capacity(frames * 256 * 240);
     let mut runner = Runner::new(rom);
     for frame in 0..frames {
         let input: u8 = if frame >= start_frame { 0x08 } else { 0x00 };
@@ -60,8 +61,12 @@ fn main() -> Result<(), String> {
             buf.push(runner.bus.ppu_read_memory(addr));
         }
         buf.extend_from_slice(&runner.bus.ppu.oam);
+        fb_buf.extend_from_slice(runner.bus.ppu.framebuffer());
     }
     std::fs::write(&out, &buf).map_err(|e| e.to_string())?;
+    let fb_out = format!("{out}.fb");
+    std::fs::write(&fb_out, &fb_buf).map_err(|e| e.to_string())?;
+    eprintln!("wrote framebuffer {} bytes to {fb_out}", fb_buf.len());
     eprintln!("wrote {} bytes ({} frames) to {out}", buf.len(), frames);
     Ok(())
 }

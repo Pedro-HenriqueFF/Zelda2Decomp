@@ -15,6 +15,7 @@ const TAG_OAM: u8 = 5;
 const TAG_MAPPER: u8 = 6;
 const TAG_CPU: u8 = 7;
 const TAG_APU: u8 = 8;
+const TAG_FRAMEBUFFER: u8 = 9;
 
 pub fn fnv1a64(data: &[u8]) -> u64 {
     // Identical copy of z2-core::digest (crates are intentionally independent;
@@ -41,6 +42,7 @@ pub struct FrameRecord {
     pub frame: u64,
     pub input: u8,
     pub state_digest: u64,
+    pub framebuffer_digest: u64,
     pub pc: u16,
     pub cycles_total: u64,
 }
@@ -150,7 +152,12 @@ impl Runner {
             apu_bytes.push(*val);
         }
         h = fnv1a64_tagged(TAG_APU, &apu_bytes, h);
+        h = fnv1a64_tagged(TAG_FRAMEBUFFER, self.bus.ppu.framebuffer(), h);
         h
+    }
+
+    pub fn framebuffer_digest(&self) -> u64 {
+        fnv1a64_tagged(TAG_FRAMEBUFFER, self.bus.ppu.framebuffer(), fnv1a64(&[]))
     }
 
     pub fn run_frames(
@@ -175,14 +182,16 @@ impl Runner {
                     continue;
                 }
                 let cycles = self.cpu.step(&mut self.bus)?;
-                self.cycles_total += u64::from(cycles);
-                self.bus.tick(u64::from(cycles));
+                let stall = self.bus.take_dma_stall();
+                self.cycles_total += u64::from(cycles) + stall;
+                self.bus.tick(u64::from(cycles) + stall);
                 steps += 1;
             }
             records.push(FrameRecord {
                 frame: i as u64,
                 input: *input,
                 state_digest: self.state_digest(),
+                framebuffer_digest: self.framebuffer_digest(),
                 pc: self.cpu.pc,
                 cycles_total: self.cycles_total,
             });
@@ -200,40 +209,21 @@ mod tests {
         assert_eq!(fnv1a64(b"foobar"), 0x8594_4171_f739_67e8);
     }
 
+    fn fr(frame: u64, state_digest: u64) -> FrameRecord {
+        FrameRecord {
+            frame,
+            input: 0,
+            state_digest,
+            framebuffer_digest: 0,
+            pc: 0,
+            cycles_total: 0,
+        }
+    }
+
     #[test]
     fn compare_reports_first_diff() {
-        let a = vec![
-            FrameRecord {
-                frame: 0,
-                input: 0,
-                state_digest: 1,
-                pc: 0,
-                cycles_total: 0,
-            },
-            FrameRecord {
-                frame: 1,
-                input: 0,
-                state_digest: 9,
-                pc: 0,
-                cycles_total: 0,
-            },
-        ];
-        let b = vec![
-            FrameRecord {
-                frame: 0,
-                input: 0,
-                state_digest: 1,
-                pc: 0,
-                cycles_total: 0,
-            },
-            FrameRecord {
-                frame: 1,
-                input: 0,
-                state_digest: 2,
-                pc: 0,
-                cycles_total: 0,
-            },
-        ];
+        let a = vec![fr(0, 1), fr(1, 9)];
+        let b = vec![fr(0, 1), fr(1, 2)];
         let err = compare(&a, &b).unwrap_err();
         assert_eq!(err.frame, 1);
         assert!(compare(&a, &a).is_ok());

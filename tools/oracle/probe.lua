@@ -1,10 +1,15 @@
-local f = io.open("/tmp/opencode/fceux-probe.log", "w")
-for i = 1, 5 do
-  emu.frameadvance()
-  local ram = memory.readbyterange(0x0000, 0x10)
-  local ok, pc = pcall(function() return debug.getregister("pc") end)
-  f:write(string.format("frame %d ram10=%02x pcpcall=%s\n", i, ram:byte(0x11) or 0, tostring(ok and pc)))
-  f:flush()
+local f = io.open("/tmp/opencode/fceux-pixels.log", "w")
+for i = 1, 20 do emu.frameadvance() end
+for _, mode in ipairs({true, false}) do
+  f:write("mode=" .. tostring(mode) .. "\n")
+  for y = 0, 239, 40 do
+    local row = {}
+    for x = 0, 255 do
+      local r,g,b,p = emu.getscreenpixel(x, y, mode)
+      row[#row+1] = tostring(p)
+    end
+    f:write("y=" .. y .. " " .. table.concat(row, ",") .. "\n")
+  end
 end
 f:close()
-os.exit(0)
+emu.exit()

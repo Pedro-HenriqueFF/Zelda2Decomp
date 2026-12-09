@@ -1,7 +1,8 @@
 //! CPU bus: 2K RAM (mirrored), PPU regs, APU-reg write log, joypad,
-//! MMC1 cart space + SRAM. Frame timing is a Phase-0 stub model: vblank is
-//! asserted for the tail of each 29781-cycle frame and NMI latched on entry.
-//! Rendering-cycle accuracy (scanline timing) arrives with the PPU unit.
+//! MMC1 cart space + SRAM. Frame timing is dot-based (341 dots/line,
+//! 262 lines): visible scanlines render at their start boundary from the
+//! loopy-`v` snapshot, vblank/NMI latch at scanline 241, vertical copy +
+//! flag clears at prerender (frame wrap). Odd-frame dot skip ignored (v1).
 
 use crate::cpu6502::Bus6502;
 use crate::mmc1::Mmc1;
@@ -9,7 +10,9 @@ use crate::ppu::Ppu;
 use crate::rom::Rom;
 
 pub const NTSC_CYCLES_PER_FRAME: u64 = 29781;
-const VBLANK_START_CYCLE: u64 = 27394;
+const DOTS_PER_LINE: u64 = 341;
+const DOTS_PER_FRAME: u64 = 262 * DOTS_PER_LINE;
+const DOT_VBLANK_START: u64 = 241 * DOTS_PER_LINE;
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Joypad {
@@ -59,12 +62,14 @@ pub struct NesBus {
     joypad2: Joypad,
     /// APU register writes ($4000-$4017) recorded for digesting/traces.
     pub apu_writes: Vec<(u16, u8)>,
-    /// Optional diagnostic log of CPU writes to $2000-$2007 (addr, value, v-at-write).
-    pub ppu_write_log: Vec<(u16, u8, u16)>,
+    /// Optional diagnostic log of CPU writes to $2000-$2007 and mapper regs:
+    /// (addr, value, v-at-write, dot_in_frame).
+    pub ppu_write_log: Vec<(u16, u8, u16, u64)>,
     pub log_ppu_writes: bool,
-    pub cycle_in_frame: u64,
+    pub dot_in_frame: u64,
     pub frames_completed: u64,
     nmi_pending: bool,
+    stall_cycles: u64,
 }
 
 impl NesBus {
@@ -80,9 +85,10 @@ impl NesBus {
             apu_writes: Vec::new(),
             ppu_write_log: Vec::new(),
             log_ppu_writes: false,
-            cycle_in_frame: 0,
+            dot_in_frame: 0,
             frames_completed: 0,
             nmi_pending: false,
+            stall_cycles: 0,
         }
     }
 
@@ -108,6 +114,35 @@ impl NesBus {
         pending
     }
 
+    /// CPU cycles stolen by OAM DMA since the last call (513 per transfer;
+    /// the odd-cycle 514 variant is a v1 simplification).
+    pub fn take_dma_stall(&mut self) -> u64 {
+        let stall = self.stall_cycles;
+        self.stall_cycles = 0;
+        stall
+    }
+
+    fn peek(&self, addr: u16) -> u8 {
+        match addr {
+            0x0000..=0x1fff => self.ram[usize::from(addr & 0x07ff)],
+            0x6000..=0x7fff => self.sram[usize::from(addr - 0x6000)],
+            0x8000..=0xffff => match self.mapper.prg_offset(addr, self.rom.prg().len()) {
+                Some(off) => self.rom.read_prg_byte(off).unwrap_or(0),
+                None => 0,
+            },
+            _ => 0,
+        }
+    }
+
+    fn oam_dma(&mut self, page: u8) {
+        let base = u16::from(page) << 8;
+        for i in 0..256u16 {
+            self.ppu.oam[i as usize] = self.peek(base.wrapping_add(i));
+        }
+        self.apu_writes.push((0x4014, page));
+        self.stall_cycles += 513;
+    }
+
     fn chr_read(&self, addr: u16) -> u8 {
         match self.mapper.chr_offset(addr, self.rom.chr().len()) {
             Some(off) => self.rom.read_chr_byte(off).unwrap_or(0),
@@ -120,30 +155,74 @@ impl NesBus {
         self.ppu.read_memory(addr, mirroring, |a| self.chr_read(a))
     }
 
-    /// Advance the stub frame timer by CPU cycles.
+    /// Advance PPU timing by CPU cycles (1 CPU cycle = 3 PPU dots),
+    /// rendering each visible scanline at its start boundary.
     pub fn tick(&mut self, cycles: u64) {
-        let mut remaining = cycles;
-        while remaining > 0 {
-            let to_vblank = VBLANK_START_CYCLE.saturating_sub(self.cycle_in_frame);
-            let to_frame_end = NTSC_CYCLES_PER_FRAME - self.cycle_in_frame;
-            if self.cycle_in_frame < VBLANK_START_CYCLE && remaining >= to_vblank {
-                self.cycle_in_frame += to_vblank;
-                remaining -= to_vblank;
+        let mut dots = cycles * 3;
+        while dots > 0 {
+            let seg = self.dot_in_frame / DOTS_PER_LINE;
+            let seg_start = seg * DOTS_PER_LINE;
+            let mut target = (seg_start + DOTS_PER_LINE).min(DOTS_PER_FRAME);
+            // Mid-line event at dot 256 (Y-increment + X-copy in hardware),
+            // so $2006/$2005 writes after dot 256 apply to the next line
+            // without disturbing this line's increment (sprite-0 splits).
+            let mid = seg_start + 256;
+            if (1..=240).contains(&seg) && self.dot_in_frame < mid {
+                target = target.min(mid);
+            }
+            let step = dots.min(target - self.dot_in_frame);
+            self.dot_in_frame += step;
+            dots -= step;
+            if self.dot_in_frame < target {
+                break;
+            }
+            if self.dot_in_frame == mid && (1..=240).contains(&seg) {
+                if self.ppu.rendering_enabled() {
+                    self.ppu.increment_y();
+                    self.ppu.copy_horizontal();
+                }
+                continue;
+            }
+            // Boundary reached.
+            if self.dot_in_frame >= DOTS_PER_FRAME {
+                self.dot_in_frame -= DOTS_PER_FRAME;
+                self.frames_completed += 1;
+                self.ppu.set_vblank(false);
+                self.ppu.clear_sprite0_hit();
+                if self.ppu.rendering_enabled() {
+                    self.ppu.copy_vertical();
+                }
+            } else if self.dot_in_frame == DOT_VBLANK_START {
                 self.ppu.set_vblank(true);
                 if self.ppu.control() & 0x80 != 0 {
                     self.nmi_pending = true;
                 }
-                continue;
+            } else {
+                let entered = self.dot_in_frame / DOTS_PER_LINE; // 1..=240 -> visible line entered-1
+                if (1..=240).contains(&entered) {
+                    let line = (entered - 1) as usize;
+                    let mirroring = self.mapper.mirroring();
+                    let chr = self.rom.chr();
+                    let mapper = &self.mapper;
+                    let chr_read = |a: u16| {
+                        mapper
+                            .chr_offset(a, chr.len())
+                            .and_then(|off| chr.get(off).copied())
+                            .unwrap_or(0)
+                    };
+                    self.ppu.render_scanline(line, mirroring, &chr_read);
+                }
             }
-            if remaining >= to_frame_end {
-                self.cycle_in_frame = 0;
-                remaining -= to_frame_end;
-                self.frames_completed += 1;
-                self.ppu.set_vblank(false);
-                continue;
-            }
-            self.cycle_in_frame += remaining;
-            remaining = 0;
+        }
+    }
+
+    /// $2007 access during an active visible scanline also increments Y
+    /// (hardware fetch side effect; verified empirically vs FCEUX for the
+    /// sprite-0 split: two $2007 reads shift fine-Y by exactly 2).
+    fn data_access_rendering_quirk(&mut self) {
+        let visible = (DOTS_PER_LINE..DOT_VBLANK_START).contains(&self.dot_in_frame);
+        if visible && self.ppu.rendering_enabled() {
+            self.ppu.increment_y();
         }
     }
 
@@ -159,12 +238,14 @@ impl NesBus {
                 let chr_len = self.rom.chr().len();
                 let mapper = self.mapper.clone();
                 let chr = self.rom.chr().to_vec();
-                self.ppu.read_data(mirroring, |a| {
+                let value = self.ppu.read_data(mirroring, |a| {
                     mapper
                         .chr_offset(a, chr_len)
                         .and_then(|off| chr.get(off).copied())
                         .unwrap_or(0)
-                })
+                });
+                self.data_access_rendering_quirk();
+                value
             }
             _ => self.ppu.read_register(index),
         }
@@ -175,6 +256,7 @@ impl NesBus {
             7 => {
                 let mirroring = self.mapper.mirroring();
                 self.ppu.write_data(value, mirroring);
+                self.data_access_rendering_quirk();
             }
             _ => self.ppu.write_register(index, value),
         }
@@ -210,12 +292,14 @@ impl Bus6502 for NesBus {
             }
             0x2000..=0x3fff => {
                 let index = (addr & 7) as u8;
-                if self.log_ppu_writes && index <= 7 {
-                    self.ppu_write_log.push((addr, value, self.ppu.vram_addr()));
+                if self.log_ppu_writes {
+                    self.ppu_write_log
+                        .push((addr, value, self.ppu.vram_addr(), self.dot_in_frame));
                 }
                 self.write_ppu_register(index, value);
             }
             0x4000..=0x4013 => self.apu_writes.push((addr, value)),
+            0x4014 => self.oam_dma(value),
             0x4015 => self.apu_writes.push((addr, value)),
             0x4016 => self.joypad1.write(value),
             0x4017 => {
@@ -226,7 +310,13 @@ impl Bus6502 for NesBus {
                 let idx = usize::from(addr - 0x6000);
                 self.sram[idx] = value;
             }
-            0x8000..=0xffff => self.mapper.write(addr, value),
+            0x8000..=0xffff => {
+                if self.log_ppu_writes {
+                    self.ppu_write_log
+                        .push((addr, value, self.ppu.vram_addr(), self.dot_in_frame));
+                }
+                self.mapper.write(addr, value);
+            }
             _ => {}
         }
     }
@@ -268,6 +358,19 @@ mod tests {
         bus.write(0x6001, 0xbb);
         assert_eq!(bus.read(0x6001), 0xbb);
         assert_eq!(bus.ram_byte(0x0005), 0xaa);
+    }
+
+    #[test]
+    fn oam_dma_copies_page_and_stalls_cpu() {
+        let mut bus = NesBus::new(tiny_rom());
+        for i in 0..256u16 {
+            bus.write(0x0200 + i, (i as u8) ^ 0x5a);
+        }
+        bus.write(0x4014, 0x02);
+        assert_eq!(bus.ppu.oam[0], 0x5a);
+        assert_eq!(bus.ppu.oam[0xff], 0xa5);
+        assert_eq!(bus.take_dma_stall(), 513);
+        assert_eq!(bus.take_dma_stall(), 0);
     }
 
     #[test]

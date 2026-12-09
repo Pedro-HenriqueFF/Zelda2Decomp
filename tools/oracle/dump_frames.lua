@@ -22,6 +22,9 @@ end
 
 local f = io.open(out_path, "wb")
 if not f then error("cannot open output: " .. out_path) end
+local fb_path = os.getenv("ORACLE_FB_OUT") or "build/oracle/fceux.bin.fb"
+local fb = io.open(fb_path, "wb")
+if not fb then error("cannot open fb output: " .. fb_path) end
 
 for frame = 1, frames do
   local input = { up = false, down = false, left = false, right = false,
@@ -37,11 +40,20 @@ for frame = 1, frames do
   -- write zeros and let compare.py skip this region.
   f:write(string.rep("\0", 0x100))
   f:flush()
+  -- Framebuffer as palette indices (emu.getscreenpixel 4th return).
+  local row = {}
+  for y = 0, 239 do
+    for x = 0, 255 do
+      local _, _, _, pal = emu.getscreenpixel(x, y, true)
+      row[#row + 1] = string.char(pal or 0)
+    end
+  end
+  fb:write(table.concat(row))
+  fb:flush()
 end
 f:close()
+fb:close()
 
 local d = io.open(done_path, "w")
 if d then d:write("done\n") d:close() end
-
--- Keep the process alive; the wrapper kills it once the sentinel appears.
-while true do emu.frameadvance() end
+emu.exit()

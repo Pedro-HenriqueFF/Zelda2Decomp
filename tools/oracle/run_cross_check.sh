@@ -10,14 +10,15 @@ mkdir -p build/oracle/home
 
 cargo run -q -p z2-nes --example dump_frames -- "$FRAMES" "$PWD/build/oracle/ours.bin" "$START_FRAME" || exit 1
 
-rm -f build/oracle/fceux.done build/oracle/fceux.bin
+rm -f build/oracle/fceux.done build/oracle/fceux.bin build/oracle/fceux.bin.fb
 export HOME="$PWD/build/oracle/home"
 export LD_LIBRARY_PATH="$PWD/tools/fceux/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export ORACLE_FRAMES="$FRAMES" ORACLE_START_FRAME="$START_FRAME"
 export ORACLE_OUT="$PWD/build/oracle/fceux.bin" ORACLE_DONE="$PWD/build/oracle/fceux.done"
+export ORACLE_FB_OUT="$PWD/build/oracle/fceux.bin.fb"
 [ -z "${DISPLAY:-}" ] && export QT_QPA_PLATFORM=offscreen
 
-timeout 180 ./tools/fceux/usr/games/fceux --sound 0 \
+timeout 900 ./tools/fceux/usr/games/fceux --sound 0 \
   --loadlua "$PWD/tools/oracle/dump_frames.lua" \
   "$PWD/Zelda II - The Adventure of Link (USA).nes" \
   > build/oracle/fceux.log 2>&1 &

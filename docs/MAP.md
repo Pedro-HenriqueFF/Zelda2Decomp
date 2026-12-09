@@ -36,6 +36,8 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank0 `$A7B1` | Main-loop sprite-0 wait: `BIT $2002 / BVC` (V = sprite-0-hit flag), then scroll writes and `INC $12` at `$A7CD`, every-8th-frame sprite-shadow update. Explains stall without PPU rendering (see STATUS). |
 | `$FF` (zp) | PPU control shadow + NMI flag (bit7 handshake between NMI handler and main loop). |
 | `$12` (zp) | Per-frame counter incremented in both NMI (gated) and main-loop paths above. |
+| bank5 `$A73D` | Sprite-0 wait variant in bank5 main loop: `BIT $2002 / BVC $A73D`, delay loops, then `$2000`/`$2006` split writes. |
+| OAM sprite 0 (title) | Shadow `$0300`: y=127, tile=240, attr=1, x=248 (verified via DMA'd OAM dump). Hit at scanline 128; split `$2006` writes land line 143 dots 275/287 ($2006=$2A00, $2000=$32→$B2 pattern-table switch) — from bus write log with dot timestamps. |
 
 ## Game RAM map / routine map
 

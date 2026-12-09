@@ -1,8 +1,11 @@
-//! PPU register + VRAM state (Phase 0: no pixel rendering yet).
+//! PPU register + VRAM state and scanline renderer.
 //!
-//! Registers, loopy scroll/address registers, CIRAM, palette RAM and OAM are
-//! modelled so boot code that manipulates $2000-$2007 behaves statefully.
-//! Pattern-table pixels and sprite evaluation land with the rendering unit.
+//! Registers and loopy scroll/address registers are modelled so boot code
+//! behaves statefully. Rendering is scanline-granular: the bus calls
+//! `render_scanline` at each visible scanline boundary using the current
+//! loopy `v` (with a horizontal copy from `t` first), then `increment_y`.
+//! Mid-scanline scroll writes therefore take effect from the next scanline
+//! (hardware affects fetches mid-scanline; documented v1 approximation).
 
 use crate::mmc1::Mirroring;
 
@@ -22,6 +25,8 @@ pub struct Ppu {
     sprite_overflow: bool,
     ciram: [u8; 0x800],
     palette: [u8; 0x20],
+    /// Completed-frame pixels as palette-RAM values (0..=63), row-major 256x240.
+    framebuffer: [u8; 256 * 240],
 }
 
 impl Default for Ppu {
@@ -46,6 +51,7 @@ impl Ppu {
             sprite_overflow: false,
             ciram: [0; 0x800],
             palette: [0; 0x20],
+            framebuffer: [0; 256 * 240],
         }
     }
 
@@ -202,6 +208,223 @@ impl Ppu {
         self.v = self.v.wrapping_add(step) & 0x3fff;
     }
 
+    pub fn framebuffer(&self) -> &[u8] {
+        &self.framebuffer
+    }
+
+    pub fn sprite0_hit(&self) -> bool {
+        self.sprite0_hit
+    }
+
+    pub fn clear_sprite0_hit(&mut self) {
+        self.sprite0_hit = false;
+        self.sprite_overflow = false;
+    }
+
+    pub fn rendering_enabled(&self) -> bool {
+        self.mask & 0x18 != 0
+    }
+
+    /// Prerender vertical copy: v := t.
+    pub fn copy_vertical(&mut self) {
+        self.v = self.t;
+    }
+
+    /// Dot-257 horizontal copy: v coarse-X/NThorizontal := t's.
+    pub fn copy_horizontal(&mut self) {
+        self.v = (self.v & !0x041f) | (self.t & 0x041f);
+    }
+
+    /// End-of-scanline Y increment on loopy v.
+    pub fn increment_y(&mut self) {
+        if self.v & 0x7000 != 0x7000 {
+            self.v += 0x1000;
+            return;
+        }
+        self.v &= !0x7000;
+        let coarse_y = (self.v >> 5) & 0x1f;
+        if coarse_y == 29 {
+            self.v &= !(0x1f << 5);
+            self.v ^= 0x0800;
+        } else if coarse_y == 31 {
+            self.v &= !(0x1f << 5);
+        } else {
+            self.v += 1 << 5;
+        }
+    }
+
+    fn palette_entry(&self, index: usize) -> u8 {
+        let v = self.palette[self.palette_index(0x3f00 + (index as u16 & 0x1f))];
+        if self.mask & 0x01 != 0 {
+            v & 0x30
+        } else {
+            v
+        }
+    }
+
+    /// Render one visible scanline (0..240) from current VRAM/scroll state.
+    pub fn render_scanline(
+        &mut self,
+        scanline: usize,
+        mirroring: Mirroring,
+        chr_read: &dyn Fn(u16) -> u8,
+    ) {
+        if scanline >= 240 {
+            return;
+        }
+        let row_start = scanline * 256;
+        let backdrop = self.palette_entry(0);
+        if !self.rendering_enabled() {
+            for px in self.framebuffer[row_start..row_start + 256].iter_mut() {
+                *px = backdrop;
+            }
+            return;
+        }
+        let show_bg = self.mask & 0x08 != 0;
+        let show_spr = self.mask & 0x10 != 0;
+        let hide_bg_left = self.mask & 0x02 == 0;
+        let hide_spr_left = self.mask & 0x04 == 0;
+
+        // --- Background layer ---
+        let mut bg_opaque = [false; 256];
+        let mut bg_value = [0u8; 256];
+        if show_bg {
+            let mut vv = self.v;
+            let fine_y = (vv >> 12) & 0x07;
+            let pat_base: u16 = if self.control & 0x10 != 0 { 0x1000 } else { 0 };
+            for tile_idx in 0..33u32 {
+                let nt_addr = 0x2000 | (vv & 0x0fff);
+                let tile = self.read_memory(nt_addr, mirroring, chr_read);
+                let coarse_x = vv & 0x1f;
+                let coarse_y = (vv >> 5) & 0x1f;
+                let at_addr = 0x23c0
+                    | (vv & 0x0c00)
+                    | (((coarse_y >> 2) & 0x07) << 3)
+                    | ((coarse_x >> 2) & 0x07);
+                let at = self.read_memory(at_addr, mirroring, chr_read);
+                let shift = ((coarse_y & 0x02) << 1) | (coarse_x & 0x02);
+                let pal = (at >> shift) & 0x03;
+                let pat = pat_base + u16::from(tile) * 16 + fine_y;
+                let lo = chr_read(pat);
+                let hi = chr_read(pat + 8);
+                for px in 0..8u32 {
+                    let x_signed = tile_idx as i32 * 8 + px as i32 - i32::from(self.fine_x);
+                    if !(0..256).contains(&x_signed) {
+                        continue;
+                    }
+                    let x = x_signed as usize;
+                    if x < 8 && hide_bg_left {
+                        continue;
+                    }
+                    let bit = 7 - px;
+                    let colour = ((hi >> bit) & 1) * 2 + ((lo >> bit) & 1);
+                    if colour != 0 {
+                        bg_opaque[x] = true;
+                        bg_value[x] = self.palette_entry(usize::from(pal * 4 + colour));
+                    }
+                }
+                // Increment coarse X on the working copy.
+                if coarse_x == 31 {
+                    vv &= !0x1f;
+                    vv ^= 0x0400;
+                } else {
+                    vv += 1;
+                }
+            }
+        }
+
+        // --- Sprite layer ---
+        let mut spr_opaque = [false; 256];
+        let mut spr_value = [0u8; 256];
+        let mut spr_behind = [false; 256];
+        let mut spr0_opaque = [false; 256];
+        // Overflow latches until prerender (cleared in clear_sprite0_hit).
+        if show_spr {
+            let large = self.control & 0x20 != 0;
+            let height: i32 = if large { 16 } else { 8 };
+            let spr_pat_base: u16 = if self.control & 0x08 != 0 { 0x1000 } else { 0 };
+            let mut in_range = 0u32;
+            for i in 0..64usize {
+                let y_byte = i32::from(self.oam[i * 4]);
+                let raw_row = scanline as i32 - (y_byte + 1);
+                if !(0..height).contains(&raw_row) {
+                    continue;
+                }
+                in_range += 1;
+                if in_range > 8 {
+                    self.sprite_overflow = true;
+                    break;
+                }
+                let tile = self.oam[i * 4 + 1];
+                let attr = self.oam[i * 4 + 2];
+                let sx = self.oam[i * 4 + 3];
+                let row = if attr & 0x80 != 0 {
+                    height - 1 - raw_row
+                } else {
+                    raw_row
+                };
+                let (pat_base, tile_no, row_in_tile) = if large {
+                    let base: u16 = if tile & 0x01 != 0 { 0x1000 } else { 0 };
+                    let tno = (tile & 0xfe) + if row >= 8 { 1 } else { 0 };
+                    (base, tno, (row & 7) as u16)
+                } else {
+                    (spr_pat_base, tile, row as u16)
+                };
+                let pat = pat_base + u16::from(tile_no) * 16 + row_in_tile;
+                let lo = chr_read(pat);
+                let hi = chr_read(pat + 8);
+                let pal = attr & 0x03;
+                let flip_h = attr & 0x40 != 0;
+                for px0 in 0..8u32 {
+                    let px = if flip_h { 7 - px0 } else { px0 };
+                    let bit = 7 - px;
+                    let colour = ((hi >> bit) & 1) * 2 + ((lo >> bit) & 1);
+                    if colour == 0 {
+                        continue;
+                    }
+                    let x_signed = i32::from(sx) + px0 as i32;
+                    if !(0..256).contains(&x_signed) {
+                        continue;
+                    }
+                    let x = x_signed as usize;
+                    if x < 8 && hide_spr_left {
+                        continue;
+                    }
+                    if i == 0 {
+                        spr0_opaque[x] = true;
+                    }
+                    if !spr_opaque[x] {
+                        spr_opaque[x] = true;
+                        spr_value[x] = self.palette_entry(usize::from(16 + pal * 4 + colour));
+                        spr_behind[x] = attr & 0x20 != 0;
+                    }
+                }
+            }
+        }
+
+        // --- Sprite-0 hit: opaque sprite-0 over opaque bg, x<255. ---
+        if show_bg && show_spr {
+            for x in 0..255 {
+                if bg_opaque[x] && spr0_opaque[x] {
+                    self.sprite0_hit = true;
+                    break;
+                }
+            }
+        }
+
+        // --- Compose row. ---
+        for x in 0..256 {
+            let mut px = backdrop;
+            if bg_opaque[x] {
+                px = bg_value[x];
+            }
+            if spr_opaque[x] && !(spr_behind[x] && bg_opaque[x]) {
+                px = spr_value[x];
+            }
+            self.framebuffer[row_start + x] = px;
+        }
+    }
+
     pub fn ciram(&self) -> &[u8] {
         &self.ciram
     }
@@ -273,5 +496,95 @@ mod tests {
         p.write_register(0, 0x04); // increment 32
         p.write_data(0x33, Mirroring::Horizontal);
         assert_eq!(p.v, 0x2021);
+    }
+
+    /// CHR stub: tile 1 = solid colour 1 (lo plane), tile 2 = solid colour 2.
+    fn stub_chr(addr: u16) -> u8 {
+        let tile = addr / 16;
+        let plane = (addr % 16) / 8;
+        match (tile, plane) {
+            (1, 0) => 0xff,
+            (2, 1) => 0xff,
+            _ => 0,
+        }
+    }
+
+    fn render_test_ppu() -> Ppu {
+        let mut p = Ppu::new();
+        // NT $2000: tile1 at coarse (0,0), tile2 at (1,0); rest tile 0.
+        p.write_memory(0x2000, 1, Mirroring::Horizontal);
+        p.write_memory(0x2001, 2, Mirroring::Horizontal);
+        // Palette: backdrop 0x0f, bg pal0 colour1=0x21, colour2=0x12.
+        p.write_memory(0x3f00, 0x0f, Mirroring::Horizontal);
+        p.write_memory(0x3f01, 0x21, Mirroring::Horizontal);
+        p.write_memory(0x3f02, 0x12, Mirroring::Horizontal);
+        // Sprite palette 0 colour1 (entry $3F11): 0x16.
+        p.write_memory(0x3f11, 0x16, Mirroring::Horizontal);
+        p.write_register(0, 0x00); // bg pattern $0000, 8x8 sprites
+        p.write_register(1, 0x1e); // show bg+sprites incl. left 8px
+        p
+    }
+
+    #[test]
+    fn renders_background_tiles_and_backdrop() {
+        let mut p = render_test_ppu();
+        p.render_scanline(0, Mirroring::Horizontal, &stub_chr);
+        let fb = p.framebuffer();
+        assert_eq!(&fb[0..8], &[0x21; 8]); // tile1 solid colour1 -> pal0[1]
+        assert_eq!(&fb[8..16], &[0x12; 8]); // tile2 solid colour2
+        assert_eq!(fb[16], 0x0f); // tile0 transparent -> backdrop
+        assert!(!p.sprite0_hit());
+    }
+
+    #[test]
+    fn attribute_byte_index_uses_coarse_x_div_4() {
+        // Regression: AT byte index is coarseX>>2 (4 tiles/byte), not >>4.
+        let mut p = render_test_ppu();
+        p.write_memory(0x2004, 1, Mirroring::Horizontal); // tile at cx=4
+        p.write_memory(0x23c0, 0b01, Mirroring::Horizontal); // pal1 for cx0-3
+        p.write_memory(0x23c1, 0b10, Mirroring::Horizontal); // pal2 for cx4-7
+        p.write_memory(0x3f09, 0x2a, Mirroring::Horizontal); // pal2 colour1
+        p.write_memory(0x3f05, 0x21, Mirroring::Horizontal); // pal1 colour1
+        p.render_scanline(0, Mirroring::Horizontal, &stub_chr);
+        assert_eq!(p.framebuffer()[0], 0x21); // cx0: pal1 colour1
+        assert_eq!(p.framebuffer()[32], 0x2a); // cx4: pal2 colour1
+    }
+
+    #[test]
+    fn sprite0_hit_set_on_opaque_overlap_not_at_x255() {
+        let mut p = render_test_ppu();
+        // Sprite0 at x=4,y=0 (displays scanline 1), tile1, palette0.
+        p.oam[0] = 0;
+        p.oam[1] = 1;
+        p.oam[2] = 0;
+        p.oam[3] = 4;
+        p.render_scanline(0, Mirroring::Horizontal, &stub_chr);
+        assert!(!p.sprite0_hit()); // sprite0 not on scanline 0
+        p.render_scanline(1, Mirroring::Horizontal, &stub_chr);
+        assert!(p.sprite0_hit());
+        assert_eq!(p.framebuffer()[256 + 4], 0x16); // sprite colour wins (front)
+    }
+
+    #[test]
+    fn increment_y_wraps_fine_then_coarse() {
+        let mut p = Ppu::new();
+        p.v = 0x0000;
+        p.increment_y();
+        assert_eq!(p.v, 0x1000); // fineY 0->1
+        p.v = 0x7000 | (29 << 5); // fineY=7, coarseY=29
+        p.increment_y();
+        assert_eq!(p.v & 0x7000, 0);
+        assert_eq!((p.v >> 5) & 0x1f, 0); // coarseY wraps 29->0
+        assert_ne!(p.v & 0x0800, 0); // vertical NT toggled
+    }
+
+    #[test]
+    fn rendering_disabled_fills_backdrop() {
+        let mut p = render_test_ppu();
+        p.write_register(1, 0x00);
+        p.render_scanline(3, Mirroring::Horizontal, &stub_chr);
+        assert!(p.framebuffer()[3 * 256..3 * 256 + 256]
+            .iter()
+            .all(|v| *v == 0x0f));
     }
 }

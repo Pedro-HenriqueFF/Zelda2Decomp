@@ -53,13 +53,19 @@ fn main() -> Result<(), String> {
                     r.bus.ram_byte(0x12)
                 );
             }
-            r.bus.tick(u64::from(cycles));
+            let stall = r.bus.take_dma_stall();
+            r.bus.tick(u64::from(cycles) + stall);
         }
         eprintln!(
-            "frame {frame}: $12={:#04x} $FF={:#04x} nmis={nmis} inc12_hits={inc12_hits} pc={:#06x}",
+            "frame {frame}: $12={:#04x} $FF={:#04x} nmis={nmis} inc12_hits={inc12_hits} pc={:#06x} prgbank={} ctrl={:#04x} chr={:?} ppu2000={:#04x} spr0={}",
             r.bus.ram_byte(0x12),
             r.bus.ram_byte(0xff),
-            r.cpu.pc
+            r.cpu.pc,
+            r.bus.mapper.prg_bank_reg(),
+            r.bus.mapper.control(),
+            r.bus.mapper.chr_banks(),
+            r.bus.ppu.control(),
+            r.bus.ppu.sprite0_hit()
         );
     }
     println!("nmis={nmis} inc12_hits={inc12_hits} handler_entries={handler_hits}");
