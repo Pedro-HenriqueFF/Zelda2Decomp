@@ -63,6 +63,14 @@ impl Ppu {
         self.v
     }
 
+    pub fn temp_addr(&self) -> u16 {
+        self.t
+    }
+
+    pub fn fine_x(&self) -> u8 {
+        self.fine_x
+    }
+
     pub fn mask(&self) -> u8 {
         self.mask
     }

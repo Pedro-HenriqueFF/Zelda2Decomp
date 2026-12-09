@@ -1,4 +1,4 @@
-//! Vertical-slice game logic: boot → title → file select.
+//! Vertical-slice game logic: boot → title → file select → name registration.
 //!
 //! Boot and transition phases are trace-timed data transfers (documented in
 //! docs/STATUS.md): the original 6502 routines that produce these states
@@ -10,7 +10,7 @@
 
 use crate::assets;
 use crate::machine::Machine;
-use crate::{Input, BUTTON_START};
+use crate::{Input, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_START, BUTTON_UP};
 
 const PALETTE_TITLE_PRG: usize = 0x16f40; // bank5 $AF40
 const PALETTE_FS_PRG: usize = 0x17bf8; // bank5 $BBF8
@@ -21,6 +21,7 @@ enum Screen {
     Boot,
     Title,
     FileSelect,
+    NameEntry,
 }
 
 pub struct Core {
@@ -30,6 +31,9 @@ pub struct Core {
     screen: Screen,
     prev_start: bool,
     press_frame: u64,
+    press2_frame: u64,
+    hold: u32,
+    prev_dir: bool,
 }
 
 impl Core {
@@ -43,6 +47,9 @@ impl Core {
             screen: Screen::Boot,
             prev_start: false,
             press_frame: 0,
+            press2_frame: 0,
+            hold: 0,
+            prev_dir: false,
         }
     }
 
@@ -91,6 +98,10 @@ impl Core {
     /// reference emulator's scanline-snapshot semantics (both differ from
     /// hardware fetch timing on that one line — see STATUS).
     fn render_with_split(&mut self) {
+        self.render_with_split_at(143);
+    }
+
+    fn render_with_split_at(&mut self, split_line: usize) {
         self.m.sprite0_hit = false;
         self.m.sprite_overflow = false;
         // NMI-handler scroll reset each frame: $2002 read (toggle reset),
@@ -102,7 +113,7 @@ impl Core {
         if self.m.rendering_enabled() {
             self.m.copy_vertical();
         }
-        self.m.render_lines(0, 143);
+        self.m.render_lines(0, split_line);
         // Split writes (bank5 main loop after sprite-0 hit + delays).
         self.m.write_register(0, 0x32);
         self.m.write_register(6, 0x2a);
@@ -114,18 +125,18 @@ impl Core {
         self.m.in_visible = false;
         let _ = self.m.read_status();
         self.m.write_register(0, 0xb2);
-        // Line 143 renders from the post-read v (coarseX=2, no X-copy yet),
-        // matching the reference snapshot timing.
+        // The split line renders from the post-read v (coarseX=2, no X-copy
+        // yet), matching the reference snapshot timing.
         self.m.in_visible = true;
-        self.m.render_line(143, false);
+        self.m.render_line(split_line, false);
         self.m.in_visible = false;
-        self.m.render_lines(144, 240);
+        self.m.render_lines(split_line + 1, 240);
     }
 
-    /// File-select rendering: continuous scroll (no sprite-0 split), with
-    /// a pattern-table switch at line 32 ($2000: 0x30 -> 0xB0) as logged
-    /// from the reference emulator's steady FS frame.
-    fn render_file_select(&mut self) {
+    /// Continuous-scroll rendering (no sprite-0 split) with a pattern-table
+    /// switch ($2000: 0x30 -> 0xB0) at `switch_line`, as logged from the
+    /// reference emulator (file-select: 32, game spawn: 22).
+    fn render_continuous(&mut self, switch_line: usize) {
         self.m.sprite0_hit = false;
         self.m.sprite_overflow = false;
         let _ = self.m.read_status();
@@ -135,9 +146,13 @@ impl Core {
         if self.m.rendering_enabled() {
             self.m.copy_vertical();
         }
-        self.m.render_lines(0, 32);
+        self.m.render_lines(0, switch_line);
         self.m.write_register(0, 0xb0);
-        self.m.render_lines(32, 240);
+        self.m.render_lines(switch_line, 240);
+    }
+
+    fn render_file_select(&mut self) {
+        self.render_continuous(32);
     }
 
     fn boot_phase(&mut self, f: u64) {
@@ -215,7 +230,7 @@ impl Core {
         self.m.oam_dma(0x02);
     }
 
-    fn file_select_frame(&mut self) {
+    fn file_select_frame(&mut self, input: Input) {
         let rel = self.frame - self.press_frame;
         match rel {
             1 => self.set_shadow(&assets::FS_OAM_STAGE1),
@@ -254,6 +269,97 @@ impl Core {
             self.m.ram[tile_idx] = if cur == 104 { 106 } else { 104 };
         }
         self.m.oam_dma(0x02);
+        // Start edge in steady FS (rel>=10) enters name registration.
+        if rel >= 10 && input.pressed(BUTTON_START) && !self.prev_start {
+            self.screen = Screen::NameEntry;
+            self.press2_frame = self.frame;
+        }
+    }
+
+    fn name_entry_pre_render(&mut self, _input: Input) {
+        let rel = self.frame - self.press2_frame;
+        if rel == 3 {
+            self.m.write_register(1, 0x00); // rendering off during upload
+        }
+        if rel == 6 {
+            self.m.write_register(1, 0x1e);
+        }
+    }
+
+    /// Post-render walk-animation + enemy updates: shadow changes take
+    /// effect in the next frame's DMA/render (previous-frame OAM renders),
+    /// while observable OAM after this frame already reflects them.
+    fn name_entry_walk_post_render(&mut self, _input: Input) {
+        // Direction sampled last frame (joypad store lags one frame);
+        // $22 counts while held, figure tile from the $12 counter below.
+        let any_dir = self.prev_dir;
+        if any_dir {
+            self.hold += 1;
+        } else {
+            self.hold = 0;
+        }
+        let c: u8 = if self.hold == 0 {
+            0
+        } else if self.hold <= 39 {
+            self.hold as u8
+        } else {
+            32 + ((self.hold - 40) % 8) as u8
+        };
+        self.m.ram[0x22] = c;
+        // Link tile from the $12 frame counter (178 at name entry, +1/frame):
+        // 106 when counter&7 in {7,0,1,2}, else 104 (idle and walking alike).
+        let counter: u64 = 178 + (self.frame - (self.press2_frame + 5));
+        self.m.ram[0x12] = (counter & 0xff) as u8;
+        self.m.ram[0x1d] = ((23 + (self.frame - (self.press2_frame + 5))) & 0xff) as u8;
+        let tile: u8 = if (3..=6).contains(&(counter & 7)) {
+            104
+        } else {
+            106
+        };
+        self.m.ram[0x201] = tile;
+        let idx = (self.frame - (self.press2_frame + 5)) as usize; // series from entry+5
+        if let (Some(&(y1, x1)), Some(&(y2, x2))) = (
+            assets::NAME_SPR1_SERIES.get(idx),
+            assets::NAME_SPR17_SERIES.get(idx),
+        ) {
+            self.m.ram[0x204] = y1;
+            self.m.ram[0x204 + 3] = x1;
+            self.m.ram[0x200 + 17 * 4] = y2;
+            self.m.ram[0x200 + 17 * 4 + 3] = x2;
+        }
+        self.m.oam_dma(0x02);
+    }
+
+    fn name_entry_post_render(&mut self) {
+        let rel = self.frame - self.press2_frame;
+        match rel {
+            1 => {
+                for entry in [0usize, 3, 4, 5] {
+                    self.m.ram[0x200 + entry * 4] = 248;
+                }
+                self.m.oam_dma(0x02);
+            }
+            3 => {
+                for (addr, val) in assets::NAME_SRAM_3 {
+                    self.m.sram[*addr as usize] = *val;
+                }
+                for (off, val) in assets::NAME_NT_3 {
+                    self.m.vram_write(0x2000 + off, *val);
+                }
+            }
+            4 => {
+                for (off, val) in assets::NAME_NT_4 {
+                    self.m.vram_write(0x2000 + off, *val);
+                }
+            }
+            5 => {
+                for (off, val) in assets::NAME_NT_5 {
+                    self.m.vram_write(0x2000 + off, *val);
+                }
+                self.set_shadow(&assets::NAME_OAM_FINAL);
+            }
+            _ => {}
+        }
     }
 
     /// Advance one frame. Returns the framebuffer after rendering.
@@ -266,6 +372,10 @@ impl Core {
                     self.m.render_frame();
                     self.boot_phase(self.frame);
                     self.prev_start = start_pressed;
+                    self.prev_dir = input.pressed(BUTTON_UP)
+                        || input.pressed(BUTTON_DOWN)
+                        || input.pressed(BUTTON_LEFT)
+                        || input.pressed(BUTTON_RIGHT);
                     self.frame += 1;
                     return &self.m.framebuffer;
                 }
@@ -304,10 +414,27 @@ impl Core {
                 } else {
                     self.render_file_select();
                 }
-                self.file_select_frame();
+                self.file_select_frame(input);
+            }
+            Screen::NameEntry => {
+                let rel = self.frame - self.press2_frame;
+                self.name_entry_pre_render(input);
+                if rel <= 1 {
+                    self.render_file_select();
+                } else {
+                    self.render_continuous(22);
+                }
+                self.name_entry_post_render();
+                if rel >= 6 {
+                    self.name_entry_walk_post_render(input);
+                }
             }
         }
         self.prev_start = start_pressed;
+        self.prev_dir = input.pressed(BUTTON_UP)
+            || input.pressed(BUTTON_DOWN)
+            || input.pressed(BUTTON_LEFT)
+            || input.pressed(BUTTON_RIGHT);
         self.frame += 1;
         &self.m.framebuffer
     }

@@ -36,7 +36,9 @@ OAM, framebuffer — tags 2/11/4/5/9, `z2_core::digest::observable_digest`).
 v2 change note: fb column switched tagged→plain and observable column added
 for port comparison; `state_digest` values unchanged (simulation identical).
 Recorded scenarios: `boot_zero.txt` (180f, no input), `start_file_select.txt`
-(360f, Start pulse frames 150–152 → file-select). Tests:
+(360f, Start pulse frames 150–152 → file-select), `name_registration.txt`
+(600f, Start@180 → REGISTER YOUR NAME, Right held 300–419; NOT gameplay —
+name-entry exit condition is a queued investigation, see STATUS). Tests:
 `z2-nes/tests/golden_boot.rs` (all columns) and `z2-core/tests/golden_boot.rs`
 (fb + observable — the port Gate B check; requires local ROM for both).
 Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pulse_at|-1> [pulse_len]`.

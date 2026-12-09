@@ -7,6 +7,13 @@ local frames = tonumber(os.getenv("ORACLE_FRAMES") or "120")
 local out_path = os.getenv("ORACLE_OUT") or "build/oracle/fceux.bin"
 local done_path = os.getenv("ORACLE_DONE") or "build/oracle/fceux.done"
 local start_frame = tonumber(os.getenv("ORACLE_START_FRAME") or "999999")
+-- Generic script: ORACLE_SCRIPT="150:08,153:00,..." (byte held until next entry)
+local script = {}
+for part in string.gmatch(os.getenv("ORACLE_SCRIPT") or "", "[^,]+") do
+  local f, b = part:match("(%d+):(%x+)")
+  if f then script[tonumber(f)] = tonumber(b, 16) end
+end
+local function bit(byte, i) return math.floor(byte / (2 ^ i)) % 2 ~= 0 end
 
 local function pad(s, n)
   if s == nil then return string.rep("\0", n) end
@@ -26,10 +33,13 @@ local fb_path = os.getenv("ORACLE_FB_OUT") or "build/oracle/fceux.bin.fb"
 local fb = io.open(fb_path, "wb")
 if not fb then error("cannot open fb output: " .. fb_path) end
 
+local cur_byte = 0
 for frame = 1, frames do
-  local input = { up = false, down = false, left = false, right = false,
-                  A = false, B = false, select = false, start = false }
-  if frame > start_frame then input.start = true end
+  local f0 = frame - 1
+  if script[f0] ~= nil then cur_byte = script[f0] end
+  local input = { up = bit(cur_byte, 4), down = bit(cur_byte, 5), left = bit(cur_byte, 6), right = bit(cur_byte, 7),
+                  A = bit(cur_byte, 0), B = bit(cur_byte, 1), select = bit(cur_byte, 2), start = bit(cur_byte, 3) }
+  if next(script) == nil and frame > start_frame then input.start = true end
   joypad.set(1, input)
   emu.frameadvance()
   f:write(pad(memory.readbyterange(0x0000, 0x800), 0x800))

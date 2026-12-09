@@ -49,6 +49,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Input-trace goldens: `boot_zero` (180f) + `start_file_select` (360f, Start pulse @150) | done | `tests/goldens/*.txt` + `golden_boot.rs`; Start transition cross-checked vs FCEUX (NT/PAL converge, SRAM transient-only diff) |
 | Shared renderer moved to z2-core (z2-nes delegates); Mirroring/digest unified | done | single renderer implementation; z2-nes tests unchanged |
 | Vertical slice in z2-core: boot phases → title loop (split, attr animation) → file-select transition + cursor, golden-exact | done* | `core.rs`/`machine.rs`/`assets.rs` + port golden tests; *boot/transition are trace-timed phase tables (see Limitations) |
+| Name-registration screen (formerly mislabelled new-game/overworld) | done* | golden + port state renamed `NameEntry`; *exit-to-gameplay condition not yet found (see Limitations) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -59,6 +60,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - Frame timing: dot-based (341/line, 262 lines) but odd-frame dot skip ignored and
   DMA stall fixed at 513 cycles (514 odd-cycle variant unmodelled).
 - `$2007` reads return immediately; hardware buffers VRAM reads (except palette). Unmodelled.
+- **Name-entry exit unknown:** the REGISTER YOUR NAME routine's confirm/exit
+  condition was not found by input probing (A inputs letters, 8 max observed;
+  Start/D-pad alone do not exit). Disassemble the routine next; gameplay
+  (overworld) has NOT been reached or golden-recorded yet.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
@@ -76,9 +81,9 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    needs it: fetch-level split timing for the one-line residual.
 3. ~~**Input trace goldens**~~ — done (see Gates). Extend the same way per screen
    (new file + scenario assertions in `golden_boot.rs` + FCEUX cross-check).
-4. ~~**Vertical slice in z2-core (boot/title/file-select)**~~ — done (see Gates).
-   Next screens by the same method: new-game transition → overworld movement
-   (record goldens first, port phases/logic, cross-check vs FCEUX).
+4. ~~**Vertical slice in z2-core (boot/title/file-select/name)**~~ — done (see Gates).
+   Next: disassemble name-entry exit → record gameplay-entry + overworld
+   movement goldens → port. Do not assume the name screen is gameplay.
 5. **Asm replacement begins** — fixed bank (bank 7, `$C000-$FFFF`): reset `$FF70`, NMI `$C07B`
    (verified vector bytes, see MAP.md), one routine at a time under Gate A.
 6. **APU state model**, then per-system decomp (main loop, overworld, combat, towns/dungeons,

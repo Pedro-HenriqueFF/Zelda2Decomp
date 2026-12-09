@@ -29,12 +29,32 @@ fn main() -> Result<(), String> {
         .get(1)
         .cloned()
         .unwrap_or_else(|| "build/oracle/port.fb".to_string());
-    let pulse_at: i64 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(-1);
+    let pulse_arg = args.get(2).cloned().unwrap_or_default();
+    let pulse_at: i64 = pulse_arg.parse().unwrap_or(-1);
+    let mut script: Vec<(usize, u8)> = Vec::new();
+    if pulse_arg.contains(':') {
+        for part in pulse_arg.split(',') {
+            if let Some((f, b)) = part.split_once(':') {
+                if let (Ok(f), Ok(b)) = (f.parse(), u8::from_str_radix(b, 16)) {
+                    script.push((f, b));
+                }
+            }
+        }
+        script.sort_by_key(|(f, _)| *f);
+    }
     let (prg, chr) = load_rom()?;
     let mut core = Core::new(prg, chr);
     let mut buf = Vec::with_capacity(frames * 256 * 240);
+    let mut cur: u8 = 0;
+    let mut sidx = 0;
     for f in 0..frames {
-        let input = if pulse_at >= 0 && (f as i64) >= pulse_at && (f as i64) < pulse_at + 3 {
+        while sidx < script.len() && script[sidx].0 == f {
+            cur = script[sidx].1;
+            sidx += 1;
+        }
+        let input = if !script.is_empty() {
+            Input::from_nes_byte(cur)
+        } else if pulse_at >= 0 && (f as i64) >= pulse_at && (f as i64) < pulse_at + 3 {
             Input::from_nes_byte(0x08)
         } else {
             Input::EMPTY

@@ -36,7 +36,28 @@ fn main() -> Result<(), String> {
         }
     }
     let mut inputs = vec![0u8; frames];
-    if pulse_at >= 0 {
+    let pulse_arg = args.get(2).cloned().unwrap_or_default();
+    if pulse_arg.contains(':') {
+        // Generic script: "150:08,153:00,..." byte held until next entry.
+        let mut cur: u8 = 0;
+        let mut entries: Vec<(usize, u8)> = Vec::new();
+        for part in pulse_arg.split(',') {
+            if let Some((f, b)) = part.split_once(':') {
+                if let (Ok(f), Ok(b)) = (f.parse(), u8::from_str_radix(b, 16)) {
+                    entries.push((f, b));
+                }
+            }
+        }
+        entries.sort_by_key(|(f, _)| *f);
+        let mut idx = 0;
+        for (i, slot) in inputs.iter_mut().enumerate() {
+            while idx < entries.len() && entries[idx].0 == i {
+                cur = entries[idx].1;
+                idx += 1;
+            }
+            *slot = cur;
+        }
+    } else if pulse_at >= 0 {
         let start = pulse_at as usize;
         let end = (start + pulse_len).min(frames);
         for input in &mut inputs[start..end] {
@@ -52,6 +73,9 @@ fn main() -> Result<(), String> {
     text.push_str(&format!(
         "# frames={frames} start_pulse_at={pulse_at} pulse_len={pulse_len}\n"
     ));
+    if pulse_arg.contains(':') {
+        text.push_str(&format!("# script={pulse_arg}\n"));
+    }
     text.push_str(
         "# columns: frame input_hex state_digest_hex framebuffer_digest_hex observable_digest_hex\n",
     );

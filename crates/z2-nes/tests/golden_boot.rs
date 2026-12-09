@@ -97,6 +97,20 @@ fn boot_zero_golden() {
 }
 
 #[test]
+fn name_registration_golden() {
+    let (expected, actual) = run_golden("name_registration.txt");
+    if actual.is_empty() {
+        return;
+    }
+    assert_eq!(expected.len(), 600);
+    // Screen changed after the FS Start press (frame 180) into the game.
+    assert_ne!(
+        actual[170].framebuffer_digest, actual[250].framebuffer_digest,
+        "framebuffer must change after entering the game"
+    );
+}
+
+#[test]
 fn start_file_select_golden() {
     let (expected, actual) = run_golden("start_file_select.txt");
     if actual.is_empty() {

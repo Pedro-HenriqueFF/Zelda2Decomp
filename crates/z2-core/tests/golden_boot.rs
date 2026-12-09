@@ -87,3 +87,8 @@ fn boot_zero_port_golden() {
 fn start_file_select_port_golden() {
     run_golden("start_file_select.txt");
 }
+
+#[test]
+fn name_registration_port_golden() {
+    run_golden("name_registration.txt");
+}

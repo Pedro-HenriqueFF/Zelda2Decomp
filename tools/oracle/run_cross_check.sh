@@ -6,9 +6,17 @@ set -u
 cd "$(dirname "$0")/../.."
 FRAMES="${1:-120}"
 START_FRAME="${2:-999999}"
+SCRIPT="${3:-}"
+# Fresh HOME per run: a stale FCEUX battery save would change initial SRAM.
+rm -rf build/oracle/home
 mkdir -p build/oracle/home
 
-cargo run -q -p z2-nes --example dump_frames -- "$FRAMES" "$PWD/build/oracle/ours.bin" "$START_FRAME" || exit 1
+if [ -n "$SCRIPT" ]; then
+  cargo run -q -p z2-nes --example probe_inputs -- "$FRAMES" "$PWD/build/oracle/ours.bin" "$SCRIPT" || exit 1
+else
+  cargo run -q -p z2-nes --example dump_frames -- "$FRAMES" "$PWD/build/oracle/ours.bin" "$START_FRAME" || exit 1
+fi
+export ORACLE_SCRIPT="$SCRIPT"
 
 rm -f build/oracle/fceux.done build/oracle/fceux.bin build/oracle/fceux.bin.fb
 export HOME="$PWD/build/oracle/home"
