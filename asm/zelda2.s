@@ -2375,7 +2375,58 @@ d2ec_330:
         bcc d2ec_top
         inc $01
         jmp $D2EC
-.incbin "build/rom.nes", $1C010 + $1346, $2C2A
+; --- Hand asm: $D346 joypad debounce + $D382/$D385 dispatch.
+d346_top:
+        jsr $D367
+        lda $F5
+        sta $00
+        jsr $D367
+        lda $F5
+        cmp $00
+        bne d346_top
+        ldx #$01
+d346_58:
+        lda $F5,x
+        tay
+        eor $F7,x
+        and $F5,x
+        sta $F5,x
+        sty $F7,x
+        dex
+        bpl d346_58
+        rts
+; $D367:
+        ldx #$01
+        stx $4016
+        dex
+        stx $4016
+        ldx #$08
+d367_72:
+        lda $4016
+        lsr a
+        rol $F5
+        lda $4017
+        lsr a
+        rol $F6
+        dex
+        bne d367_72
+        rts
+; $D382 (entry) / $D385 (index in A):
+        lda $073D
+        asl a
+        tay
+        pla
+        sta $0C
+        pla
+        sta $0D
+        iny
+        lda ($0C),y
+        sta $0E
+        iny
+        lda ($0C),y
+        sta $0F
+        jmp ($000E)
+.incbin "build/rom.nes", $1C010 + $139A, $2BD6
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
