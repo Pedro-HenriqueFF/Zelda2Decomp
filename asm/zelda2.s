@@ -2649,7 +2649,81 @@ d548_5a:
         sta $0E
         lda $6D01,y
         jmp $D6D6
-.incbin "build/rom.nes", $1C010 + $158F, $29E1
+; --- Hand asm: $D58F pattern tables + $D5A7 frame loop + $D603.
+        .byte $50, $68, $80, $98, $B0, $C8, $50, $68
+        .byte $80, $98, $B0, $C8, $20, $28, $30, $E0
+        .byte $E8, $F0, $20, $28, $30, $E0, $E8, $F0
+; $D5A7:
+        lda $B5
+        beq d5a7_da
+        inc $0485
+        ldx #$05
+d5a7_b0:
+        stx $10
+        lda $0485
+        cmp #$06
+        bcc d5a7_be
+        lda #$00
+        sta $0485
+d5a7_be:
+        clc
+        adc $10
+        tay
+d5a7_c2:
+        lda $D58F,y
+        sta $91,x
+        lda $D59B,y
+        sta $97,x
+        jsr $D5DA
+        ldx $10
+        jsr $D56D
+        ldx $10
+        dex
+        bpl d5a7_b0
+d5a7_da:
+        rts
+; $D5DA:
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $B6,x
+        asl a
+        tay
+        lda $D5F1,y
+        sta $0E
+        lda $D5F2,y
+        jmp $D6D6
+; $D5F1 table:
+        .byte $03, $D6, $CA, $D6, $AE, $DC, $6C, $DD
+; $D5F9:
+        php
+        sed
+        .byte $30, $50              ; bmi $D64D
+        rts
+        .byte $70, $80, $90
+        ldy #$B0
+; $D603:
+        lda $0759
+        bne d603_rts2
+        lda $071F
+        lsr a
+        eor #$01
+        tax
+        lda $0732
+        cmp $0733
+        .byte $90, $0E              ; bcc $D625
+        cmp #$02
+        beq d603_20
+        cpx #$01
+        .byte $F0, $06              ; beq $D625
+        rts
+d603_20:
+        cpx #$00
+        .byte $F0, $01              ; beq $D625
+d603_rts2:
+        rts
+.incbin "build/rom.nes", $1C010 + $1625, $294B
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

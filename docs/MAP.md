@@ -32,6 +32,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | Address (bank) | Fact |
 |---|---|
 | bank7 `$CE77` | Generic-copy tail (HAND ASM, $CE77-$CF20): $9400/$A900 -> $6D00 x673 copy loop, $9624-table -> $6DE2 fill, stage tails ($0736/$075F). Completes boot_copy_chunk. Gate A PASS. |
+| bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$D477`/`$D548`/`$D56D` | Death/anim cluster (HAND ASM, $D477-$D58E): $05E8 countdown + $074F bit, vblank-wait scroll latch, $CF30/$903A/$D5A7 call chain, $D548 sprite writer, $D56D dispatch tail. Gate A PASS. |
 | bank7 `$D39A`/`$D3CC`/`$D3E9` | Death-check cluster (HAND ASM, $D39A-$D476): $FF padding, $D3CA stub, $D3CC $0494 gate, $D3E9 anim timers, $D433 lifecounter chain. Gate A PASS. |
 | bank7 `$D346`/`$D367`/`$D382` | Joypad poll (HAND ASM, $D346-$D399): double-read debounce ($F5/$F7), controller shift reader, $D385 dispatcher entries ($D382 index=$073D*2, $D385 index=A). Gate A PASS. |
