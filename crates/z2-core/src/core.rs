@@ -845,14 +845,12 @@ impl Core {
                 );
             }
             124 => {
-                // Load-init state (traced writes: bank5 $B916 template
-                // into $0777-$0785, $CB23 $0773/$0774=$7F, bank0
-                // $A07B/$A081 $0770=0/$0771=$32; $C5F9 tail
-                // $071B/$0720/$0740/$0722 + $697B-derived $0732-$0735).
-                let state: [u8; 22] = [
-                    0, 50, 0, 127, 127, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0,
-                ];
-                self.m.ram[0x770..0x770 + 22].copy_from_slice(&state);
+                // Load-init state: generic construction (staging::
+                // build_load_state) for $0770-$0785; $C5F9 tail values
+                // $071B/$0720/$0740/$0722 + $697B-derived $0732-$0735
+                // (traced spawn values; $C690 generic computation pending).
+                let slot = self.fs_slot;
+                let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
                 self.m.ram[0x720] = 1;
                 self.m.ram[0x71B] = 3;
                 self.m.ram[0x734] = 10;
@@ -869,6 +867,24 @@ impl Core {
                     true,
                     0,
                 );
+            }
+            130 => {
+                // $D2BD NT clear (hi=$24): $F4 x960 + $00 x64 at $2400.
+                for a in 0x2400..0x27C0u16 {
+                    self.m.vram_write(a, 0xF4);
+                }
+                for a in 0x27C0..0x2800u16 {
+                    self.m.vram_write(a, 0x00);
+                }
+            }
+            131 => {
+                // $D2BD NT clear (hi=$20): $F4 x960 + $00 x64 at $2000.
+                for a in 0x2000..0x23C0u16 {
+                    self.m.vram_write(a, 0xF4);
+                }
+                for a in 0x23C0..0x2400u16 {
+                    self.m.vram_write(a, 0x00);
+                }
             }
             132 => {
                 if let Ok(out) =

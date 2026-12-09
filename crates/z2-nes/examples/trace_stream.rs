@@ -89,10 +89,13 @@ fn main() -> Result<(), String> {
         .and_then(|s| u16::from_str_radix(s.trim_start_matches("0x"), 16).ok())
         .unwrap_or(0x3FF);
     r.bus.write_watch = Some((wlo, whi));
+    r.bus.log_ppu_writes = true;
     let mut input: u8 = 0;
     let mut sidx = 0usize;
     let mut prev_pc: u16 = 0;
     let mut last736: u8 = 0;
+    let mut wr_by_pc: std::collections::BTreeMap<u16, u32> = std::collections::BTreeMap::new();
+    let mut cur_frame_flush: u64 = 0;
     let mut cur_frame = 0u64;
     let mut writers: BTreeMap<u16, u8> = BTreeMap::new();
     let mut wcount = 0usize;
@@ -260,6 +263,33 @@ fn main() -> Result<(), String> {
             wcount += 1;
             wmin = wmin.min(addr);
             wmax = wmax.max(addr);
+        }
+        {
+            let mut shown = 0;
+            for (addr, val, vram, _dot) in r.bus.ppu_write_log.drain(..) {
+                if frame >= from
+                    && frame <= to
+                    && (addr & 7) == 7
+                    && (0x2000..0x3000).contains(&vram)
+                {
+                    *wr_by_pc.entry(pc).or_insert(0) += 1;
+                    if shown < 6 {
+                        println!("f{frame} PPU-WR pc={pc:#06x} vram=${vram:04x} val={val:#04x}");
+                        shown += 1;
+                    }
+                }
+            }
+            if frame != cur_frame_flush {
+                if !wr_by_pc.is_empty() && cur_frame_flush >= from {
+                    let parts: Vec<String> = wr_by_pc
+                        .iter()
+                        .map(|(p, n)| format!("{p:#06x}x{n}"))
+                        .collect();
+                    println!("f{} PPU-WRITERS {}", cur_frame_flush, parts.join(" "));
+                }
+                wr_by_pc.clear();
+                cur_frame_flush = frame;
+            }
         }
         let stall = r.bus.take_dma_stall();
         r.bus.tick(u64::from(cycles) + stall);
