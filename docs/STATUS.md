@@ -70,6 +70,11 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   Sequencer map: `$B433` stages `$073E` 0→1 (`$0725`=6) →2 (`$0725`=7,
   `$19`=0); stage2 Start+`$19`==3 → `$0736`=1 (name screen). Gameplay entry
   likely via `$0736`=8/`$14` dispatcher (`$C4CB`) trigger not yet located.
+  Trace evidence: `$C4CB` is the screen-setup dispatcher (tables `$C4BD`/
+  `$C4C3/$C4C7` → bank5 routine/data ptrs by `$0725`, indexed by `$0561`);
+  gameplay init at `$C443` sets `$0736`=7. Name→gameplay trigger is in the
+  `$073B` stage completion path (`$B3F0` dispatch-by-`$073B` routines) —
+  finish reading `$C4CB` pointer tables next.
   Gameplay (overworld) has NOT been reached or golden-recorded yet.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
