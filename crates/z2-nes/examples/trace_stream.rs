@@ -141,6 +141,40 @@ fn main() -> Result<(), String> {
             continue;
         }
         let pc = r.cpu.pc;
+        if frame >= from && pc == 0x9a04 && prev_pc != 0x9a04 {
+            println!(
+                "f{} 9A04 entry $0740={} $0722={} $0720={} $0732={} $0733={} $0734={} $0735={}",
+                frame,
+                r.bus.ram_byte(0x740),
+                r.bus.ram_byte(0x722),
+                r.bus.ram_byte(0x720),
+                r.bus.ram_byte(0x732),
+                r.bus.ram_byte(0x733),
+                r.bus.ram_byte(0x734),
+                r.bus.ram_byte(0x735)
+            );
+        }
+        if frame >= from && prev_pc == 0xd397 && (word(&r, 0x0c, 0x0d) & 0xff00) == 0x9a00 {
+            println!(
+                "f{} 9A04 dispatch -> {:#06x} $0740={} $0722={}",
+                frame,
+                pc,
+                r.bus.ram_byte(0x740),
+                r.bus.ram_byte(0x722)
+            );
+        }
+        if frame >= from && pc == 0x9aea && prev_pc != 0x9aea {
+            println!(
+                "f{} 9AEA entry A={:#04x} Y={} $071D={:#04x} $05={} $0740={} bank={}",
+                frame,
+                r.cpu.a,
+                r.cpu.y,
+                r.bus.ram_byte(0x71d),
+                r.bus.ram_byte(5),
+                r.bus.ram_byte(0x740),
+                r.bus.mapper.prg_bank_reg()
+            );
+        }
         if frame >= from && pc == 0xa5a4 && prev_pc != 0xa5a4 {
             println!(
                 "f{} A5A4 entry A={:#04x} $00={} $01={}",

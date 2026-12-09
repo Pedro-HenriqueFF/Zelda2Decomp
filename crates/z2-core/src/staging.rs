@@ -807,6 +807,211 @@ pub fn build_initial_stream(ram: &mut [u8]) -> Result<()> {
     initial_stream_pass(ram, y)
 }
 
+/// `$FFF`-switched bank read for the `$FED0` copier: RAM mirrors,
+/// SRAM, and the currently mapped switchable bank (16 KiB).
+fn fed0_read(ram: &[u8], sram: &[u8], bank: &[u8], addr: u16) -> u8 {
+    match addr {
+        0x0000..=0x1FFF => ram_get(ram, addr),
+        0x6000..=0x7FFF => sram.get(usize::from(addr - 0x6000)).copied().unwrap_or(0),
+        0x8000..=0xBFFF => bank.get(usize::from(addr & 0x3FFF)).copied().unwrap_or(0),
+        _ => 0,
+    }
+}
+
+/// `$9A77` descriptor copy: `$0464[0..13]` = column `$0734/$0735`
+/// (by `$0720` bit0) of buffer `$0732/$0733` (same `$6000` bases).
+fn stage9_desc_copy(ram: &mut [u8], sram: &[u8]) -> Result<()> {
+    let (buf, col) = if ram_get(ram, 0x720) & 1 != 0 {
+        (ram_get(ram, 0x733), ram_get(ram, 0x735))
+    } else {
+        (ram_get(ram, 0x732), ram_get(ram, 0x734))
+    };
+    let base = BUF_BASE[usize::from(buf & 3)];
+    for x in 0..13u16 {
+        let v = sram
+            .get(base + usize::from(col) + usize::from(x) * 0x10)
+            .copied()
+            .ok_or(StagingError::SramOutOfRange)?;
+        ram_set(ram, 0x0464 + x, v);
+    }
+    Ok(())
+}
+
+/// `$9A30` scroll-column counters: advance/retreat `$0734/$0735`
+/// (direction by `$0720` bit0), wrapping buffer index `$0732/$0733`
+/// at `$071B`.
+fn stage9_scroll(ram: &mut [u8]) {
+    let inc = ram_get(ram, 0x720) & 1 != 0;
+    for x in [1u16, 0] {
+        let col_addr = 0x734 + x;
+        let buf_addr = 0x732 + x;
+        if inc {
+            let c = ram_get(ram, col_addr).wrapping_add(1) & 0x0F;
+            ram_set(ram, col_addr, c);
+            if c == 0 {
+                let mut b = ram_get(ram, buf_addr).wrapping_add(1);
+                if b > ram_get(ram, 0x71B) {
+                    b = 0;
+                }
+                ram_set(ram, buf_addr, b);
+            }
+        } else {
+            let c = ram_get(ram, col_addr).wrapping_sub(1) & 0x0F;
+            ram_set(ram, col_addr, c);
+            if c == 0x0F {
+                let b = ram_get(ram, buf_addr).wrapping_sub(1);
+                if b & 0x80 != 0 {
+                    ram_set(ram, buf_addr, ram_get(ram, 0x71B));
+                } else {
+                    ram_set(ram, buf_addr, b);
+                }
+            }
+        }
+    }
+}
+
+/// `$9AB8` one strip block: header math (`$05`, `$071D`, `$071E`
+/// from `$9AB6` table) + `$FED0` loop + terminator tail.
+fn stage9_strip_block(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<()> {
+    let y = ram_get(ram, 0x720) & 1;
+    let col = ram_get(ram, 0x734 + u16::from(y));
+    ram_set(ram, 0x05, col & 1);
+    let bx = ram_get(ram, 0x732 + u16::from(y)) & 1;
+    let hi = [0x20u8, 0x24][usize::from(bx)];
+    ram_set(ram, 0x71D, hi);
+    let a0 = (ram_get(ram, 0x740) & 1) ^ 1;
+    let lo = ((col << 1) | a0).wrapping_add(0x80);
+    ram_set(ram, 0x71E, lo);
+    let stream_len = ram_get(ram, 0x3A3);
+    ram_set(ram, 0x03A4 + u16::from(stream_len), hi);
+    ram_set(ram, 0x03A5 + u16::from(stream_len), lo);
+    ram_set(ram, 0x03A6 + u16::from(stream_len), 0x9A);
+    let zp05 = ram_get(ram, 0x05);
+    let mut p03: u8;
+    let mut p04: u8 = 0;
+    for col_idx in 0..13u8 {
+        let desc = fed0_read(ram, sram, bank, 0x0464 + u16::from(col_idx));
+        p03 = desc & 0xC0;
+        let mut a = p03;
+        let mut c;
+        (a, c) = asl6502(a);
+        (a, c) = rol6502(a, c);
+        (a, _) = rol6502(a, c);
+        (a, _) = asl6502(a);
+        let ptr = u16::from_le_bytes([
+            fed0_read(ram, sram, bank, 0x8500 + u16::from(a)),
+            fed0_read(ram, sram, bank, 0x8501 + u16::from(a)),
+        ]);
+        let y2 = ((desc & 0x3F) << 2).wrapping_add(((ram_get(ram, 0x740) & 1) ^ 1) << 1);
+        let base_idx = 0x03A7 + u16::from(stream_len) + u16::from(col_idx) * 2;
+        ram_set(
+            ram,
+            base_idx,
+            fed0_read(ram, sram, bank, ptr.wrapping_add(u16::from(y2))),
+        );
+        ram_set(
+            ram,
+            base_idx + 1,
+            fed0_read(
+                ram,
+                sram,
+                bank,
+                ptr.wrapping_add(u16::from(y2)).wrapping_add(1),
+            ),
+        );
+        let y4 = p04;
+        if zp05 != 0 {
+            if col_idx & 1 != 0 {
+                p04 = p04.wrapping_add(1);
+            } else {
+                p03 >>= 1;
+                p03 >>= 1;
+                p03 >>= 1;
+            }
+        } else if col_idx & 1 != 0 {
+            p03 >>= 1;
+            p03 >>= 1;
+            p04 = p04.wrapping_add(1);
+        } else {
+            p03 = rol6502(p03, false).0;
+            p03 = rol6502(p03, false).0;
+            p03 = rol6502(p03, false).0;
+        }
+        let slot_addr = 0x0471 + u16::from(y4);
+        ram_set(ram, slot_addr, ram_get(ram, slot_addr) | p03);
+    }
+    let end = stream_len.wrapping_add(29);
+    ram_set(ram, 0x03A4 + u16::from(end), 0xFF);
+    ram_set(ram, 0x3A3, end);
+    ram_set(ram, 0x725, 2);
+    Ok(())
+}
+
+/// One `$9A04` call: `$0740` dec/reset (+ `$0471` zeroing), then
+/// dispatch: 8/4 desc copy, 7/6/3/2 strip block, 5/1 scroll
+/// counters, 0 sets `$07AE`.
+fn stage9_call(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<()> {
+    let decremented = ram_get(ram, 0x740).wrapping_sub(1);
+    ram_set(ram, 0x740, decremented);
+    if decremented & 0x80 != 0 {
+        ram_set(ram, 0x740, 8);
+        for x in 1..=7u16 {
+            ram_set(ram, 0x0471 + x, 0);
+        }
+    }
+    match ram_get(ram, 0x740) {
+        0 => ram_set(ram, 0x7AE, 1),
+        1 | 5 => stage9_scroll(ram),
+        4 | 8 => stage9_desc_copy(ram, sram)?,
+        2 | 3 | 6 | 7 => stage9_strip_block(ram, sram, bank)?,
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Outcome of one `$D120` stage-9 frame loop.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Stage9Outcome {
+    /// `$0736` was incremented (load stage 9 complete, $0722
+    /// underflowed).
+    pub stage_advanced: bool,
+}
+
+/// `$D120` stage-9 loop: repeat `$9A04` calls (with enemy-slot
+/// processing skipped — it does not affect NT streams) until
+/// `$0740` ∈ {0, 5}; on `$0740==0` decrement `$0722` and advance
+/// `$0736` on underflow. Sets `$0725=2` on exit (the NMI stream
+/// selector). `ram` is the 2 KiB work RAM, `sram` the `$6000`
+/// image (buffers at offset 0), `bank` the 16 KiB switchable
+/// bank mapped during `$FED0` reads (`$0769` bank).
+pub fn stage9_frame(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<Stage9Outcome> {
+    if ram.len() < 0x800 || sram.len() < BUFFER_IMAGE_LEN {
+        return Err(StagingError::SramOutOfRange);
+    }
+    let mut advanced = false;
+    loop {
+        stage9_call(ram, sram, bank)?;
+        match ram_get(ram, 0x740) {
+            0 => {
+                let v = ram_get(ram, 0x722).wrapping_sub(1);
+                ram_set(ram, 0x722, v);
+                if v & 0x80 != 0 {
+                    let s = ram_get(ram, 0x736).wrapping_add(1);
+                    ram_set(ram, 0x736, s);
+                    advanced = true;
+                }
+                break;
+            }
+            5 => break,
+            _ => {}
+        }
+    }
+    ram_set(ram, 0x725, 2);
+    Ok(Stage9Outcome {
+        stage_advanced: advanced,
+    })
+}
+
 // ---- ROM tables (provenance: bank addresses in comments) ----
 
 /// Bank7 `$C735` tile-pattern table (64 bytes; first 32 are patterns,
@@ -1060,6 +1265,138 @@ mod tests {
         assert_eq!(ram[0x750], 0x80);
         assert_eq!(ram[0x564], 127);
         assert_eq!(ram[0x565], 127);
+    }
+
+    /// Bank1 source bytes read by `$FED0` for f594+f595 (probe).
+    const DRIVER_PAIRS: &[(u16, u8)] = &[
+        (0x8417, 0xf4),
+        (0x8418, 0xf4),
+        (0x8419, 0xf4),
+        (0x841a, 0xf4),
+        (0x84b3, 0xa5),
+        (0x84b4, 0xa5),
+        (0x84b5, 0xa6),
+        (0x84b6, 0xa6),
+        (0x84b7, 0x8e),
+        (0x84b8, 0x8f),
+        (0x84b9, 0x90),
+        (0x84ba, 0x91),
+        (0x84cb, 0x9a),
+        (0x84cc, 0x9b),
+        (0x84cd, 0x9a),
+        (0x84ce, 0x9b),
+        (0x8502, 0x17),
+        (0x8503, 0x84),
+        (0x8504, 0x9f),
+        (0x8505, 0x84),
+        (0x8506, 0x7d),
+        (0x8507, 0x93),
+        (0x937d, 0x84),
+        (0x937e, 0x84),
+        (0x937f, 0x86),
+        (0x9380, 0x86),
+        (0x9381, 0x84),
+        (0x9382, 0x85),
+        (0x9383, 0x86),
+        (0x9384, 0x87),
+        (0x93a1, 0x7e),
+        (0x93a2, 0x7e),
+        (0x93a3, 0x7e),
+        (0x93a4, 0x7e),
+    ];
+
+    #[test]
+    fn stage9_frames_match_probe() {
+        let mut sram = [0u8; 0x2000];
+        build_screen_buffers(&SPAWN_RECORD, 0, &mut sram).unwrap();
+        let mut bank = [0u8; 0x4000];
+        for &(addr, val) in DRIVER_PAIRS {
+            bank[usize::from(addr - 0x8000)] = val;
+        }
+        // also the $8500 table bytes used by f594-only paths are in
+        // STRIP_PAIRS; merge those bank1 addresses too.
+        for &(addr, val) in STRIP_PAIRS {
+            if addr >= 0x8000 {
+                bank[usize::from(addr - 0x8000)] = val;
+            }
+        }
+        let mut ram = [0u8; 0x800];
+        ram[0x720] = 1;
+        ram[0x71B] = 3;
+        ram[0x734] = 10;
+        ram[0x735] = 10;
+        ram[0x722] = 15;
+        ram[0x736] = 9;
+
+        let expected = |lo1: u8, lo2: u8, d1: [u8; 8], fill: u8, d2: [u8; 8], fill2: u8| {
+            let mut e = [0u8; 59];
+            e[0] = 0x20;
+            e[1] = lo1;
+            e[2] = 0x9A;
+            e[3..11].copy_from_slice(&d1);
+            e[11..25].fill(fill);
+            e[25..29].fill(0x7E);
+            e[29] = 0x20;
+            e[30] = lo2;
+            e[31] = 0x9A;
+            e[32..40].copy_from_slice(&d2);
+            e[40..54].fill(fill2);
+            e[54..58].fill(0x7E);
+            e[58] = 0xFF;
+            e
+        };
+        // Frame 1 (probe f594): $0740 cycle 0->8(desc)->7,6(strip)->5(scroll).
+        ram[0x3A3] = 0;
+        let out = stage9_frame(&mut ram, &sram, &bank).unwrap();
+        assert!(!out.stage_advanced);
+        assert_eq!(
+            &ram[0x3A4..0x3A4 + 59],
+            &expected(
+                0x94,
+                0x95,
+                [0x9a, 0x9b, 0x9a, 0x9b, 0x84, 0x84, 0x84, 0x85],
+                0xf4,
+                [0x9a, 0x9b, 0x9a, 0x9b, 0x86, 0x86, 0x86, 0x87],
+                0xf4,
+            )
+        );
+        assert_eq!(ram[0x734], 11);
+        assert_eq!(ram[0x740], 5);
+        assert_eq!(ram[0x722], 15);
+        assert_eq!(ram[0x71E], 0x95);
+        assert_eq!(ram[0x725], 2);
+        // Frame 2 (probe f595): desc col11, $05=1, $0722 decrements.
+        ram[0x3A3] = 0;
+        let out = stage9_frame(&mut ram, &sram, &bank).unwrap();
+        assert!(!out.stage_advanced);
+        assert_eq!(
+            &ram[0x3A4..0x3A4 + 59],
+            &expected(
+                0x96,
+                0x97,
+                [0x9a, 0x9b, 0x9a, 0x9b, 0x8e, 0x8f, 0xa5, 0xa5],
+                0xa5,
+                [0x9a, 0x9b, 0x9a, 0x9b, 0x90, 0x91, 0xa6, 0xa6],
+                0xa6,
+            )
+        );
+        assert_eq!(ram[0x734], 12);
+        assert_eq!(ram[0x740], 0);
+        assert_eq!(ram[0x722], 14);
+        assert_eq!(ram[0x71E], 0x97);
+        assert_eq!(ram[0x05], 1);
+        // Continue: $0722 countdown must eventually advance $0736.
+        let mut advanced_at = None;
+        for i in 0..40 {
+            ram[0x3A3] = 0;
+            let out = stage9_frame(&mut ram, &sram, &bank).unwrap();
+            if out.stage_advanced {
+                advanced_at = Some(i);
+                break;
+            }
+        }
+        assert!(advanced_at.is_some());
+        assert_eq!(ram[0x736], 10);
     }
 
     #[test]
