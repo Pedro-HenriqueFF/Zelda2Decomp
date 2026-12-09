@@ -649,7 +649,128 @@ c4cb_5f9:
         sta $0734
         sta $0735
         jmp $C722
-.incbin "build/rom.nes", $1C010 + $62F, $3941
+; --- Hand asm: $C62F tails + $C643 spawn-link + $C690 params.
+        lda $076E
+        jsr $FFB1
+        jsr $FFC5
+        jmp $8CE1
+        jmp $FFC9
+        inc $0736
+        jmp $C68A
+; $C643:
+        jsr $FFC9
+        lda $0561
+        asl a
+        asl a
+        adc #$01
+        ldy $0743
+        cpy #$08
+        bne c643_tay
+        adc #$00
+c643_tay:
+        tay
+        lda $6AFC,y
+        lsr a
+        lsr a
+        sta $0561
+        lda $6AFC,y
+        and #$03
+        sta $3B
+        sta $072A
+        clc
+        adc #$01
+        sta $0733
+        sec
+        sbc #$02
+        cmp #$FF
+        bne c643_679
+        lda #$03
+c643_679:
+        sta $0732
+c643_67c:
+        ldx #$04
+        stx $075C
+        jsr $C690
+        inc $0705
+        jmp $C722
+; $C68A:
+        jsr $FFC5
+        jmp $C67C
+; $C690: scroll-parameter computation (x = index).
+        lda $FD
+        and #$F0
+        sta $69B3,x
+        lda $071F
+        sta $69BA,x
+        lda $072C
+        and #$F0
+        sta $69AC,x
+        pha
+        sec
+        sbc #$60
+        php
+        ora #$10
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $6997,x
+        and #$0E
+        sta $6982,x
+        lda $072A
+        sta $69A5,x
+        plp
+        sbc #$00
+        and #$03
+        sta $6989,x
+        sta $697B,x
+        pla
+        clc
+        adc #$60
+        php
+        and #$E0
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $699E,x
+        lda $072A
+        plp
+        adc #$01
+        and #$03
+        sta $6990,x
+        lda $3B
+        sta $05CC,x
+        lda $4D
+        and #$F0
+        sta $05D3,x
+        rts
+; $C6EF:
+        inc $0704
+        lda #$01
+        sta $19
+        lda #$10
+        sta $29
+        lda #$02
+        ldy $0707
+        bne c6ef_store
+        asl a
+c6ef_store:
+        sta $075F
+        lda #$01
+        sta $EE
+        jmp $C72D
+; $C70B:
+        lda $071F
+        sta $0720
+        lda #$09
+        sta $0736
+        jmp $E030
+; $C718:
+        lda #$07
+        sta $050E
+        jmp $C72D
+.incbin "build/rom.nes", $1C010 + $722, $384E
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
