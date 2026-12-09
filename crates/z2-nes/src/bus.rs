@@ -59,6 +59,9 @@ pub struct NesBus {
     joypad2: Joypad,
     /// APU register writes ($4000-$4017) recorded for digesting/traces.
     pub apu_writes: Vec<(u16, u8)>,
+    /// Optional diagnostic log of CPU writes to $2000-$2007 (addr, value, v-at-write).
+    pub ppu_write_log: Vec<(u16, u8, u16)>,
+    pub log_ppu_writes: bool,
     pub cycle_in_frame: u64,
     pub frames_completed: u64,
     nmi_pending: bool,
@@ -75,6 +78,8 @@ impl NesBus {
             joypad1: Joypad::new(),
             joypad2: Joypad::new(),
             apu_writes: Vec::new(),
+            ppu_write_log: Vec::new(),
+            log_ppu_writes: false,
             cycle_in_frame: 0,
             frames_completed: 0,
             nmi_pending: false,
@@ -205,6 +210,9 @@ impl Bus6502 for NesBus {
             }
             0x2000..=0x3fff => {
                 let index = (addr & 7) as u8;
+                if self.log_ppu_writes && index <= 7 {
+                    self.ppu_write_log.push((addr, value, self.ppu.vram_addr()));
+                }
                 self.write_ppu_register(index, value);
             }
             0x4000..=0x4013 => self.apu_writes.push((addr, value)),

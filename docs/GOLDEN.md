@@ -28,5 +28,8 @@ except through the CPU-regs tag). Report format:
 - Goldens stored in-tree must never contain ROM bytes — digests + input scripts only.
 - Regenerating a golden requires a root-cause note in `docs/STATUS.md` (what changed
   in hardware/model understanding), never a silent re-bless.
-- Until the independent-oracle unit in STATUS completes, real-ROM digests are
-  PROVISIONAL (regression pins for our own emulator), not Gate B evidence.
+- Real-ROM digests remain PROVISIONAL (regression pins for our own emulator), not
+  Gate B evidence, until the PPU-rendering unit makes framebuffers comparable.
+  Cross-check vs FCEUX (`tools/oracle/run_cross_check.sh`) currently validates
+  SRAM/nametable/palette bytes at frames ≥ boot transient; RAM stack page differs
+  by power-on pattern, and sprite-0-dependent counters differ until rendering lands.

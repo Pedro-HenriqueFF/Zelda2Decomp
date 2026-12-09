@@ -53,6 +53,10 @@ impl Ppu {
         self.control
     }
 
+    pub fn vram_addr(&self) -> u16 {
+        self.v
+    }
+
     pub fn mask(&self) -> u8 {
         self.mask
     }

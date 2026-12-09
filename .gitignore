@@ -5,6 +5,8 @@
 *.sram
 trace-raw/
 tools/cc65/
+tools/mesen/
+tools/fceux/
 build/
 asm/build/
 target/

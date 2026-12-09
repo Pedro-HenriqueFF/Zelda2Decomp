@@ -629,8 +629,13 @@ impl Cpu {
 
         let (operand_addr, crossed) = self.resolve(bus, mode);
         let cycles = mode_cycles(mode, op, crossed);
+        // Stores must NOT read the operand address: hardware doesn't, and a
+        // phantom read has side effects on memory-mapped IO (e.g. $2007
+        // would increment the VRAM address, $4016 would shift the joypad).
         let value = if mode == Mode::Imm {
             operand_addr as u8
+        } else if op.is_store() {
+            0
         } else {
             bus.read(operand_addr)
         };
@@ -732,12 +737,14 @@ mod tests {
     #[derive(Default)]
     struct FlatBus {
         mem: Vec<u8>,
+        read_log: Vec<u16>,
     }
 
     impl FlatBus {
         fn new(program: &[(u16, u8)]) -> Self {
             let mut bus = Self {
                 mem: vec![0; 0x10000],
+                read_log: Vec::new(),
             };
             bus.mem[0xfffc] = 0x00;
             bus.mem[0xfffd] = 0x80;
@@ -755,6 +762,7 @@ mod tests {
 
     impl Bus6502 for FlatBus {
         fn read(&mut self, addr: u16) -> u8 {
+            self.read_log.push(addr);
             self.mem[usize::from(addr)]
         }
         fn write(&mut self, addr: u16, value: u8) {
@@ -811,6 +819,25 @@ mod tests {
         assert!(cpu.flag(FLAG_I));
         cpu.step(&mut bus).unwrap(); // RTI
         assert_eq!(cpu.pc, 0x8002);
+    }
+
+    #[test]
+    fn stores_do_not_read_operand_address() {
+        // Regression (oracle cross-check): STA must not bus-read its operand.
+        // A phantom read of $2007 increments VRAM addr; of $4016 shifts joypad.
+        let mut bus = FlatBus::new(&[]);
+        bus.put(
+            0x8000,
+            &[0xa9, 0x42, 0x8d, 0x07, 0x20, 0x8d, 0x34, 0x12], // LDA #$42; STA $2007; STA $1234
+        );
+        let mut cpu = Cpu::new();
+        cpu.reset(&mut bus);
+        bus.read_log.clear();
+        run(&mut bus, &mut cpu, 3);
+        assert_eq!(bus.mem[0x2007], 0x42);
+        assert_eq!(bus.mem[0x1234], 0x42);
+        assert!(!bus.read_log.contains(&0x2007));
+        assert!(!bus.read_log.contains(&0x1234));
     }
 
     #[test]

@@ -27,6 +27,16 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 - Zero-input boot reaches a steady two-state loop at PC `$A73D/$A740` by ~frame 9.
   Which screen this is (presumably title idle) is **not yet verified** — do not label it yet.
 
+## Code facts (byte-verified disassembly via da65; interpretation from asm listing)
+
+| Address (bank) | Fact |
+|---|---|
+| bank7 `$C07B` | NMI handler entry (vector). Body updates PPU ctrl/mask from `$FF`, sprite DMA via `$4014`, scroll from `$FC/$FD`, sets `$FF` bit7 at end (`$C1A8` area) as NMI-occurred flag. |
+| bank7 `$C182` | `INC $12` — gated frame-counter increment in NMI handler (path via `$074C`/`$0524` checks at `$C14E-$C169`). |
+| bank0 `$A7B1` | Main-loop sprite-0 wait: `BIT $2002 / BVC` (V = sprite-0-hit flag), then scroll writes and `INC $12` at `$A7CD`, every-8th-frame sprite-shadow update. Explains stall without PPU rendering (see STATUS). |
+| `$FF` (zp) | PPU control shadow + NMI flag (bit7 handshake between NMI handler and main loop). |
+| `$12` (zp) | Per-frame counter incremented in both NMI (gated) and main-loop paths above. |
+
 ## Game RAM map / routine map
 
 Not started. Add entries only with bank+address+evidence per AGENTS.md.
