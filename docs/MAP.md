@@ -8,7 +8,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | Vector | CPU addr | Target | Evidence |
 |---|---|---|---|
 | NMI | `$FFFA` | `$C07B` | ROM bytes at bank 7 offset $3FFA |
-| RESET | `$FFFC` | `$FF70` | ROM bytes at bank 7 offset $3FFC |
+| RESET | `$FFFC` | `$FF70` | ROM bytes at bank 7 offset $3FFC. Hand asm replaced $FF70-$FFDF (reset + MMC1 serial helpers $FF9D/$FFB1/$FFC5/$FFC9/$FFCC) in asm/zelda2.s; Gate A byte-identical. Reset: SEI/CLD, $2000=0, double-vblank wait ($FF78 loop), TXS, MMC1 soft-reset (X=0 to $8000-$E000), control=$0F via $FF9D, PRG bank0 via $FFB1(A=0), CHR $E000=7 via $FFCC, JMP $C000 |
 | IRQ/BRK | `$FFFE` | `$FFF0` | ROM bytes at bank 7 offset $3FFE |
 
 ## CPU memory map (hardware, mapper 1)
