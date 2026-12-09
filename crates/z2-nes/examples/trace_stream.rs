@@ -170,11 +170,12 @@ fn main() -> Result<(), String> {
                 (0..8).map(|i| r.bus.ram_byte(0x7dc + i)).collect::<Vec<_>>()
             );
         }
-        if frame >= from && pc == 0x9963 && prev_pc != 0x9963 {
+        if frame >= from && (pc == 0x9963 || pc == 0xc9a5 || pc == 0xd625) && prev_pc != pc {
             println!(
-                "f{} 9963 entry from {:#06x} $00={} $EC={} $0721={}",
+                "f{} ENTRY9963 from {:#06x} pc={:#06x} $00={} $EC={} $0721={}",
                 frame,
                 prev_pc,
+                pc,
                 r.bus.ram_byte(0),
                 r.bus.ram_byte(0xec),
                 r.bus.ram_byte(0x721)

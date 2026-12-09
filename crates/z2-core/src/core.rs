@@ -830,6 +830,7 @@ impl Core {
                     &staging::SPAWN_RECORD,
                     0,
                     &mut self.m.sram,
+                    &mut self.m.ram,
                     32,
                     true,
                     0,
@@ -840,6 +841,7 @@ impl Core {
                     &staging::SPAWN_RECORD,
                     0,
                     &mut self.m.sram,
+                    &mut self.m.ram,
                     55,
                     true,
                     0,
@@ -850,6 +852,7 @@ impl Core {
                     &staging::SPAWN_RECORD,
                     0,
                     &mut self.m.sram,
+                    &mut self.m.ram,
                     64,
                     false,
                     21,
@@ -860,6 +863,7 @@ impl Core {
                     &staging::SPAWN_RECORD,
                     0,
                     &mut self.m.sram,
+                    &mut self.m.ram,
                     64,
                     false,
                     u8::MAX,
@@ -906,6 +910,7 @@ impl Core {
                     &staging::SPAWN_RECORD,
                     0,
                     &mut self.m.sram,
+                    &mut self.m.ram,
                     10,
                     true,
                     0,
@@ -999,7 +1004,7 @@ impl Core {
         use crate::staging;
         self.m.ram[0x3A3] = 0;
         let bank1: &[u8] = &self.prg[16384..32768];
-        let _ = staging::stage9_frame(&mut self.m.ram, &self.m.sram, bank1);
+        let _ = staging::stage9_frame(&mut self.m.ram, &mut self.m.sram, bank1);
         // NMI attr upload ($C0C7->$FD82) when $07AE was set by the
         // $0740==0 dispatch this frame.
         let plan = staging::attr_upload_plan(&mut self.m.ram);

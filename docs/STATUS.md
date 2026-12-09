@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 71 passing (z2-core 33 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 73 passing (z2-core 35 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -65,6 +65,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Walk chain wired into render scroll (rel166-507) | done* | core.rs walk_chain (velocity->integrate->scroll step, $0742 joypad-lag) + computed (t,fine_x) from $072A:$072C/$FD with sub-frame phase rule ($0740==0 exit); mapping validated 342/342 vs probe; *Link sprite X + transitions still diffs (see Limitations) |
 | Link sprite X from integrator | done | core.rs link_sprite_x (entries 2,5 +0/+8, 3,6 +8/+16 by moving state, rel167-507); X diffs removed in window; golden green. Y/tile still diffs+jump arc |
 | Link Y integrator (jump arc retired) | done | staging::{link_y_update,integrate_y_gravity} ($94C5 manager/$952D frac select/$D19B integrator with frac-carry gravity); unit test exact vs probe jump series f801-834; core walk_chain drives it ($0741 edge lag, $A7-contact via $479/ground sync); sprite Y from $29. next_screen golden green (no-jump script); overworld_walk port replay remains superseded (script-specific diffs) |
+| Enemy spawn: $C9A5 record spawn + $D625 check | done* | staging::{spawn_object_c9a5,enemy_spawn_check} wired ($C89D $0F path; $D120 loop in stage9_frame); synthetic activation tests + spawn-screen no-op verified by trace ($B6 stays 0); *type dispatch bodies + $D6 boot init + $C690 SRAM tables pending |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -108,8 +109,8 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
   Interpreters+builders since ported and wired for spawn load;
   walk chain now drives render scroll rel166-507 + Link sprite X
-  + Y integrator (jump arc retired). Next: enemy routines
-  ($D625 + bank6 dispatch), $C690 generic scroll params,
+  + Y integrator (jump arc retired); enemy spawn-check wired.
+  Next: enemy type dispatch bodies (bank6), $D6/$C690 init,
   transitions beyond rel507, $C4CB selection for other screens.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet

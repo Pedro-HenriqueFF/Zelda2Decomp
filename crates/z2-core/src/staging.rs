@@ -69,6 +69,7 @@ type Result<T> = core::result::Result<T, StagingError>;
 struct Stager<'a> {
     rec: &'a [u8],
     sram: &'a mut [u8],
+    ram: &'a mut [u8],
 }
 
 impl Stager<'_> {
@@ -415,8 +416,10 @@ impl Stager<'_> {
                     other => return Err(StagingError::UnsupportedDispatch(other)),
                 }
             } else if param == 0x0F {
-                // $C9A5: object staging (no buffer writes); consumes
-                // one extra record byte via `inc $072F`.
+                // $C9A5: object spawn into RAM arrays; consumes one
+                // extra record byte via `inc $072F`.
+                let nb = self.rec_at(stored)?;
+                spawn_object_c9a5(self.ram, cmd, frame, nb);
                 stored = stored.wrapping_add(1);
             } else {
                 let off = 0x2C + usize::from(param) * 2;
@@ -454,8 +457,13 @@ impl Stager<'_> {
 /// `$C4CB` prefix included: buffers are filled with `$40` (or `$42`
 /// when `rec[2]&$70 == 0`) before interpretation, exactly as the
 /// hardware setup does. Bytes past `$6340` in `sram` are untouched.
-pub fn build_screen_buffers(record: &[u8], mode0707: u8, sram: &mut [u8]) -> Result<()> {
-    build_screen_buffers_partial(record, mode0707, sram, 64, false, u8::MAX)
+pub fn build_screen_buffers(
+    record: &[u8],
+    mode0707: u8,
+    sram: &mut [u8],
+    ram: &mut [u8],
+) -> Result<()> {
+    build_screen_buffers_partial(record, mode0707, sram, ram, 64, false, u8::MAX)
 }
 
 /// Partial variant reproducing per-frame snapshots while the
@@ -467,6 +475,7 @@ pub fn build_screen_buffers_partial(
     record: &[u8],
     mode0707: u8,
     sram: &mut [u8],
+    ram: &mut [u8],
     placement_limit: u8,
     partial_next: bool,
     pair_limit: u8,
@@ -481,7 +490,11 @@ pub fn build_screen_buffers_partial(
     for slot in sram.iter_mut().take(BUFFER_IMAGE_LEN) {
         *slot = fill;
     }
-    let mut stager = Stager { rec: record, sram };
+    let mut stager = Stager {
+        rec: record,
+        sram,
+        ram,
+    };
     stager.phase755(placement_limit, partial_next)?;
     stager.phase89d(pair_limit)
 }
@@ -1257,6 +1270,144 @@ fn link_jump_check(ram: &mut [u8]) -> bool {
     true
 }
 
+/// Bank7 `$C265` gate pointer table (16 words) and mask tables
+/// `$C28D/$C291` for the `$C2A6` spawn gate.
+const C265_WORDS: [u16; 16] = [
+    0x600, 0x660, 0x660, 0x680, 0x6A0, 0x620, 0x660, 0x660, 0x680, 0x6A0, 0x640, 0x660, 0x660,
+    0x680, 0x6A0, 0x6C0,
+];
+const C28D: [u8; 8] = [0x08, 0x04, 0x02, 0x01, 0x80, 0x40, 0x20, 0x10];
+const C291: [u8; 8] = [0x80, 0x40, 0x20, 0x10, 0x20, 0xB3, 0xC2, 0x90];
+
+/// `$C2A6` spawn gate: returns (masked value, carry from `$CF30`).
+fn spawn_gate(ram: &[u8], x0717: u8) -> (u8, bool) {
+    let v = ram_get(ram, 0x706);
+    let a1 = v << 1;
+    let a2 = a1 << 1;
+    let (s1, c1) = a2.overflowing_add(v);
+    let (idx, carry) = s1.overflowing_add(ram_get(ram, 0x707));
+    let _ = c1;
+    let ptr = C265_WORDS[usize::from(idx & 0x1F).min(15)];
+    let y2 = (ram_get(ram, 0x561) >> 1) as usize;
+    let a = ram_get(ram, ptr + y2 as u16);
+    let mask = if carry {
+        C28D[usize::from(x0717 & 7)]
+    } else {
+        C291[usize::from(x0717 & 7)]
+    };
+    (a & mask, carry)
+}
+
+/// `$C9A5` record object spawn (cmd `$0730`, buffer `$0717`,
+/// next record byte for `$AF`): finds a free `$B6` slot (x=5..0,
+/// wraps to 0 when full), gates via `$C2A6`, writes object fields.
+pub fn spawn_object_c9a5(ram: &mut [u8], cmd: u8, frame0717: u8, next_byte: u8) {
+    let mut slot: u8 = 0;
+    for cand in (0..=5u8).rev() {
+        if ram_get(ram, 0xB6 + u16::from(cand)) == 0 {
+            slot = cand;
+            break;
+        }
+    }
+    ram_set(ram, 0x3C + u16::from(slot), frame0717);
+    let (gate, carry) = spawn_gate(ram, frame0717);
+    if gate == 0 {
+        return;
+    }
+    // ror $BC,x through carry from $CF30 (0 for overworld screens).
+    let bc = ram_get(ram, 0xBC + u16::from(slot));
+    ram_set(
+        ram,
+        0xBC + u16::from(slot),
+        (bc >> 1) | if carry { 0x80 } else { 0 },
+    );
+    ram_set(ram, 0x4E + u16::from(slot), (cmd << 4).wrapping_add(3));
+    ram_set(ram, 0x2A + u16::from(slot), (cmd & 0xF0).wrapping_add(0x20));
+    ram_set(ram, 0x1A + u16::from(slot), 1);
+    ram_set(ram, 0xB6 + u16::from(slot), 1);
+    ram_set(ram, 0xA1 + u16::from(slot), 1);
+    ram_set(ram, 0x57E + u16::from(slot), 1);
+    ram_set(ram, 0xAF + u16::from(slot), next_byte);
+}
+
+/// `$D5F9/$D5FB` enemy type tables (bank7).
+const D5F9: [u8; 8] = [0x08, 0xF8, 0x30, 0x50, 0x60, 0x70, 0x80, 0x90];
+const D5FB: [u8; 8] = [0x30, 0x50, 0x60, 0x70, 0x80, 0x90, 0xA0, 0xB0];
+
+/// `$D625` enemy spawn check + activation (up to the type
+/// dispatch tail, whose bodies are pending): scans the `$D6`
+/// spawn table in SRAM for an entry matching scroll buffer
+/// `$0732` / column `$0734`; on match marks the entry consumed
+/// (bit7) and initializes the object slot. Returns the enemy
+/// type id (`$A1`) when activated.
+pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8> {
+    let base = usize::from(ram_get(ram, 0xD6)) | (usize::from(ram_get(ram, 0xD7)) << 8);
+    let off = base.wrapping_sub(0x6000);
+    let tbl = |sram: &[u8], i: usize| sram.get(off + i).copied().unwrap_or(0);
+    let buf = ram_get(ram, 0x732);
+    let col = ram_get(ram, 0x734);
+    let count = tbl(sram, 0);
+    let mut y: usize = 1;
+    loop {
+        if (y as u8) >= count {
+            return None;
+        }
+        let b = tbl(sram, y + 1);
+        if (b >> 6) & 3 == buf {
+            let e = y;
+            if tbl(sram, e) & 0x0F == col {
+                let entry = tbl(sram, e);
+                if entry & 0x80 != 0 {
+                    return None;
+                }
+                if let Some(slotb) = sram.get_mut(off + e) {
+                    *slotb = entry | 0x80;
+                }
+                ram_set(
+                    ram,
+                    0xB6 + u16::from(slot),
+                    ram_get(ram, 0xB6 + u16::from(slot)).wrapping_add(1),
+                );
+                ram_set(
+                    ram,
+                    0x2A + u16::from(slot),
+                    D5FB[usize::from((entry >> 5) & 7)],
+                );
+                ram_set(ram, 0xBC + u16::from(slot), e as u8);
+                ram_set(ram, 0x3C + u16::from(slot), buf);
+                ram_set(ram, 0x4E + u16::from(slot), col << 4);
+                let ty = tbl(sram, e + 1) & 0x3F;
+                ram_set(ram, 0xA1 + u16::from(slot), ty);
+                // $DC91: facing from Link X+8 vs object X.
+                let (link_lo, c1) = ram_get(ram, 0x4D).overflowing_add(8);
+                let link_hi = ram_get(ram, 0x3B).wrapping_add(u8::from(c1));
+                let (d_lo, b1) = link_lo.overflowing_sub(ram_get(ram, 0x4E + u16::from(slot)));
+                let d_hi = link_hi
+                    .wrapping_sub(ram_get(ram, 0x3C + u16::from(slot)))
+                    .wrapping_sub(u8::from(b1));
+                let facing: u8 = if d_hi & 0x80 == 0 { 1 } else { 2 };
+                let _ = d_lo;
+                ram_set(ram, 0x60 + u16::from(slot), facing);
+                ram_set(ram, 0x71 + u16::from(slot), D5F9[usize::from(facing - 1)]);
+                ram_set(ram, 0x1A + u16::from(slot), 1);
+                ram_set(ram, 0x40E + u16::from(slot), 0);
+                ram_set(ram, 0xAF + u16::from(slot), 0);
+                ram_set(ram, 0x81 + u16::from(slot), 0);
+                ram_set(ram, 0x43E + u16::from(slot), 0);
+                ram_set(ram, 0x57E + u16::from(slot), 0);
+                ram_set(ram, 0x444 + u16::from(slot), 0);
+                ram_set(ram, 0x4A0 + u16::from(slot), 0);
+                let c2 = sram.get(0xD21 + usize::from(ty)).copied().unwrap_or(0);
+                ram_set(ram, 0xC2 + u16::from(slot), c2);
+                return Some(ty);
+            }
+            y = e + 2;
+        } else {
+            y += 1;
+        }
+    }
+}
+
 /// `$FFF`-switched bank read for the `$FED0` copier: RAM mirrors,
 /// SRAM, and the currently mapped switchable bank (16 KiB).
 fn fed0_read(ram: &[u8], sram: &[u8], bank: &[u8], addr: u16) -> u8 {
@@ -1464,13 +1615,20 @@ pub struct Stage9Outcome {
 /// selector). `ram` is the 2 KiB work RAM, `sram` the `$6000`
 /// image (buffers at offset 0), `bank` the 16 KiB switchable
 /// bank mapped during `$FED0` reads (`$0769` bank).
-pub fn stage9_frame(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<Stage9Outcome> {
+pub fn stage9_frame(ram: &mut [u8], sram: &mut [u8], bank: &[u8]) -> Result<Stage9Outcome> {
     if ram.len() < 0x800 || sram.len() < BUFFER_IMAGE_LEN {
         return Err(StagingError::SramOutOfRange);
     }
     let mut advanced = false;
     loop {
         stage9_call(ram, sram, bank)?;
+        // $D120 enemy loop: spawn-check empty $B6 slots (type
+        // dispatch bodies pending; activation fields written).
+        for slot in (0..=5u8).rev() {
+            if ram_get(ram, 0xB6 + u16::from(slot)) == 0 {
+                let _ = enemy_spawn_check(ram, sram, slot);
+            }
+        }
         match ram_get(ram, 0x740) {
             0 => {
                 let v = ram_get(ram, 0x722).wrapping_sub(1);
@@ -1574,7 +1732,7 @@ mod tests {
     #[test]
     fn spawn_screen_buffers_match_probe_dump() {
         let mut sram = [0u8; 0x2000];
-        build_screen_buffers(&SPAWN_RECORD, 0, &mut sram).unwrap();
+        build_screen_buffers(&SPAWN_RECORD, 0, &mut sram, &mut [0u8; 0x800]).unwrap();
         assert_eq!(
             digest::fnv1a64(&sram[..BUFFER_IMAGE_LEN]),
             SPAWN_BUFFERS_DIGEST
@@ -1788,7 +1946,7 @@ mod tests {
     #[test]
     fn stage9_frames_match_probe() {
         let mut sram = [0u8; 0x2000];
-        build_screen_buffers(&SPAWN_RECORD, 0, &mut sram).unwrap();
+        build_screen_buffers(&SPAWN_RECORD, 0, &mut sram, &mut [0u8; 0x800]).unwrap();
         let mut bank = [0u8; 0x4000];
         for &(addr, val) in DRIVER_PAIRS {
             bank[usize::from(addr - 0x8000)] = val;
@@ -1827,7 +1985,7 @@ mod tests {
         };
         // Frame 1 (probe f594): $0740 cycle 0->8(desc)->7,6(strip)->5(scroll).
         ram[0x3A3] = 0;
-        let out = stage9_frame(&mut ram, &sram, &bank).unwrap();
+        let out = stage9_frame(&mut ram, &mut sram, &bank).unwrap();
         assert!(!out.stage_advanced);
         assert_eq!(
             &ram[0x3A4..0x3A4 + 59],
@@ -1847,7 +2005,7 @@ mod tests {
         assert_eq!(ram[0x725], 2);
         // Frame 2 (probe f595): desc col11, $05=1, $0722 decrements.
         ram[0x3A3] = 0;
-        let out = stage9_frame(&mut ram, &sram, &bank).unwrap();
+        let out = stage9_frame(&mut ram, &mut sram, &bank).unwrap();
         assert!(!out.stage_advanced);
         assert_eq!(
             &ram[0x3A4..0x3A4 + 59],
@@ -1869,7 +2027,7 @@ mod tests {
         let mut advanced_at = None;
         for i in 0..40 {
             ram[0x3A3] = 0;
-            let out = stage9_frame(&mut ram, &sram, &bank).unwrap();
+            let out = stage9_frame(&mut ram, &mut sram, &bank).unwrap();
             if out.stage_advanced {
                 advanced_at = Some(i);
                 break;
@@ -2074,16 +2232,67 @@ mod tests {
     }
 
     #[test]
+    fn spawn_object_c9a5_fields() {
+        let mut ram = [0u8; 0x800];
+        ram[0x600] = 0x80;
+        spawn_object_c9a5(&mut ram, 0x22, 0, 0x37);
+        // First free slot from top = 5.
+        assert_eq!(ram[0xB6 + 5], 1);
+        assert_eq!(ram[0x3C + 5], 0);
+        assert_eq!(ram[0x4E + 5], 0x23);
+        assert_eq!(ram[0x2A + 5], 0x40);
+        assert_eq!(ram[0x1A + 5], 1);
+        assert_eq!(ram[0xA1 + 5], 1);
+        assert_eq!(ram[0x57E + 5], 1);
+        assert_eq!(ram[0xAF + 5], 0x37);
+        // Gate closed: $B6 untouched, $3C still written.
+        let mut ram2 = [0u8; 0x800];
+        spawn_object_c9a5(&mut ram2, 0x22, 0, 0x37);
+        assert_eq!(ram2[0xB6 + 5], 0);
+        assert_eq!(ram2[0x3C + 5], 0);
+    }
+
+    #[test]
+    fn enemy_spawn_check_activation_and_noop() {
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xD6] = 0x00;
+        ram[0xD7] = 0x70;
+        ram[0x732] = 0;
+        ram[0x734] = 0;
+        ram[0x4D] = 100;
+        ram[0x3B] = 1;
+        // Spawn-screen-like table: count 1 -> immediate exit.
+        sram[0x1000] = 1;
+        assert_eq!(enemy_spawn_check(&mut ram, &mut sram, 0), None);
+        assert_eq!(ram[0xB6], 0);
+        // Synthetic table: count 3, entry0 buf0/col0 type5.
+        sram[0x1000] = 3;
+        sram[0x1001] = 0x00;
+        sram[0x1002] = 0x05;
+        assert_eq!(enemy_spawn_check(&mut ram, &mut sram, 0), Some(5));
+        assert_eq!(ram[0xB6], 1);
+        assert_eq!(sram[0x1001], 0x80);
+        assert_eq!(ram[0xBC], 1);
+        assert_eq!(ram[0x2A], 0x30);
+        assert_eq!(ram[0xA1], 5);
+        assert_eq!(ram[0x71], 0x08);
+        assert_eq!(ram[0x60], 1);
+        // Second check: entry consumed (bit7) -> exit, no respawn.
+        assert_eq!(enemy_spawn_check(&mut ram, &mut sram, 1), None);
+    }
+
+    #[test]
     fn unsupported_mode_rejected() {
         let mut sram = [0u8; 0x2000];
-        let err = build_screen_buffers(&SPAWN_RECORD, 1, &mut sram).unwrap_err();
+        let err = build_screen_buffers(&SPAWN_RECORD, 1, &mut sram, &mut [0u8; 0x800]).unwrap_err();
         assert_eq!(err, StagingError::UnsupportedMode(1));
     }
 
     #[test]
     fn short_record_rejected() {
         let mut sram = [0u8; 0x2000];
-        let err = build_screen_buffers(&[0x36], 0, &mut sram).unwrap_err();
+        let err = build_screen_buffers(&[0x36], 0, &mut sram, &mut [0u8; 0x800]).unwrap_err();
         assert_eq!(err, StagingError::RecordTooShort);
     }
 }
