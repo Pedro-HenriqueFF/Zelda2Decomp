@@ -75,6 +75,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   pause-style single-segment rendering (static scroll) while FCEUX resumes
   segmented gameplay rendering (FB diff ~30k px at steady frames; NT exact).
   Port matches z2-nes goldens; investigate $2005 handling in exit wipe next.
+- **Screen staging not yet ported:** `$C4CB` setups + `$BA40` copier stage
+  ROM screen data into RAM buffers for `$D2EC` uploads (trace: ptr $0302
+  per-NMI from $C0D9, fixed $C449 palette stream at $0725=12, CHR bank2
+  from load, PRG bank switches 5→0→1). Engine itself is ported+tested.
 - **Gameplay movement is diff/series-driven:** load phases, walk scrolling and
   enemy sprites in `z2-core` come from trace-derived per-frame diffs and scroll
   series (assets.rs provenance), not yet routine ports. Link world physics
