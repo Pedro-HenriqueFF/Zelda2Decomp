@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$C34F`/`$C364`/`$C388` | $C34F body (HAND ASM): $FFC5/$D293/$AA08, $0700=3, inc counters. $C364 dispatch stub by $0736 (6-word table) with $C378/$C37C/$C382 tails via $C388 (lda #5; jmp $FFCC) to $8B50/$8B69/$8BBF. Gate A PASS. |
 | bank7 `$C31E` | Stage dispatch stub (HAND ASM): jsr $D168, jsr $D385, 12-word inline table; $C33C target (bank5 via $FFCC, $FFB1, $0100=$80, $076C=0). Gate A PASS. |
 | bank7 `$C2E6` | Stage dispatch by $0736 (HAND ASM): jsr $D168 (stage-change detector, returns $0736 in A), jsr $D385, 25-word inline table (idx $0736). $D168/$D174 helpers decoded: cmp+store stage vars ($0736/$0737, $076C/$076D), on change clear $073B/$0738/$073D (and $073C/$0736 for $076C path via $D24C). Gate A PASS. |
 | bank7 `$C2CA` | Stage-dispatch stub (HAND ASM): $0727/$0729=0, jsr $D174, jsr $D385 with 7-word inline table ($C34F $C2E6 $C31E $CB27 $C364 $C38D $C410). Gate A PASS. |
