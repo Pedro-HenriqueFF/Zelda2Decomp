@@ -888,7 +888,77 @@ c755_812:
         jmp $C795
 c755_818:
         rts
-.incbin "build/rom.nes", $1C010 + $819, $3757
+; --- Hand asm: $C819 buffer-select helper + $C82B placement.
+        lda $0707
+        jsr $D385
+        .byte $A3, $81, $47, $86, $47, $86, $67, $81
+        .byte $67, $81, $7B, $81
+; $C82B:
+        lda $0731
+        asl a
+        tay
+        ldx #$05
+        lda $0486
+        beq c82b_844
+        lda $0A
+        ora #$20
+        sta $0A
+        lda #$38
+        ldx #$03
+        jmp $C846
+c82b_844:
+        lda #$E0
+c82b_846:
+        sta $010E
+        stx $010F
+c82b_84c:
+        sty $08
+        ldx $010F
+        lda $C735,y
+        and $010E
+        cpx #$00
+        beq c82b_85f
+c82b_85b:
+        lsr a
+        dex
+        bne c82b_85b
+c82b_85f:
+        tay
+        lda ($0C),y
+        sta $0B
+        ldy $0A
+        cmp #$40
+        beq c82b_878
+        cmp #$42
+        bne c82b_874
+        lda ($0E),y
+        cmp #$40
+        bne c82b_878
+c82b_874:
+        lda $0B
+        sta ($0E),y
+c82b_878:
+        tya
+        clc
+        adc #$10
+        sta $0A
+        ldy $08
+        lsr $010E
+        dec $010F
+        bpl c82b_84c
+        ldx #$05
+        iny
+        tya
+        and #$01
+        bne c82b_844
+        ldy $0A
+        lda $010D
+        sta ($0E),y
+        tya
+        and #$0F
+        sta $0A
+        rts
+.incbin "build/rom.nes", $1C010 + $89D, $36D3
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
