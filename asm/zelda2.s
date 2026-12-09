@@ -1817,7 +1817,114 @@ ce77_fb:
 ce77_1d:
         sta $075F
         rts
-.incbin "build/rom.nes", $1C010 + $F21, $304F
+; --- Hand asm: $CF21 stubs + $CF52 screen-link routine.
+        lda #$05
+        jsr $FFCC
+        jsr $B9CA
+        jsr $FFC9
+        inc $0738
+        rts
+; $CF2F:
+        lda $0706
+        asl a
+        asl a
+        adc $0706
+        adc $0707
+        rts
+; $CF3B:
+        jsr $FFC9
+        jsr $D382
+        .byte $5E, $D2, $69, $D2, $5B, $D0, $FC, $D0
+        .byte $20, $D1
+; $CF4B:
+        jsr $D24C
+        jsr $FFC9
+; $CF52:
+        lda $0561
+        ldy $0707
+        bne cf52_60
+        cmp #$1D
+        bcc cf52_60
+        lda #$00
+cf52_60:
+        asl a
+        asl a
+        adc $3B
+        tay
+        lda $6AFC,y
+        pha
+        and #$FC
+        cmp #$FC
+        bne cf52_b2
+        pla
+        and #$03
+        clc
+        adc $0748
+        sta $0748
+        ldy #$00
+        sty $07FF
+        sty $05E9
+        ldy #$90
+        sty $4000
+        lda #$01
+        ldy $0707
+        beq cf52_9d
+        jsr $D03D
+        ldy #$00
+        sty $0707
+        inc $0709
+        lda #$00
+cf52_f8:
+        jmp $CFF8
+cf52_9d:
+        ldy #$04
+        sty $05E9
+        ldy $0706
+        bne cf52_f8
+        ldy $0561
+        bne cf52_f8
+        sty $05E9
+        jmp $CFF8
+cf52_b2:
+        lsr a
+        lsr a
+        sta $0561
+        pla
+        ldx $0704
+        bne cf52_c2
+        and #$03
+        sta $075C
+cf52_c2:
+        and #$01
+        sta $0701
+        lda $0561
+        cmp #$24
+        bcs cf52_ec
+        lda $075B
+        beq cf52_ec
+        clc
+        adc #$04
+        sta $075C
+        dec $075B
+        bne cf52_ec
+        lda $056B
+        cmp #$07
+        beq cf52_ec
+        jsr $D03D
+        lda #$02
+        bne cf52_f3
+cf52_ec:
+        ldx $0704
+        bne cf52_f6
+        lda #$00
+cf52_f3:
+        sta $075F
+cf52_f6:
+        lda #$07
+cf52_f8b:
+        sta $0736
+        rts
+.incbin "build/rom.nes", $1C010 + $FFC, $2F74
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
