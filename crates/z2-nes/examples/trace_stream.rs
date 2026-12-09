@@ -264,12 +264,13 @@ fn main() -> Result<(), String> {
         }
         if frame >= from && [0xd0fc, 0xd082, 0xd120].contains(&pc) && prev_pc != pc {
             println!(
-                "f{} ENTRY {:#06x} from {:#06x} $0736={} $0725={}",
+                "f{} ENTRY {:#06x} from {:#06x} $0736={} $0725={} $00={}",
                 frame,
                 pc,
                 prev_pc,
                 r.bus.ram_byte(0x736),
-                r.bus.ram_byte(0x725)
+                r.bus.ram_byte(0x725),
+                r.bus.ram_byte(0)
             );
         }
         if frame >= from && pc == 0xfed0 && prev_pc != 0xfed0 {

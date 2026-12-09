@@ -496,7 +496,97 @@ pub fn build_screen_buffers_partial(
         ram,
     };
     stager.phase755(placement_limit, partial_next)?;
+    if placement_limit >= 64 {
+        let rec1 = stager.rec_at(1)?;
+        stager.tail_c5da(rec1, 4);
+    }
     stager.phase89d(pair_limit)
+}
+
+/// Bank7 `$C4A7/$C4AF` tail tables (8 entries each).
+const C4A7: [u8; 8] = [0x40, 0x83, 0x84, 0x4C, 0x40, 0x40, 0x40, 0x40];
+const C4AF: [u8; 8] = [0x00, 0x90, 0xA0, 0x20, 0x00, 0x00, 0x00, 0x00];
+
+impl Stager<'_> {
+    /// `$C5DA` tail fill: x = (rec1&$1C)>>2; row = $C4AF[x]
+    /// (skip when 0); write $C4A7[x] across that row in all 4 buffers.
+    fn tail_c5da(&mut self, rec1: u8, buf_hi: usize) {
+        let x = usize::from((rec1 & 0x1C) >> 2);
+        let row = C4AF[x];
+        if row == 0 {
+            return;
+        }
+        let val = C4A7[x];
+        // buf_hi==2 is the mid-tail snapshot stage: buffers 0-1 full
+        // plus buffer 2 cols 0-7 (traced at rel851).
+        let partial_buf2 = buf_hi == 2;
+        let full_hi = if partial_buf2 { 2 } else { buf_hi };
+        for &base in BUF_BASE.iter().take(full_hi) {
+            let mut y = row;
+            loop {
+                let _ = self.put(base + usize::from(y), val);
+                y = y.wrapping_add(1);
+                if y & 0x0F == 0 {
+                    break;
+                }
+            }
+        }
+        if partial_buf2 {
+            let base = BUF_BASE[2];
+            for dy in 0..8u8 {
+                let _ = self.put(base + usize::from(row) + usize::from(dy), val);
+            }
+        }
+    }
+}
+
+/// Two-pass screen load (`$C4CB` extra + main records): fill by
+/// main record, extra pass (if any) on the same buffers, main
+/// pass phase755, tail, main phase89d. Partial limits mirror
+/// `build_screen_buffers_partial` per pass.
+#[allow(clippy::too_many_arguments)]
+pub fn build_screen_buffers_two_pass(
+    extra: Option<&[u8]>,
+    main: &[u8],
+    mode0707: u8,
+    sram: &mut [u8],
+    ram: &mut [u8],
+    extra_place: u8,
+    extra_partial: bool,
+    extra_pairs: u8,
+    main_place: u8,
+    main_partial: bool,
+    main_pairs: u8,
+    tail_stage: u8,
+) -> Result<()> {
+    if mode0707 != 0 {
+        return Err(StagingError::UnsupportedMode(mode0707));
+    }
+    if main.len() < 4 || sram.len() < BUFFER_IMAGE_LEN {
+        return Err(StagingError::RecordTooShort);
+    }
+    let fill = if main[2] & 0x70 != 0 { 0x40 } else { 0x42 };
+    for slot in sram.iter_mut().take(BUFFER_IMAGE_LEN) {
+        *slot = fill;
+    }
+    let mut stager = Stager {
+        rec: main,
+        sram,
+        ram,
+    };
+    if let Some(extra) = extra {
+        stager.rec = extra;
+        stager.phase755(extra_place, extra_partial)?;
+        stager.phase89d(extra_pairs)?;
+        stager.rec = main;
+    }
+    stager.phase755(main_place, main_partial)?;
+    if tail_stage > 0 {
+        let rec1 = stager.rec_at(1)?;
+        let buf_hi = if tail_stage == 1 { 2 } else { 4 };
+        stager.tail_c5da(rec1, buf_hi);
+    }
+    stager.phase89d(main_pairs)
 }
 
 /// Outcome of `$D082` palette-stream build.
@@ -510,16 +600,21 @@ pub struct PaletteOutcome {
 /// `$D082` palette stream builder: 32-byte palette from SRAM
 /// `$7919`/`$79A9` (16 bytes each) into a `$3F00` upload block in
 /// the `$0300` stream page (`stream[0]` = `$0300`, needs >= 37
-/// bytes). `$FF` bytes in the second half are replaced by the first
-/// palette byte (hardware loads `$0305` into A on the `$FF` path)
-/// and reported via `ff_replacement` (`$0751`).
-pub fn build_palette_stream(sram: &[u8], stream: &mut [u8]) -> Result<PaletteOutcome> {
-    if sram.len() < 0x19A9 + 16 || stream.len() < 37 {
+/// bytes). First half is rotated by `rot` (caller X entry: 0 at
+/// spawn load, 64 at screen39 load); second half always starts
+/// at 0 (`ldx $00` with $00=0). `$FF` bytes in the second half
+/// are replaced by the first palette byte (hardware loads
+/// `$0305` into A on the `$FF` path) and reported via
+/// `ff_replacement` (`$0751`).
+pub fn build_palette_stream(sram: &[u8], stream: &mut [u8], rot: u8) -> Result<PaletteOutcome> {
+    if sram.len() < 0x19A9 + 256 || stream.len() < 37 {
         return Err(StagingError::SramOutOfRange);
     }
     stream[2] = 0x3F;
     stream[3] = 0x00;
-    stream[5..5 + 16].copy_from_slice(&sram[0x1919..0x1919 + 16]);
+    for i in 0..16 {
+        stream[5 + i] = sram[0x1919 + usize::from(rot) + i];
+    }
     let first = stream[5];
     let mut ff_replacement = None;
     for i in 0..16 {
@@ -654,6 +749,22 @@ pub const LOAD_TABLES: [u8; 280] = [
     0xad, 0x75, 0x07, 0x85, 0x00, 0xad, 0x76, 0x07, 0x20, 0xa4, 0xa5, 0x48, 0x98, 0xac, 0x01, 0x03,
     0x99, 0x13, 0x03, 0xa5, 0x00, 0x99, 0x12, 0x03, 0xa5, 0x01, 0x99, 0x11, 0x03, 0x68, 0x99, 0x14,
     0x03, 0xad, 0x70, 0x07, 0x85, 0x00, 0xad, 0x71,
+];
+
+/// Screen39 records (bank1 $8C54 extra / $8D21 main, traced).
+pub const SCREEN39_EXTRA: [u8; 80] = [
+    0x14, 0x48, 0x9a, 0x60, 0x06, 0xea, 0x04, 0xea, 0x02, 0xea, 0x08, 0xea, 0x06, 0xea, 0x0a, 0xea,
+    0x04, 0xea, 0x02, 0xea, 0x14, 0x48, 0x9a, 0x60, 0x08, 0xea, 0x06, 0xea, 0x06, 0xea, 0x02, 0xea,
+    0x08, 0xea, 0x06, 0xea, 0x0a, 0xea, 0x0a, 0xea, 0x1a, 0x48, 0x90, 0x60, 0x14, 0x09, 0x32, 0x0a,
+    0x28, 0x09, 0x06, 0x0a, 0x48, 0x09, 0x04, 0xea, 0x14, 0x09, 0x32, 0x0a, 0x28, 0x09, 0x06, 0x0a,
+    0x48, 0x09, 0x12, 0xe0, 0x0e, 0x48, 0xd8, 0x09, 0xe1, 0x00, 0xd8, 0x0f, 0xe2, 0x00, 0xd8, 0x09,
+];
+pub const SCREEN39_MAIN: [u8; 80] = [
+    0x14, 0x48, 0x1a, 0x62, 0x32, 0x33, 0x3c, 0x35, 0x42, 0x31, 0x36, 0x33, 0x38, 0x35, 0x41, 0x31,
+    0x36, 0x31, 0x38, 0x33, 0x22, 0x40, 0xb1, 0x29, 0x96, 0x80, 0x74, 0xe2, 0x52, 0xe4, 0x92, 0x80,
+    0x74, 0xe2, 0x94, 0x80, 0x92, 0x80, 0x74, 0xe2, 0x54, 0xe4, 0x92, 0x80, 0x92, 0x91, 0x92, 0x82,
+    0x74, 0xe2, 0x72, 0xe2, 0x92, 0x91, 0x42, 0x70, 0xf0, 0x31, 0xa4, 0x00, 0xa2, 0x00, 0xa2, 0x01,
+    0xa2, 0x00, 0xa2, 0x01, 0xa1, 0x01, 0xd3, 0x81, 0x91, 0x02, 0x91, 0x00, 0x92, 0x01, 0x92, 0x00,
 ];
 
 /// Bank0 `$962E` / `$9641` stream tables for `$96A8`, and the
@@ -1996,7 +2107,7 @@ mod tests {
         sram[0x1919..0x1919 + 16].copy_from_slice(&src1);
         sram[0x19A9..0x19A9 + 16].copy_from_slice(&src2);
         let mut stream = [0u8; 64];
-        let outcome = build_palette_stream(&sram, &mut stream).unwrap();
+        let outcome = build_palette_stream(&sram, &mut stream, 0).unwrap();
         assert_eq!(outcome.ff_replacement, Some(0x0F));
         assert_eq!(&stream[2..5], &[0x3F, 0x00, 0x20]);
         let expected: [u8; 32] = [
@@ -2443,6 +2554,33 @@ mod tests {
         assert_eq!(sram[0x1000], 1);
         assert_eq!(sram[0x1001], 3);
         assert_eq!(sram[0x1000 + 1023], 0x77);
+    }
+
+    #[test]
+    fn screen39_two_pass_buffers_match_probe() {
+        let mut sram = [0u8; 0x2000];
+        let mut ram = [0u8; 0x800];
+        build_screen_buffers_two_pass(
+            Some(&SCREEN39_EXTRA),
+            &SCREEN39_MAIN,
+            0,
+            &mut sram,
+            &mut ram,
+            64,
+            false,
+            u8::MAX,
+            64,
+            false,
+            u8::MAX,
+            3,
+        )
+        .unwrap();
+        // FNV-1a64 of probe SRAM $6000-$633F at f1350.
+        assert_eq!(
+            crate::digest::fnv1a64(&sram[..BUFFER_IMAGE_LEN]),
+            0x77d9_6e11_9d70_3e75
+        );
+        assert!(sram[0xA0..0xB0].iter().all(|&b| b == 0x84));
     }
 
     #[test]

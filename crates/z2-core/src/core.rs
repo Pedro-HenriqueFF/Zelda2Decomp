@@ -948,67 +948,255 @@ impl Core {
                 }
             }
             132 => {
-                if let Ok(out) =
-                    staging::build_palette_stream(&self.m.sram, &mut self.m.ram[0x300..])
-                {
-                    if let Some(v) = out.ff_replacement {
-                        self.m.ram[0x751] = v;
-                    }
-                }
-                let mut page = [0u8; 256];
-                page.copy_from_slice(&self.m.ram[0x300..0x400]);
-                self.m.upload_stream(0x0302, &|a: u16| {
-                    page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
-                });
+                self.palette_upload_frame(0);
             }
             133 => {
-                self.m.ram[0x301] = 0;
-                let _ = staging::build_initial_stream(&mut self.m.ram);
-                let mut page = [0u8; 256];
-                page.copy_from_slice(&self.m.ram[0x300..0x400]);
-                let rom = staging::ROM_STREAM_D0D1;
-                // ROM stream only: stop at the $4C jump ($D0F9) by
-                // returning $FF there (golden snapshot catches the
-                // following RAM-stream upload mid-block, see below).
-                self.m.upload_stream(0xD0D1, &|a: u16| {
-                    if a == 0xD0F9 {
-                        0xFF
-                    } else if a >= 0xC000 {
-                        rom.get(usize::from(a - 0xD0D1)).copied().unwrap_or(0)
-                    } else {
-                        page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
-                    }
-                });
-                // RAM stream truncated: $206E block ctrl -> 11 bytes,
-                // terminator at its 12th data byte (stream index 36);
-                // the remaining 5 bytes upload at rel134.
-                let mut trunc = page;
-                trunc[26] = 0x0B;
-                trunc[38] = 0xFF;
-                self.m.upload_stream(0x0302, &|a: u16| {
-                    trunc[usize::from(a.wrapping_sub(0x300) & 0xFF)]
-                });
+                self.initial_upload_frame();
             }
             134 => {
-                // Remainder of the $206E block (5 bytes at $2079).
-                let mut page = [0u8; 256];
-                page.copy_from_slice(&self.m.ram[0x300..0x400]);
-                let tail = [
-                    0x20, 0x79, 0x05, page[0x26], page[0x27], page[0x28], page[0x29], page[0x2A],
-                    0xFF,
-                ];
-                self.m.upload_stream(0x2000, &|a: u16| {
-                    tail.get(usize::from(a.wrapping_sub(0x2000)))
-                        .copied()
-                        .unwrap_or(0xFF)
-                });
+                self.initial_tail_upload();
                 self.stage9_upload_frame();
             }
             135..=165 => {
                 self.stage9_upload_frame();
             }
+            846 => {
+                // Screen39 load init (mirrors spawn rel124).
+                let slot = self.fs_slot;
+                let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
+                self.m.ram[0x72A] = 1;
+                self.m.ram[0x72C] = 0;
+                self.m.ram[0xFD] = 0;
+                staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
+                self.m.ram[0x71F] = 1;
+                self.m.ram[0x732] = self.m.sram[0x97B + 4];
+                self.m.ram[0x733] = self.m.sram[0x97B + 4];
+                self.m.ram[0x734] = self.m.sram[0x982 + 4];
+                self.m.ram[0x735] = self.m.sram[0x982 + 4];
+                self.m.ram[0x720] = 1;
+                self.m.ram[0x71B] = 3;
+                self.m.ram[0x740] = 0;
+                self.m.ram[0x722] = 15;
+                self.m.ram[0x736] = 9;
+                self.m.ram[0x3A3] = 0;
+                self.m.ram[0x72A] = 0;
+                self.m.ram[0x72B] = 0;
+                self.m.ram[0xFD] = 0;
+                self.m.ram[0xFC] = 0;
+                self.m.ram[0x72C] = 0;
+                self.m.ram[0x72D] = 0xFF;
+                self.m.ram[0x17] = 1;
+                self.m.ram[0xD1] = (staging::SCREEN39_MAIN[1] & 0x60) >> 5;
+                self.m.ram[0x5F] = 2;
+                self.m.ram[0x3D6] = 0;
+                self.m.ram[0x4D] = 112;
+                self.m.ram[0x3B] = 1;
+                self.m.ram[0x29] = 176;
+                self.m.ram[0x19] = 1;
+                self.m.ram[0x3E6] = 72;
+                self.m.ram[0x70] = 0;
+                self.m.ram[0x57D] = 0;
+                self.m.ram[0x479] = 0;
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    12,
+                    false,
+                    0,
+                    0,
+                    false,
+                    0,
+                    0,
+                );
+            }
+            847 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    39,
+                    true,
+                    0,
+                    0,
+                    false,
+                    0,
+                    0,
+                );
+            }
+            848 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    64,
+                    false,
+                    3,
+                    0,
+                    false,
+                    0,
+                    0,
+                );
+            }
+            849 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    64,
+                    false,
+                    8,
+                    20,
+                    false,
+                    0,
+                    0,
+                );
+            }
+            850 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    64,
+                    false,
+                    8,
+                    43,
+                    false,
+                    0,
+                    0,
+                );
+            }
+            851 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    64,
+                    false,
+                    8,
+                    64,
+                    false,
+                    0,
+                    1,
+                );
+            }
+            852 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    64,
+                    false,
+                    8,
+                    64,
+                    false,
+                    8,
+                    2,
+                );
+            }
+            853 => {
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(&staging::SCREEN39_EXTRA),
+                    &staging::SCREEN39_MAIN,
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    64,
+                    false,
+                    8,
+                    64,
+                    false,
+                    8,
+                    3,
+                );
+            }
+            856 => {
+                // Palette (first-half rotated by caller X=64).
+                self.palette_upload_frame(64);
+            }
+            857 => {
+                self.initial_upload_frame();
+            }
+            858 => {
+                self.initial_tail_upload();
+                self.stage9_upload_frame();
+            }
+            859..=889 => {
+                self.stage9_upload_frame();
+            }
             _ => {}
         }
+    }
+
+    /// `$D082` palette stream build + `$0302` upload.
+    fn palette_upload_frame(&mut self, rot: u8) {
+        use crate::staging;
+        if let Ok(out) = staging::build_palette_stream(&self.m.sram, &mut self.m.ram[0x300..], rot)
+        {
+            if let Some(v) = out.ff_replacement {
+                self.m.ram[0x751] = v;
+            }
+        }
+        let mut page = [0u8; 256];
+        page.copy_from_slice(&self.m.ram[0x300..0x400]);
+        self.m.upload_stream(0x0302, &|a: u16| {
+            page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+        });
+    }
+
+    /// Initial-stream upload (`$D0FC`): ROM stream stopped at the
+    /// `$4C` jump, then RAM stream truncated mid-$206E-block
+    /// (golden snapshot catches the block upload mid-way).
+    fn initial_upload_frame(&mut self) {
+        use crate::staging;
+        self.m.ram[0x301] = 0;
+        let _ = staging::build_initial_stream(&mut self.m.ram);
+        let mut page = [0u8; 256];
+        page.copy_from_slice(&self.m.ram[0x300..0x400]);
+        let rom = staging::ROM_STREAM_D0D1;
+        self.m.upload_stream(0xD0D1, &|a: u16| {
+            if a == 0xD0F9 {
+                0xFF
+            } else if a >= 0xC000 {
+                rom.get(usize::from(a - 0xD0D1)).copied().unwrap_or(0)
+            } else {
+                page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+            }
+        });
+        let mut trunc = page;
+        trunc[26] = 0x0B;
+        trunc[38] = 0xFF;
+        self.m.upload_stream(0x0302, &|a: u16| {
+            trunc[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+        });
+    }
+
+    /// Remainder of the truncated $206E block (5 bytes at $2079).
+    fn initial_tail_upload(&mut self) {
+        let mut page = [0u8; 256];
+        page.copy_from_slice(&self.m.ram[0x300..0x400]);
+        let tail = [
+            0x20, 0x79, 0x05, page[0x26], page[0x27], page[0x28], page[0x29], page[0x2A], 0xFF,
+        ];
+        self.m.upload_stream(0x2000, &|a: u16| {
+            tail.get(usize::from(a.wrapping_sub(0x2000)))
+                .copied()
+                .unwrap_or(0xFF)
+        });
     }
 
     /// One stage-9 frame: `$03A3` stream-length reset (NMI handler

@@ -68,6 +68,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Enemy spawn: $C9A5 record spawn + $D625 check | done* | staging::{spawn_object_c9a5,enemy_spawn_check} wired ($C89D $0F path; $D120 loop in stage9_frame); synthetic activation tests + spawn-screen no-op verified by trace ($B6 stays 0); *type dispatch bodies + $D6 boot init + $C690 SRAM tables pending |
 | $C690 scroll params + $7000 boot-copy chunk | done | staging::{compute_scroll_params,boot_copy_enemy_table} wired (rel124/rel5); probe-value tests; rel124 $697x diffs + rel5 $7000 diffs removed; *$7C00/$6A00/$CE17 chunks + enemy dispatch bodies pending |
 | Boot-copy chunks 2-3 (progressive) | done | staging::boot_copy_chunk rel5-8 ($7C00 type pages 896B BPL-last-page, $6A00 ptr pages via $CD23, palette $800E->$7919, $6D00 673B from $9400); diffs removed rel5-8 ranges; golden green. *mode>=3 palette variant + enemy dispatch bodies pending |
+| Screen39 transition load wired (rel846-889) | done* | Two-pass builders (extra $8C54 + main $8D21, $C5DA tail staged buf0-1+buf2half/full), palette rot64, initial split upload, stage9 frames; ~3.7k diffs removed (PAL rel856 diffs kept: hardware writes on top of builder palette); golden green. *walk rel890+ still diffs (chain window ends rel507) |
 
 ## Limitations / unverified (do not build claims on these)
 
