@@ -2615,6 +2615,7 @@ name = "z2-nes"
 version = "0.1.0"
 dependencies = [
  "sha2",
+ "z2-core",
 ]
 
 [[package]]

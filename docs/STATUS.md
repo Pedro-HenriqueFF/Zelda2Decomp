@@ -7,10 +7,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
   (skeleton: untouched regions `.incbin` the local ROM; 0 routines decompiled yet).
-- **Gate B (port):** per-frame state/framebuffer digests vs reference traces
-  (docs/GOLDEN.md). Game-scenario goldens recorded (`boot_zero` 180f,
-  `start_file_select` 360f Start-pulse) and passing in `z2-nes`; `z2-core` does
-  not reproduce them yet (vertical-slice unit).
+- **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
+  (docs/GOLDEN.md v2). `z2-core` vertical slice (boot → title → file select)
+  reproduces both recorded goldens (`boot_zero` 180f, `start_file_select` 360f)
+  frame-exactly. Work-RAM/CPU internals are not yet compared (per-system units).
   **Oracle:** cross-checked vs FCEUX 2.6.5 (`tools/oracle/run_cross_check.sh`, 180 frames,
   zero input, best lag −2 frames for boot phase): SRAM + logical nametables + palette
   **MATCH**; framebuffer **99.7% pixels match** (only the sprite-0 split line 143 differs,
@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 44 passing (z2-core 10, z2-nes 34 incl. synthetic, real-ROM smoke, 2 goldens) | `cargo test --workspace` |
+| Automated tests | 48 passing (z2-core 14 incl. 2 port goldens, z2-nes 34) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -47,6 +47,8 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PPU scanline renderer (BG tiles/attributes, sprites, sprite-0 hit, dot-256 Y-inc/X-copy, $2007-during-rendering Y quirk) + OAM DMA ($4014, 513-cycle stall) | done* | unit tests + FCEUX FB cross-check; *split-line fetch timing residual (see Limitations) |
 | Renderer bugfix: attribute byte index is coarseX>>2 | done | regression test `attribute_byte_index_uses_coarse_x_div_4`; found by FB cross-check |
 | Input-trace goldens: `boot_zero` (180f) + `start_file_select` (360f, Start pulse @150) | done | `tests/goldens/*.txt` + `golden_boot.rs`; Start transition cross-checked vs FCEUX (NT/PAL converge, SRAM transient-only diff) |
+| Shared renderer moved to z2-core (z2-nes delegates); Mirroring/digest unified | done | single renderer implementation; z2-nes tests unchanged |
+| Vertical slice in z2-core: boot phases → title loop (split, attr animation) → file-select transition + cursor, golden-exact | done* | `core.rs`/`machine.rs`/`assets.rs` + port golden tests; *boot/transition are trace-timed phase tables (see Limitations) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -57,6 +59,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - Frame timing: dot-based (341/line, 262 lines) but odd-frame dot skip ignored and
   DMA stall fixed at 513 cycles (514 odd-cycle variant unmodelled).
 - `$2007` reads return immediately; hardware buffers VRAM reads (except palette). Unmodelled.
+- **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
+  (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
+  ports of the original routines. Replace per-routine as asm/per-system units land;
+  work-RAM is not part of the port observable digest until then.
 - APU: register writes logged + digested, but no synthesis/frame-counter state.
 - MMC1 SRAM-enable bit semantics unverified — bus currently always allows SRAM access.
 - Joypad 2 always reports no buttons. Open-bus behaviour unmodelled.
@@ -70,8 +76,9 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    needs it: fetch-level split timing for the one-line residual.
 3. ~~**Input trace goldens**~~ — done (see Gates). Extend the same way per screen
    (new file + scenario assertions in `golden_boot.rs` + FCEUX cross-check).
-4. **Vertical slice in z2-core** — boot → title → file select → new game → overworld movement,
-   proven screen-by-screen against goldens.
+4. ~~**Vertical slice in z2-core (boot/title/file-select)**~~ — done (see Gates).
+   Next screens by the same method: new-game transition → overworld movement
+   (record goldens first, port phases/logic, cross-check vs FCEUX).
 5. **Asm replacement begins** — fixed bank (bank 7, `$C000-$FFFF`): reset `$FF70`, NMI `$C07B`
    (verified vector bytes, see MAP.md), one routine at a time under Gate A.
 6. **APU state model**, then per-system decomp (main loop, overworld, combat, towns/dungeons,

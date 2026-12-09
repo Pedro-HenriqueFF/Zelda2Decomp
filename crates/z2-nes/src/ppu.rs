@@ -253,175 +253,30 @@ impl Ppu {
         }
     }
 
-    fn palette_entry(&self, index: usize) -> u8 {
-        let v = self.palette[self.palette_index(0x3f00 + (index as u16 & 0x1f))];
-        if self.mask & 0x01 != 0 {
-            v & 0x30
-        } else {
-            v
-        }
-    }
-
-    /// Render one visible scanline (0..240) from current VRAM/scroll state.
+    /// Render one visible scanline via the shared z2-core renderer.
     pub fn render_scanline(
         &mut self,
         scanline: usize,
         mirroring: Mirroring,
         chr_read: &dyn Fn(u16) -> u8,
     ) {
-        if scanline >= 240 {
-            return;
+        let params = z2_core::render::ScanlineParams {
+            ciram: &self.ciram,
+            palette: &self.palette,
+            oam: &self.oam,
+            control: self.control,
+            mask: self.mask,
+            v: self.v,
+            fine_x: self.fine_x,
+            mirroring,
+        };
+        let outcome =
+            z2_core::render::render_scanline(&params, scanline, chr_read, &mut self.framebuffer);
+        if outcome.sprite0_hit {
+            self.sprite0_hit = true;
         }
-        let row_start = scanline * 256;
-        let backdrop = self.palette_entry(0);
-        if !self.rendering_enabled() {
-            for px in self.framebuffer[row_start..row_start + 256].iter_mut() {
-                *px = backdrop;
-            }
-            return;
-        }
-        let show_bg = self.mask & 0x08 != 0;
-        let show_spr = self.mask & 0x10 != 0;
-        let hide_bg_left = self.mask & 0x02 == 0;
-        let hide_spr_left = self.mask & 0x04 == 0;
-
-        // --- Background layer ---
-        let mut bg_opaque = [false; 256];
-        let mut bg_value = [0u8; 256];
-        if show_bg {
-            let mut vv = self.v;
-            let fine_y = (vv >> 12) & 0x07;
-            let pat_base: u16 = if self.control & 0x10 != 0 { 0x1000 } else { 0 };
-            for tile_idx in 0..33u32 {
-                let nt_addr = 0x2000 | (vv & 0x0fff);
-                let tile = self.read_memory(nt_addr, mirroring, chr_read);
-                let coarse_x = vv & 0x1f;
-                let coarse_y = (vv >> 5) & 0x1f;
-                let at_addr = 0x23c0
-                    | (vv & 0x0c00)
-                    | (((coarse_y >> 2) & 0x07) << 3)
-                    | ((coarse_x >> 2) & 0x07);
-                let at = self.read_memory(at_addr, mirroring, chr_read);
-                let shift = ((coarse_y & 0x02) << 1) | (coarse_x & 0x02);
-                let pal = (at >> shift) & 0x03;
-                let pat = pat_base + u16::from(tile) * 16 + fine_y;
-                let lo = chr_read(pat);
-                let hi = chr_read(pat + 8);
-                for px in 0..8u32 {
-                    let x_signed = tile_idx as i32 * 8 + px as i32 - i32::from(self.fine_x);
-                    if !(0..256).contains(&x_signed) {
-                        continue;
-                    }
-                    let x = x_signed as usize;
-                    if x < 8 && hide_bg_left {
-                        continue;
-                    }
-                    let bit = 7 - px;
-                    let colour = ((hi >> bit) & 1) * 2 + ((lo >> bit) & 1);
-                    if colour != 0 {
-                        bg_opaque[x] = true;
-                        bg_value[x] = self.palette_entry(usize::from(pal * 4 + colour));
-                    }
-                }
-                // Increment coarse X on the working copy.
-                if coarse_x == 31 {
-                    vv &= !0x1f;
-                    vv ^= 0x0400;
-                } else {
-                    vv += 1;
-                }
-            }
-        }
-
-        // --- Sprite layer ---
-        let mut spr_opaque = [false; 256];
-        let mut spr_value = [0u8; 256];
-        let mut spr_behind = [false; 256];
-        let mut spr0_opaque = [false; 256];
-        // Overflow latches until prerender (cleared in clear_sprite0_hit).
-        if show_spr {
-            let large = self.control & 0x20 != 0;
-            let height: i32 = if large { 16 } else { 8 };
-            let spr_pat_base: u16 = if self.control & 0x08 != 0 { 0x1000 } else { 0 };
-            let mut in_range = 0u32;
-            for i in 0..64usize {
-                let y_byte = i32::from(self.oam[i * 4]);
-                let raw_row = scanline as i32 - (y_byte + 1);
-                if !(0..height).contains(&raw_row) {
-                    continue;
-                }
-                in_range += 1;
-                if in_range > 8 {
-                    self.sprite_overflow = true;
-                    break;
-                }
-                let tile = self.oam[i * 4 + 1];
-                let attr = self.oam[i * 4 + 2];
-                let sx = self.oam[i * 4 + 3];
-                let row = if attr & 0x80 != 0 {
-                    height - 1 - raw_row
-                } else {
-                    raw_row
-                };
-                let (pat_base, tile_no, row_in_tile) = if large {
-                    let base: u16 = if tile & 0x01 != 0 { 0x1000 } else { 0 };
-                    let tno = (tile & 0xfe) + if row >= 8 { 1 } else { 0 };
-                    (base, tno, (row & 7) as u16)
-                } else {
-                    (spr_pat_base, tile, row as u16)
-                };
-                let pat = pat_base + u16::from(tile_no) * 16 + row_in_tile;
-                let lo = chr_read(pat);
-                let hi = chr_read(pat + 8);
-                let pal = attr & 0x03;
-                let flip_h = attr & 0x40 != 0;
-                for px0 in 0..8u32 {
-                    let px = if flip_h { 7 - px0 } else { px0 };
-                    let bit = 7 - px;
-                    let colour = ((hi >> bit) & 1) * 2 + ((lo >> bit) & 1);
-                    if colour == 0 {
-                        continue;
-                    }
-                    let x_signed = i32::from(sx) + px0 as i32;
-                    if !(0..256).contains(&x_signed) {
-                        continue;
-                    }
-                    let x = x_signed as usize;
-                    if x < 8 && hide_spr_left {
-                        continue;
-                    }
-                    if i == 0 {
-                        spr0_opaque[x] = true;
-                    }
-                    if !spr_opaque[x] {
-                        spr_opaque[x] = true;
-                        spr_value[x] = self.palette_entry(usize::from(16 + pal * 4 + colour));
-                        spr_behind[x] = attr & 0x20 != 0;
-                    }
-                }
-            }
-        }
-
-        // --- Sprite-0 hit: opaque sprite-0 over opaque bg, x<255. ---
-        if show_bg && show_spr {
-            for x in 0..255 {
-                if bg_opaque[x] && spr0_opaque[x] {
-                    self.sprite0_hit = true;
-                    break;
-                }
-            }
-        }
-
-        // --- Compose row. ---
-        for x in 0..256 {
-            let mut px = backdrop;
-            if bg_opaque[x] {
-                px = bg_value[x];
-            }
-            if spr_opaque[x] && !(spr_behind[x] && bg_opaque[x]) {
-                px = spr_value[x];
-            }
-            self.framebuffer[row_start + x] = px;
+        if outcome.sprite_overflow {
+            self.sprite_overflow = true;
         }
     }
 

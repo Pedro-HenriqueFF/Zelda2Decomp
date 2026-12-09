@@ -17,6 +17,35 @@ pub fn fnv1a64(data: &[u8]) -> u64 {
     hash
 }
 
+/// Tagged mix into a running hash (identical formula in z2-nes::trace).
+pub fn fnv1a64_mix(tag: u8, data: &[u8], into: u64) -> u64 {
+    let mut hash = into ^ u64::from(tag).wrapping_mul(0x9e37_79b9_7f4a_7c15);
+    for byte in data {
+        hash ^= u64::from(*byte);
+        hash = hash.wrapping_mul(PRIME);
+    }
+    hash ^ (data.len() as u64).wrapping_mul(PRIME)
+}
+
+/// Observable-state digest shared by port and reference emulator
+/// (docs/GOLDEN.md v2): SRAM(2) + logical nametables(11) + palette(4) +
+/// OAM(5) + framebuffer(9). Excludes work-RAM/CPU internals.
+pub fn observable_digest(
+    sram: &[u8],
+    nt_logical: &[u8],
+    palette: &[u8],
+    oam: &[u8],
+    fb: &[u8],
+) -> u64 {
+    let mut h = fnv1a64(b"");
+    h = fnv1a64_mix(2, sram, h);
+    h = fnv1a64_mix(11, nt_logical, h);
+    h = fnv1a64_mix(4, palette, h);
+    h = fnv1a64_mix(5, oam, h);
+    h = fnv1a64_mix(9, fb, h);
+    h
+}
+
 /// Digest that also mixes in the length, so trailing zero-run differences
 /// between different-sized regions cannot alias.
 pub fn fnv1a64_tagged(tag: u8, data: &[u8]) -> u64 {

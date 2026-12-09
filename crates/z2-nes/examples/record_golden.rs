@@ -52,11 +52,13 @@ fn main() -> Result<(), String> {
     text.push_str(&format!(
         "# frames={frames} start_pulse_at={pulse_at} pulse_len={pulse_len}\n"
     ));
-    text.push_str("# columns: frame input_hex state_digest_hex framebuffer_digest_hex\n");
+    text.push_str(
+        "# columns: frame input_hex state_digest_hex framebuffer_digest_hex observable_digest_hex\n",
+    );
     for rec in &trace {
         text.push_str(&format!(
-            "{} {:02x} {:016x} {:016x}\n",
-            rec.frame, rec.input, rec.state_digest, rec.framebuffer_digest
+            "{} {:02x} {:016x} {:016x} {:016x}\n",
+            rec.frame, rec.input, rec.state_digest, rec.framebuffer_digest, rec.observable_digest
         ));
     }
     std::fs::write(&out, text).map_err(|e| e.to_string())?;

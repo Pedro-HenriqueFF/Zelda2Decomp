@@ -43,6 +43,7 @@ pub struct FrameRecord {
     pub input: u8,
     pub state_digest: u64,
     pub framebuffer_digest: u64,
+    pub observable_digest: u64,
     pub pc: u16,
     pub cycles_total: u64,
 }
@@ -156,8 +157,24 @@ impl Runner {
         h
     }
 
+    /// Plain FNV-1a of the framebuffer (matches z2_core::Framebuffer::digest).
     pub fn framebuffer_digest(&self) -> u64 {
-        fnv1a64_tagged(TAG_FRAMEBUFFER, self.bus.ppu.framebuffer(), fnv1a64(&[]))
+        fnv1a64(self.bus.ppu.framebuffer())
+    }
+
+    /// Observable-state digest (docs/GOLDEN.md v2), shared with the port.
+    pub fn observable_digest(&self) -> u64 {
+        let mut nt = Vec::with_capacity(0x1000);
+        for addr in 0x2000u16..0x3000u16 {
+            nt.push(self.bus.ppu_read_memory(addr));
+        }
+        z2_core::digest::observable_digest(
+            self.bus.sram(),
+            &nt,
+            self.bus.ppu.palette(),
+            &self.bus.ppu.oam,
+            self.bus.ppu.framebuffer(),
+        )
     }
 
     pub fn run_frames(
@@ -192,6 +209,7 @@ impl Runner {
                 input: *input,
                 state_digest: self.state_digest(),
                 framebuffer_digest: self.framebuffer_digest(),
+                observable_digest: self.observable_digest(),
                 pc: self.cpu.pc,
                 cycles_total: self.cycles_total,
             });
@@ -215,6 +233,7 @@ mod tests {
             input: 0,
             state_digest,
             framebuffer_digest: 0,
+            observable_digest: 0,
             pc: 0,
             cycles_total: 0,
         }

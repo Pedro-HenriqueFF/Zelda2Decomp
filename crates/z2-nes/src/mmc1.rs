@@ -5,13 +5,7 @@
 //! 13-14. Writing a value with bit7 set resets the shift register and forces
 //! PRG mode 3 (fix last bank at $C000).
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Mirroring {
-    OneScreenLower,
-    OneScreenUpper,
-    Vertical,
-    Horizontal,
-}
+pub use z2_core::Mirroring;
 
 #[derive(Clone, Debug)]
 pub struct Mmc1 {

@@ -35,12 +35,13 @@ fn parse_golden(name: &str) -> Vec<FrameRecord> {
             continue;
         }
         let cols: Vec<&str> = line.split_whitespace().collect();
-        assert_eq!(cols.len(), 4, "golden line must have 4 columns: {line}");
+        assert_eq!(cols.len(), 5, "golden line must have 5 columns: {line}");
         out.push(FrameRecord {
             frame: cols[0].parse().expect("frame number"),
             input: u8::from_str_radix(cols[1], 16).expect("input hex"),
             state_digest: u64::from_str_radix(cols[2], 16).expect("state digest hex"),
             framebuffer_digest: u64::from_str_radix(cols[3], 16).expect("fb digest hex"),
+            observable_digest: u64::from_str_radix(cols[4], 16).expect("observable digest hex"),
             pc: 0,
             cycles_total: 0,
         });
@@ -68,6 +69,11 @@ fn run_golden(name: &str) -> (Vec<FrameRecord>, Vec<FrameRecord>) {
             e.framebuffer_digest, a.framebuffer_digest,
             "golden {name} framebuffer diff at frame {}: expected {:#018x}, actual {:#018x}",
             e.frame, e.framebuffer_digest, a.framebuffer_digest
+        );
+        assert_eq!(
+            e.observable_digest, a.observable_digest,
+            "golden {name} observable diff at frame {}: expected {:#018x}, actual {:#018x}",
+            e.frame, e.observable_digest, a.observable_digest
         );
     }
     (expected, actual)

@@ -24,14 +24,21 @@ except through the CPU-regs tag). Report format:
 
 `first diff at frame <n> (input 0xNN): expected <digest>, actual <digest>`
 
-## Files
+## Files (v2)
 
 Goldens live in `crates/z2-nes/tests/goldens/*.txt`: `#` comment header
 (script definition), then one line per frame —
-`frame input_hex state_digest_hex framebuffer_digest_hex`.
+`frame input_hex state_digest_hex framebuffer_digest_hex observable_digest_hex`.
+`state_digest` is the emulator-internal digest (z2-nes self-check);
+`framebuffer_digest` is plain FNV-1a (= `z2_core::Framebuffer::digest`);
+`observable_digest` is the port-comparable digest (SRAM, logical NT, palette,
+OAM, framebuffer — tags 2/11/4/5/9, `z2_core::digest::observable_digest`).
+v2 change note: fb column switched tagged→plain and observable column added
+for port comparison; `state_digest` values unchanged (simulation identical).
 Recorded scenarios: `boot_zero.txt` (180f, no input), `start_file_select.txt`
-(360f, Start pulse frames 150–152 → file-select). Tests: `tests/golden_boot.rs`
-(`cargo test -p z2-nes --test golden_boot`, requires local ROM).
+(360f, Start pulse frames 150–152 → file-select). Tests:
+`z2-nes/tests/golden_boot.rs` (all columns) and `z2-core/tests/golden_boot.rs`
+(fb + observable — the port Gate B check; requires local ROM for both).
 Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pulse_at|-1> [pulse_len]`.
 
 ## Rules

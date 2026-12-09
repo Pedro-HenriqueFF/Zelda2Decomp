@@ -1,16 +1,30 @@
-//! Pure, headless simulation types for the Zelda II port.
-//!
-//! Phase 0 scope: shared types only (input, framebuffer, digests, golden-trace
-//! comparison). The game-logic `Core` step API arrives with the vertical-slice
-//! unit in `docs/STATUS.md` — no placeholder gameplay lives here, so nothing in
-//! this crate can be mistaken for proven game behaviour.
+//! Pure, headless native port of Zelda II: shared types, the scanline
+//! renderer (also used by the z2-nes reference emulator), the NES
+//! hardware-facing `Machine`, and the game-logic `Core` (vertical slice:
+//! boot → title → file select, proven against goldens in
+//! `crates/z2-nes/tests/goldens/` — see docs/STATUS.md).
 
 #![forbid(unsafe_code)]
 #![cfg_attr(test, allow(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+pub mod assets;
+pub mod core;
 pub mod digest;
 pub mod golden;
 pub mod input;
+pub mod machine;
+pub mod render;
+
+pub use core::Core;
+
+/// Nametable mirroring (MMC1 control bits 0-1), shared with z2-nes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mirroring {
+    OneScreenLower,
+    OneScreenUpper,
+    Vertical,
+    Horizontal,
+}
 
 pub use input::{
     Input, InputScript, BUTTON_A, BUTTON_B, BUTTON_DOWN, BUTTON_LEFT, BUTTON_RIGHT, BUTTON_SELECT,
@@ -61,6 +75,10 @@ impl Framebuffer {
 
     pub fn as_slice(&self) -> &[u8] {
         &self.pixels
+    }
+
+    pub fn as_slice_mut(&mut self) -> &mut [u8] {
+        &mut self.pixels
     }
 
     /// FNV-1a digest used by golden traces (see `docs/GOLDEN.md`).

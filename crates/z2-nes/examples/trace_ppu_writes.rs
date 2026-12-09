@@ -27,9 +27,20 @@ fn main() -> Result<(), String> {
     let rom = Rom::parse(&find_rom()?).map_err(|e| e.to_string())?;
     let mut runner = Runner::new(rom);
     runner.bus.log_ppu_writes = true;
-    // Run all but last frame unlogged would need toggling; log is small enough.
+    let pulse_at: i64 = std::env::args()
+        .nth(2)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(-1);
+    let mut inputs = vec![0u8; frames];
+    if pulse_at >= 0 {
+        let start = pulse_at as usize;
+        let end = (start + 3).min(frames);
+        for input in &mut inputs[start..end] {
+            *input = 0x08;
+        }
+    }
     runner
-        .run_frames(&vec![0u8; frames], 500_000)
+        .run_frames(&inputs, 500_000)
         .map_err(|e| e.to_string())?;
     let log = &runner.bus.ppu_write_log;
     // Print writes from the last frame only: dot_in_frame resets each frame,
@@ -52,7 +63,7 @@ fn main() -> Result<(), String> {
     );
     for (addr, val, v, dot) in &log[start..] {
         let line = dot / 341;
-        if (120..=170).contains(&line) || *addr >= 0x8000 {
+        if *addr < 0x8000 || (245..=255).contains(&line) {
             println!(
                 "line {:3} dot-in-line {:3} ${addr:04x} = {val:#04x} v={v:#06x}",
                 line,

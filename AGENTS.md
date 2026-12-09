@@ -24,7 +24,7 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 ## Commands
 - `cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings`
 - `cargo test --workspace`
-- `cargo test -p z2-core --test golden <name>`   # single trace test
+- `cargo test -p z2-core --test golden_boot <name>`  # single port-golden test (boot_zero / start_file_select)
 - `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
 - `tools/oracle/run_cross_check.sh [frames] [start_frame]`  # z2-nes vs FCEUX oracle (local `tools/fceux/`; see STATUS)
 - `cargo run -p z2-nes --example record_golden -- <out.txt> <frames> <pulse_at|-1> [len]`  # re-record goldens (needs STATUS root-cause note)

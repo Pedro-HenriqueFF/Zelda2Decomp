@@ -37,7 +37,9 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | `$FF` (zp) | PPU control shadow + NMI flag (bit7 handshake between NMI handler and main loop). |
 | `$12` (zp) | Per-frame counter incremented in both NMI (gated) and main-loop paths above. |
 | bank5 `$A73D` | Sprite-0 wait variant in bank5 main loop: `BIT $2002 / BVC $A73D`, delay loops, then `$2000`/`$2006` split writes. |
-| OAM sprite 0 (title) | Shadow `$0300`: y=127, tile=240, attr=1, x=248 (verified via DMA'd OAM dump). Hit at scanline 128; split `$2006` writes land line 143 dots 275/287 ($2006=$2A00, $2000=$32→$B2 pattern-table switch) — from bus write log with dot timestamps. |
+| OAM sprite 0 (title) | Shadow `$0200`: y=127, tile=240, attr=1, x=248 (verified via DMA'd OAM dump). Hit at scanline 128; split `$2006` writes land line 143 dots 275/287 ($2006=$2A00, $2000=$32→$B2 pattern-table switch) — from bus write log with dot timestamps. |
+| Title data tables (bank5) | Palette 32B @ `$AF40`; OAM shadow 256B @ `$A7C1` (DMA source). Title sprite attr animation: entries 53-63 every 8 frames, 26-52 every 16 (attr low-2 bits +1). |
+| File-select screen | Palette 32B @ bank5 `$BBF8`. No sprite-0 split; pattern switch $2000 0x30→0xB0 at line 32. Rendering off press+2..+9, on at +10. Cursor = sprite0 tile 104↔106 toggled every 4 frames from press+12. Transition phases (SRAM/NT/OAM) documented in z2-core `assets.rs` provenance. |
 
 ## Game RAM map / routine map
 
