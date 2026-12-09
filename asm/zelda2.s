@@ -186,7 +186,71 @@ nmi_exit:
         sta $2000
         pla
         rti
-.incbin "build/rom.nes", $1C010 + $1B6, $3DBA
+; --- Hand asm: $C1B6 CHR-bank cycler + $C1CD walk check.
+chr_cycle:
+        lda $07AB
+        clc
+        adc #$D8
+        sta $07AB
+        bcc chr_cycle_done
+        lda #$06
+        jsr $FFCC
+        jsr $9000
+        jmp $FFC5
+chr_cycle_done:
+        rts
+walk_check:
+        jsr $FFC5
+        lda $0736
+        cmp #$0B
+        bne walk_check_c220
+        jsr $C1DD
+        jmp $FFC9
+walk_gate:
+        jsr $CF30
+        cmp #$01
+        bne walk_gate_c206
+        lda $056B
+        cmp #$02
+        bne walk_gate_c206
+        lda $0561
+        cmp #$06
+        bne walk_gate_c206
+        lda $3B
+        cmp #$02
+        bcc walk_gate_c206
+        lda $0796
+        lsr a
+        bcc walk_gate_c206
+        lda #$01
+        sta $0524
+        jmp $A7AB
+walk_gate_c206:
+        lda $0524
+        beq walk_gate_c218
+        lda $074C
+        cmp #$02
+        bcs walk_gate_c218
+        jsr $D250
+        jsr $968D
+walk_gate_c218:
+        lda $074C
+        bne walk_gate_c233
+        jmp $9D91
+walk_check_c220:
+        lda $0524
+        ldy $0567
+        bne walk_check_c23a
+        jsr $D385
+        .byte $56, $A2, $0F, $A3, $9C, $A1, $34, $A3 ; $D385 table
+walk_gate_c233:
+        cmp #$02
+        .byte $B0, $0E              ; bcs $C245 (next routine)
+        jmp $9D54
+walk_check_c23a:
+        jsr $D385
+        .byte $99, $A1, $15, $A3, $29, $A3, $38, $A3 ; $D385 table
+.incbin "build/rom.nes", $1C010 + $245, $3D2B
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
