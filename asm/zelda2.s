@@ -309,7 +309,15 @@ c2a5_alt:
         tay
         lda ($00),y
         rts
-.incbin "build/rom.nes", $1C010 + $2CA, $3CA6
+; --- Hand asm: $C2CA stage-dispatch stub ($D385 table).
+        ldy #$00
+        sty $0727
+        sty $0729
+        jsr $D174
+        jsr $D385
+        .byte $4F, $C3, $E6, $C2, $1E, $C3, $27, $CB
+        .byte $64, $C3, $8D, $C3, $10, $C4
+.incbin "build/rom.nes", $1C010 + $2E6, $3C8A
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
