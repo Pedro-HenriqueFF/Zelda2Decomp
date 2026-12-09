@@ -250,7 +250,66 @@ walk_gate_c233:
 walk_check_c23a:
         jsr $D385
         .byte $99, $A1, $15, $A3, $29, $A3, $38, $A3 ; $D385 table
-.incbin "build/rom.nes", $1C010 + $245, $3D2B
+; --- Hand asm: $C245 router + $C258 copy helper + $C265 tables.
+        cmp #$05
+        .byte $B0, $D7              ; bcs $C220
+        jsr $FFC9
+        jmp $B082
+; $C250:
+        jsr $FFC9
+        jsr $C258
+        jmp $FFC5
+; $C258: copy two ($0E),y bytes to $053E,x/$054C,x.
+        lda ($0E),y
+        sta $053E,x
+        iny
+        lda ($0E),y
+        sta $054C,x
+        inx
+        rts
+; $C265: $0600-page pointer table (16 words, $CF30 index).
+        .byte $00, $06, $60, $06, $60, $06, $80, $06
+        .byte $A0, $06, $20, $06, $60, $06, $60, $06
+        .byte $80, $06, $A0, $06, $40, $06, $60, $06
+        .byte $60, $06, $80, $06, $A0, $06, $C0, $06
+; $C285/$C289/$C28D/$C291 mask tables.
+        .byte $F7, $FB, $FD, $FE
+        .byte $7F, $BF, $DF, $EF
+        .byte $08, $04, $02, $01
+        .byte $80, $40, $20, $10
+; $C295: flag word at ($00),y from $C2B3, AND-mask by carry.
+        jsr $C2B3
+        bcc c295_alt
+        and $C285,x
+        sta ($00),y
+        rts
+c295_alt:
+        and $C289,x
+        sta ($00),y
+        rts
+; $C2A5: same fetch, AND only (no store).
+        jsr $C2B3
+        bcc c2a5_alt
+        and $C28D,x
+        rts
+c2a5_alt:
+        and $C291,x
+        rts
+; $C2B3: $CF30 index -> $C265 word -> $00/$01 ptr; bit select
+; by $0561>>1 into ($00),y; returns byte in A.
+        jsr $CF30
+        asl a
+        tay
+        lda $C265,y
+        sta $00
+        lda $C266,y
+        sta $01
+        lda $0561
+        lsr a
+        tay
+        lda ($00),y
+        rts
+.incbin "build/rom.nes", $1C010 + $2CA, $3CA6
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
