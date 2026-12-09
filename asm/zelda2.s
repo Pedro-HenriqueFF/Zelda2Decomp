@@ -366,7 +366,21 @@ c2a5_alt:
 ; $C388:
         lda #$05
         jmp $FFCC
-.incbin "build/rom.nes", $1C010 + $38D, $3BE3
+; --- Hand asm: $C38D/$C397 dispatch stubs + $C3A5 body.
+        jsr $D168
+        jsr $D385
+        .byte $19, $CD, $3C, $C3
+        jsr $D15C
+        jsr $D385
+        .byte $A5, $C3, $B5, $C3, $E6, $C3, $ED, $C3
+; $C3A5:
+        lda #$0C
+        sta $0725
+        lda #$00
+        sta $0760
+        inc $0726
+        jmp $C3E2
+.incbin "build/rom.nes", $1C010 + $3B5, $3BBB
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
