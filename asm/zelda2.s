@@ -2919,7 +2919,219 @@ d6db_73:
         sta $71,x
 d6db_8a:
         rts
-.incbin "build/rom.nes", $1C010 + $178B, $27E5
+; --- Hand asm: $D78B type-15/16 cluster + $D8C0 tail.
+        .byte $10, $F0              ; bpl $D77D (prev tail)
+; $D78D:
+        jsr $A5E0
+        .byte $12
+        and #$7F
+        bne d78b_9e
+        ldx #$05
+d78b_97:
+        lda $B6,x
+        beq d78b_a1
+        dex
+        bpl d78b_97
+d78b_9e:
+        ldx $10
+        rts
+d78b_a1:
+        lda #$01
+        sta $B6,x
+        lda #$10
+        sta $A1,x
+        lda $051B,x
+        and #$01
+        tay
+        lda $072C
+        adc $D78B,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $D78D,y
+        sta $71,x
+        lda #$D0
+        sta $2A,x
+        sta $BC,x
+        lda #$C0
+        sta $057E,x
+        lda #$03
+        sta $C2,x
+        lsr a
+        sta $1A,x
+        lsr a
+        sta $040E,x
+        iny
+        sty $60,x
+        ldx $10
+        rts
+; $D7DF: (byte-encoded bpl)
+        .byte $10, $F0
+; $D7E1:
+        jsr $DA02
+        lda $C9
+        and #$0C
+        cmp #$0C
+        bne d7e1_f1
+        lda #$00
+        sta $B6,x
+        rts
+d7e1_f1:
+        jsr $D6C1
+        lda $AF,x
+        bne d838
+        lda $A8,x
+        and #$04
+        beq d812
+        lda $057E,x
+        bmi d812
+        inc $AF,x
+        jsr $DAC1
+        jsr $DC91
+        lda $D7DF,y
+        sta $71,x
+        bne d838
+d812:
+        inc $057E,x
+        jsr $DEC8
+d818:
+        lda $0504,x
+        bne d832
+        lda $2A,x
+        sbc $29
+        cmp #$11
+        bcs d832
+        lda #$70
+        sta $0504,x
+        lda $051B,x
+        bmi d832
+        jsr $D86C
+d832:
+        jsr $DEB8
+        jmp $DE3D
+d838:
+        lda $A8,x
+        and #$04
+        bne d840
+        sta $AF,x
+d840:
+        bpl d818
+        jsr $DA02
+        jsr $DC91
+d848:
+        inc $AF,x
+        lda $AF,x
+        and #$7F
+        bne d855
+        lda #$E0
+        sta $057E,x
+d855:
+        jsr $DEBE
+        jsr $DE3D
+        jsr $D6C1
+        lda $A8,x
+        and #$04
+        beq d867
+        jmp $DAC1
+d867:
+        lda $057E,x
+        bne d885
+d86c:
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        bne d885
+        jsr $DBCE
+        bcs d885
+        lda #$03
+        sta $87,y
+d885:
+        rts
+; $D886:
+        php
+        sed
+        jsr $DA02
+        jsr $D848
+        lda $A8,x
+        and #$03
+        beq d897
+        jsr $E8EB
+d897:
+        jsr $DEB8
+        lda $AF,x
+        asl a
+        cmp #$80
+        bne d8a9
+        jsr $DC91
+        lda $D886,y
+        sta $71,x
+d8a9:
+        lda $0504,x
+        bne d8be
+        lda $051B,x
+        and #$7F
+        ora #$80
+        sta $0504,x
+        lda $A8,x
+        and #$04
+        bne d86c
+d8be:
+        rts
+        .byte $00
+; $D8C0:
+        clc
+        inx
+        lda $A8,x
+        and #$10
+        beq d91b
+        sta $0754
+        lda #$00
+        sta $0479
+        sta $057D
+        lda $0743
+        lsr a
+        lsr a
+        tay
+        lda $D8BF,y
+        sta $057E,x
+        lda $0743
+        beq d8f4
+        lda $A7
+        and #$0C
+        eor $0743
+        beq d8fb
+        lda #$20
+        sta $EF
+        jsr $DEC8
+d8f4:
+        lda $2A,x
+        clc
+        adc #$08
+        sta $29
+d8fb:
+        lda $2A,x
+        cmp #$D8
+        bcc d91b
+        lda #$70
+        sta $4D
+        lda #$06
+        sta $0735
+        lda #$0B
+        sta $0734
+        lda #$00
+        sta $FD
+        sta $072C
+        lda #$13
+        jmp $E187
+d91b:
+        jmp $DE40
+.incbin "build/rom.nes", $1C010 + $191E, $2652
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

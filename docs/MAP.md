@@ -32,6 +32,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | Address (bank) | Fact |
 |---|---|
 | bank7 `$CE77` | Generic-copy tail (HAND ASM, $CE77-$CF20): $9400/$A900 -> $6D00 x673 copy loop, $9624-table -> $6DE2 fill, stage tails ($0736/$075F). Completes boot_copy_chunk. Gate A PASS. |
+| bank7 `$D78B`/`$D7E1`/`$D886`/`$D8C0` | Type-15/16/17 updates (HAND ASM, $D78B-$D91D): spawn-child scan+init, despawn gates, gravity loops, $DBCE facing check, $E8EB hooks, stage tails. Gate A PASS. |
 | bank7 `$D6DB` | Type-13 update body (HAND ASM, $D6DB-$D78A): jsr $08F0 + sed, $DA02/$D6C1 gates, $AF state machine with $D750 launched path. Mirrors staging upd_type13_d6df. Gate A PASS. |
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
