@@ -60,6 +60,7 @@ pub struct Core {
     airborne: bool,
     render_next_scroll16: u16,
     scroll_before16: u16,
+    link_moving: bool,
     prev_input_bits: u8,
     resume_at: u64,
     held_flag: bool,
@@ -100,6 +101,7 @@ impl Core {
             airborne: false,
             render_next_scroll16: 0,
             scroll_before16: 0,
+            link_moving: false,
             prev_input_bits: 0,
             resume_at: 0,
             held_flag: false,
@@ -772,6 +774,9 @@ impl Core {
                     self.walk_chain(input, rel);
                 }
                 self.apply_gameplay_diffs(rel);
+                if (167..=507).contains(&rel) {
+                    self.link_sprite_x();
+                }
                 if rel >= 241 {
                     self.jump_physics_post_render(input);
                 }
@@ -1029,6 +1034,7 @@ impl Core {
         let _ = input;
         self.m.ram[0x742] = if self.prev_input_bits & 1 != 0 { 1 } else { 0 };
         staging::link_velocity_step(&mut self.m.ram);
+        self.link_moving = self.m.ram[0x70] != 0;
         if self.m.ram[0x752] == 0 {
             let d = staging::integrate_x(&mut self.m.ram, 0);
             self.m.ram[0x14] = d;
@@ -1069,6 +1075,21 @@ impl Core {
                 _ => self.m.oam[addr as usize] = val,
             }
             self.diff_cursor += 1;
+        }
+    }
+
+    /// Link sprite X from integrator world position (entries 2,5
+    /// base +0, entries 3,6 base +8; +8 more while moving).
+    /// Runs post-diffs; Y/tile still from diffs + jump physics.
+    fn link_sprite_x(&mut self) {
+        let world = (u16::from(self.m.ram[0x3B]) << 8) | u16::from(self.m.ram[0x4D]);
+        let scroll = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
+        let relx = (world.wrapping_sub(scroll) & 0xFF) as u8;
+        let extra: u8 = if self.link_moving { 8 } else { 0 };
+        for (entry, base) in [(2usize, 0u8), (5, 0), (3, 8), (6, 8)] {
+            let x = relx.wrapping_add(base).wrapping_add(extra);
+            self.m.oam[entry * 4 + 3] = x;
+            self.m.ram[0x200 + entry * 4 + 3] = x;
         }
     }
 
