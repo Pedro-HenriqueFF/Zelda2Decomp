@@ -2303,18 +2303,142 @@ fn upd_type0_d91e(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     ram_set(ram, 0x070D, 0xFF);
 }
 
+/// `$DD34` (bank7): release object slot — when `$6E41[type]`
+/// bit6 set and `$BC,x` non-negative, clear bit7 of its `$D6`
+/// spawn entry; always zero `$B6,x` (via `$DD47`).
+pub fn dd34_release(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    let ty = usize::from(ram_get(ram, 0xA1 + x));
+    let flag = sram.get(0xE41 + ty).copied().unwrap_or(0);
+    let bc = ram_get(ram, 0xBC + x);
+    if flag & 0x40 != 0 && bc & 0x80 == 0 {
+        let base = usize::from(ram_get(ram, 0xD6)) | (usize::from(ram_get(ram, 0xD7)) << 8);
+        let off = base.wrapping_sub(0x6000);
+        if let Some(slotb) = sram.get_mut(off + usize::from(bc)) {
+            *slotb &= 0x7F;
+        }
+    }
+    ram_set(ram, 0xB6 + x, 0);
+}
+
+/// Bank7 `$DCD1` pattern pair (php/sed bytes read as data).
+const TDCD1: [u8; 2] = [0x08, 0xF8];
+
+/// `$B6`==2 update state (bank7 `$DCAE`): death-sequence
+/// advance. `$0504,x`==0 arms it (`$0504,x` = $20 or 0 by
+/// `$0414,x` sign, `$B6`++ to 3). Otherwise `$6E1D[type]`
+/// gates: != $FF jumps `$EEB2` (death sprite builder — not
+/// yet ported, no-op here); == $FF special-cases
+/// `$0504,x`==$68 (transition writes `$074B`/`$0725`/`$EC`),
+/// at least $68 builds via `$EF11` then tail-jumps `$DD27`
+/// (`$CF30`/`$9764`/`$9A46` tails stubbed as return), and
+/// below $68 runs the `$DCF5` takeover staging (`$EC02` stubbed;
+/// `adc`/`sbc` carry-ins from `$DC91`/`$EC02` exits are
+/// taken as 0 — unreachable in traces).
+fn upd_b6_2_dcae(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    if ram_get(ram, 0x0504 + x) == 0 {
+        let v = if ram_get(ram, 0x0414 + x) & 0x80 != 0 {
+            0
+        } else {
+            0x20
+        };
+        ram_set(ram, 0x0504 + x, v);
+        ram_set(ram, 0xB6 + x, ram_get(ram, 0xB6 + x).wrapping_add(1));
+        return;
+    }
+    let ty = usize::from(ram_get(ram, 0xA1 + x));
+    if sram.get(0xE1D + ty).copied().unwrap_or(0) != 0xFF {
+        return; // jmp $EEB2 (pending)
+    }
+    let v = ram_get(ram, 0x0504 + x);
+    if v == 0x68 {
+        ram_set(ram, 0x74B, 0xE8);
+        ram_set(ram, 0x725, 0x0F);
+        ram_set(ram, 0xEC, 0x80);
+    }
+    if v >= 0x68 {
+        let _ = enemy_sprite_dispatch_ef11(ram, sram, slot);
+        return; // jmp $DD27 stub
+    }
+    // $DCF5 takeover staging:
+    ram_set(ram, 0x2A, ram_get(ram, 0x29));
+    let yi = dc91_facing(ram, slot);
+    ram_set(ram, 0xCD, ram_get(ram, 0xCC).wrapping_add(TDCD1[yi]));
+    ram_set(ram, 0x81, ram_get(ram, 0x80));
+    ram_set(ram, 0xA0, ram_get(ram, 0x9F));
+    ram_set(ram, 0x91, 0x50);
+    ram_set(ram, 0xC9, 0);
+    ram_set(ram, 0x11, 1);
+    ram_set(ram, 0x753, 2);
+    // jsr $EC02 stub (Link-render helper, pending).
+    ram_set(
+        ram,
+        0xCD,
+        ram_get(ram, 0x4E + x).wrapping_sub(ram_get(ram, 0x072C)),
+    );
+    // jmp $DD27 stub ($CF30 -> $9764/$9A46, pending).
+}
+
+/// Bank7 `$DD4C`/`$DD5C` death-spin tile tables (index
+/// `$0414,x`&$0F; bytes are code-area data).
+const TDD4C: [u8; 16] = [
+    0xF5, 0xF5, 0xF5, 0xF5, 0xF5, 0xA4, 0x60, 0xA2, 0xA6, 0xA0, 0x6C, 0xA4, 0x60, 0xA2, 0xA6, 0xA0,
+];
+const TDD5C: [u8; 16] = [
+    0xF5, 0xA4, 0x60, 0xA2, 0xA0, 0x9C, 0x9C, 0x9C, 0x9C, 0x9C, 0xE9, 0xE9, 0xE9, 0xE9, 0xE9, 0x9E,
+];
+
+/// `$B6`==3 update state (bank7 `$DD6C`): death-spin sprite
+/// writer. `$0504,x`==0 lands via an operand-overlap entry
+/// (`SBC $0690,x` discarded, then `$EF11` + `$DD27` stub —
+/// ported as the `$EF11` dispatch only). Otherwise writes
+/// the spin pair from `$DD4C`/`$DD5C` by `$0414,x`&$0F,
+/// decrements `$2A,x` on odd `$12`, hides per `$C9` bits.
+fn upd_b6_3_dd6c(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    if ram_get(ram, 0x0504 + x) == 0 {
+        let _ = enemy_sprite_dispatch_ef11(ram, sram, slot);
+        return;
+    }
+    let y = usize::from(ram_get(ram, 0x91 + x));
+    let idx = usize::from(ram_get(ram, 0x0414 + x) & 0x0F);
+    ram_set(ram, (0x201 + y) as u16, TDD4C[idx]);
+    ram_set(ram, (0x205 + y) as u16, TDD5C[idx]);
+    ram_set(ram, (0x202 + y) as u16, 1);
+    ram_set(ram, (0x206 + y) as u16, 1);
+    if ram_get(ram, 0x12) & 1 != 0 {
+        ram_set(ram, 0x2A + x, ram_get(ram, 0x2A + x).wrapping_sub(1));
+    }
+    let yy = ram_get(ram, 0x2A + x);
+    ram_set(ram, (0x200 + y) as u16, yy);
+    ram_set(ram, (0x204 + y) as u16, yy);
+    ram_set(ram, (0x203 + y) as u16, ram_get(ram, 0xCD));
+    ram_set(ram, (0x207 + y) as u16, ram_get(ram, 0xCD).wrapping_add(8));
+    if ram_get(ram, 0xC9) & 8 != 0 {
+        ram_set(ram, (0x200 + y) as u16, 0xF8);
+    }
+    if ram_get(ram, 0xC9) & 4 != 0 {
+        ram_set(ram, (0x204 + y) as u16, 0xF8);
+    }
+}
+
 /// Per-frame enemy update dispatch (`$D5DA`/`$D6CA`): for an
 /// active slot (`$B6`==1) jump to the `$6D8D[type]` body. Bodies
 /// ported for the traced types 13 (`$D6DF`), 33 (`$992F`), 34
-/// (`$994F`); other words (incl. type 0 `$D91E` and the
-/// `$B6`>=2 states `$DCAE/$DD6C`) are not yet ported (no-op).
+/// (`$994F`), 0 (`$D91E`); `$B6`==2 routes to `$DCAE`,
+/// `$B6`==3 to `$DD6C` (death sequences, tails stubbed);
+/// other words are not yet ported (no-op).
 /// `$B6`==0 slots take the `$D603` spawn-guard path in hardware;
 /// callers here route those to `enemy_spawn_check` directly
 /// (the guard's `$0759/$071F/$0732/$0733` conditions are not
 /// yet modelled — see STATUS).
 pub fn enemy_update_dispatch(ram: &mut [u8], sram: &mut [u8], slot: u8) {
-    if ram_get(ram, 0xB6 + u16::from(slot)) != 1 {
-        return;
+    match ram_get(ram, 0xB6 + u16::from(slot)) {
+        2 => return upd_b6_2_dcae(ram, sram, slot),
+        3 => return upd_b6_3_dd6c(ram, sram, slot),
+        1 => {}
+        _ => return,
     }
     let ty = usize::from(ram_get(ram, 0xA1 + u16::from(slot)));
     let lo = sram.get(0xD8D + ty * 2).copied().unwrap_or(0);
@@ -3951,6 +4075,104 @@ mod tests {
         let mut sram = [0u8; 0x2000];
         let err = build_screen_buffers(&SPAWN_RECORD, 1, &mut sram, &mut [0u8; 0x800]).unwrap_err();
         assert_eq!(err, StagingError::UnsupportedMode(1));
+    }
+
+    #[test]
+    fn upd_b6_2_dcae_arm_and_special() {
+        // Arm path: $0504==0 -> $0504=$20 (sign clear) / 0, $B6 2->3.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xB6 + 3] = 2;
+        ram[0x0414 + 3] = 0x00;
+        enemy_update_dispatch(&mut ram, &mut sram, 3);
+        assert_eq!(ram[0x0504 + 3], 0x20);
+        assert_eq!(ram[0xB6 + 3], 3);
+        let mut ram = [0u8; 0x800];
+        ram[0xB6 + 3] = 2;
+        ram[0x0414 + 3] = 0x80;
+        enemy_update_dispatch(&mut ram, &mut sram, 3);
+        assert_eq!(ram[0x0504 + 3], 0);
+        assert_eq!(ram[0xB6 + 3], 3);
+        // $0504==$68 with $6E1D==$FF: transition writes.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xE1D + 13] = 0xFF;
+        sram[0xDD5 + 13] = 0x81;
+        sram[0xE65 + 13 * 2] = 0xAD;
+        sram[0xE66 + 13 * 2] = 0x95;
+        ram[0xB6 + 1] = 2;
+        ram[0x0504 + 1] = 0x68;
+        ram[0xA1 + 1] = 13;
+        enemy_update_dispatch(&mut ram, &mut sram, 1);
+        assert_eq!(ram[0x74B], 0xE8);
+        assert_eq!(ram[0x725], 0x0F);
+        assert_eq!(ram[0xEC], 0x80);
+        // Non-$FF gate: no writes (jmp $EEB2 stub).
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xB6 + 1] = 2;
+        ram[0x0504 + 1] = 0x68;
+        ram[0xA1 + 1] = 13;
+        enemy_update_dispatch(&mut ram, &mut sram, 1);
+        assert_eq!(ram[0x74B], 0);
+        assert_eq!(ram[0xEC], 0);
+        assert_eq!(ram[0xB6 + 1], 2);
+    }
+
+    #[test]
+    fn upd_b6_3_dd6c_sprite_writer() {
+        // idx=$0414&$0F=3: tiles $F5/$A2; $12 odd decrements $2A;
+        // $C9 bit3 hides sprite0 only.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xB6 + 2] = 3;
+        ram[0x0504 + 2] = 5;
+        ram[0x0414 + 2] = 0x03;
+        ram[0x91 + 2] = 0x40;
+        ram[0x2A + 2] = 0xA0;
+        ram[0xCD] = 0x33;
+        ram[0x12] = 1;
+        ram[0xC9] = 0x08;
+        enemy_update_dispatch(&mut ram, &mut sram, 2);
+        assert_eq!(ram[0x201 + 0x40], 0xF5);
+        assert_eq!(ram[0x205 + 0x40], 0xA2);
+        assert_eq!(ram[0x202 + 0x40], 1);
+        assert_eq!(ram[0x206 + 0x40], 1);
+        assert_eq!(ram[0x2A + 2], 0x9F);
+        assert_eq!(ram[0x200 + 0x40], 0xF8);
+        assert_eq!(ram[0x204 + 0x40], 0x9F);
+        assert_eq!(ram[0x203 + 0x40], 0x33);
+        assert_eq!(ram[0x207 + 0x40], 0x3B);
+        assert_eq!(ram[0xB6 + 2], 3);
+    }
+
+    #[test]
+    fn dd34_release_gates() {
+        // Flag bit6 clear: release without unconsuming.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0xD6] = 0x00;
+        ram[0xD7] = 0x70;
+        ram[0xB6 + 2] = 3;
+        ram[0xA1 + 2] = 13;
+        ram[0xBC + 2] = 4;
+        sram[0x1004] = 0x8D;
+        dd34_release(&mut ram, &mut sram, 2);
+        assert_eq!(ram[0xB6 + 2], 0);
+        assert_eq!(sram[0x1004], 0x8D);
+        // Flag set + $BC>=0: unconsumes.
+        sram[0xE41 + 13] = 0x40;
+        ram[0xB6 + 2] = 3;
+        dd34_release(&mut ram, &mut sram, 2);
+        assert_eq!(sram[0x1004], 0x0D);
+        assert_eq!(ram[0xB6 + 2], 0);
+        // Flag set + $BC negative: release only.
+        sram[0x1004] = 0x8D;
+        ram[0xB6 + 2] = 2;
+        ram[0xBC + 2] = 0xFF;
+        dd34_release(&mut ram, &mut sram, 2);
+        assert_eq!(sram[0x1004], 0x8D);
+        assert_eq!(ram[0xB6 + 2], 0);
     }
 
     #[test]
