@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 53 passing (z2-core 16 incl. 3 port goldens, z2-nes 37) | `cargo test --workspace` |
+| Automated tests | 54 passing (z2-core 16 incl. 3 port goldens, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -52,6 +52,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Name-registration screen (formerly mislabelled new-game/overworld) | done* | golden + port state renamed `NameEntry`; *exit-to-gameplay condition not yet found (see Limitations) |
 | Gameplay entry + spawn overworld walk (letters→exit→load→walk) | done* | `gameplay_entry` golden (950f) + port Gameplay state; *load/walk via diff+scroll assets (see Limitations) |
 | Overworld beyond spawn: jump (fitted arc physics), attack, pause/unpause, walk-to-edge | done* | `overworld_walk` golden (1600f) + port Paused state + jump physics; *post-unpause rendering diverges vs FCEUX (see Limitations) |
+| Next-screen transition + chained walk (minimal script) | done* | `next_screen` golden (2400f) + port Gameplay diff/scroll assets extended; *NT/scroll/enemies still diff-driven (see Limitations) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -62,14 +63,13 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - Frame timing: dot-based (341/line, 262 lines) but odd-frame dot skip ignored and
   DMA stall fixed at 513 cycles (514 odd-cycle variant unmodelled).
 - `$2007` reads return immediately; hardware buffers VRAM reads (except palette). Unmodelled.
-- **Right-edge transition deadlock (both emulators):** walking off the spawn
-  screen's right edge (~f1400) enters a loader state (`$0736`=5, checkerboard
-  NT, frozen counters) that never completes in z2-nes *or* FCEUX under holds,
-  releases, jumps, or Start taps. Execution trace: CPU spins in `$C010` idle
-  loop ($0736`≠8/`$14` so `$C4CB` never re-arms) while `$D2EC` upload engine
-  runs every NMI writing garbage (MMC1 helpers x3/frame, no mode writes) —
-  upload pointer/terminator never completes for the new screen. Next: trace
-  `$D2EC` calls + `$00/$01`/`$D4/$D6` pointers and `$0561` at transition.
+- **Transition requires Link alive:** walking off the spawn right edge completes
+  (loader stages `$0736` 5→11→2→5→9→11, `$0561`=39 next screen, chained
+  transitions every ~300f of walking) with a minimal Right-hold script in both
+  emulators. Earlier scripts that attack-walk into the bird enemy at ~f900
+  kill Link (`$70` magic→0) and deadlock at `$0736`=5 (game-over state) in
+  both emulators — script artefact, not an emulator bug. FCEUX FB diverges
+  from z2-nes during/after transitions (scroll phase during uploads; NT exact).
 - **Post-unpause rendering diverges vs FCEUX:** after unpause z2-nes keeps
   pause-style single-segment rendering (static scroll) while FCEUX resumes
   segmented gameplay rendering (FB diff ~30k px at steady frames; NT exact).

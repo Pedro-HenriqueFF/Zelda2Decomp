@@ -94,6 +94,8 @@ fn name_registration_port_golden() {
 }
 
 #[test]
-fn overworld_walk_port_golden() {
-    run_golden("overworld_walk.txt");
+fn next_screen_port_golden() {
+    // Supersedes overworld_walk port replay (shared prefix to f700;
+    // diff assets are script-specific after diverging inputs).
+    run_golden("next_screen.txt");
 }

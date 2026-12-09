@@ -143,6 +143,20 @@ fn overworld_walk_golden() {
 }
 
 #[test]
+fn next_screen_golden() {
+    let (expected, actual) = run_golden("next_screen.txt");
+    if actual.is_empty() {
+        return;
+    }
+    assert_eq!(expected.len(), 2400);
+    // Reached the second screen: framebuffer at 2000 differs from spawn at 800.
+    assert_ne!(
+        actual[800].framebuffer_digest, actual[2000].framebuffer_digest,
+        "framebuffer must change after walking into the next screen"
+    );
+}
+
+#[test]
 fn start_file_select_golden() {
     let (expected, actual) = run_golden("start_file_select.txt");
     if actual.is_empty() {

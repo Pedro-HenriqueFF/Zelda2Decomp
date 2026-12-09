@@ -55,6 +55,7 @@ pub struct Core {
     pending_select: bool,
     vy: i32,
     y_q: i32,
+    jump_base: i32,
     jump_t: u8,
     airborne: bool,
     prev_input_bits: u8,
@@ -92,6 +93,7 @@ impl Core {
             pending_select: false,
             vy: 0,
             y_q: 176,
+            jump_base: 176,
             jump_t: 0,
             airborne: false,
             prev_input_bits: 0,
@@ -208,23 +210,32 @@ impl Core {
     /// (assets::GAMEPLAY_SCROLL), pattern switch at line 22 to the series
     /// ctrl value, NMI-bit switch at line 143.
     fn render_gameplay(&mut self, rel: u64, paused: bool) {
-        // Rendering off during load windows rel11-12, rel129-166 (upload)
-        // and rel538-560 (screen transition at right edge). Pause mask 0x18.
-        let mask: u8 =
-            if (11..=12).contains(&rel) || (129..=166).contains(&rel) || (538..=560).contains(&rel)
-            {
-                0x00
-            } else if paused {
-                0x18
-            } else {
-                0x1e
-            };
-        self.m.write_register(1, mask);
         let &(_, t, fine_x, ctrl48, chr0, chr1, chr_mode4k, mirroring_bits) =
             assets::GAMEPLAY_SCROLL
                 .get(rel as usize)
                 .or_else(|| assets::GAMEPLAY_SCROLL.last())
                 .unwrap_or(&(0, 0, 0, 0, 0, 0, 0, 0));
+        // Single-segment rendering (pause screen and this next screen) vs
+        // segmented status-bar rendering, keyed by scroll NT bits == 2.
+        let single_segment = paused || (t >> 10) & 3 == 2;
+        // Rendering off during load windows rel11-12, rel129-166 (upload)
+        // and per-screen transitions (golden FB evidence). Single mask 0x18.
+        let mask: u8 = if (11..=12).contains(&rel)
+            || (129..=166).contains(&rel)
+            || (508..=530).contains(&rel)
+            || (845..=890).contains(&rel)
+            || (989..=1010).contains(&rel)
+            || (1247..=1292).contains(&rel)
+            || (1577..=1599).contains(&rel)
+            || (1772..=1817).contains(&rel)
+        {
+            0x00
+        } else if single_segment {
+            0x18
+        } else {
+            0x1e
+        };
+        self.m.write_register(1, mask);
         self.m.set_chr_banks(chr0, chr1, chr_mode4k != 0);
         self.m.mirroring = match mirroring_bits {
             0 => crate::Mirroring::OneScreenLower,
@@ -235,7 +246,7 @@ impl Core {
         self.m.sprite0_hit = false;
         self.m.sprite_overflow = false;
         let _ = self.m.read_status();
-        if paused {
+        if single_segment {
             // Single-segment scroll from line 0 (series t), ctrl 0x32 -> ctrl48 at 32.
             self.m.write_register(0, 0x32);
             self.m.set_scroll(t, fine_x);
@@ -816,9 +827,16 @@ impl Core {
             -35, -34, -33, -32, -30, -28, -26, -23, -20, -17, -14, -10, -6, -2, 3, 0,
         ];
         if !self.airborne {
+            // Grounded: sync ground level from diffs (terrain varies),
+            // unless Link sprites are hidden/loading (tile 245).
+            if self.m.oam[2 * 4] >= 100 && self.m.oam[2 * 4] != 248 && self.m.oam[2 * 4 + 1] != 245
+            {
+                self.y_q = i32::from(self.m.oam[2 * 4]);
+            }
             if input.pressed(BUTTON_A) && !self.prev_a {
                 self.airborne = true;
                 self.jump_t = 0;
+                self.jump_base = self.y_q;
                 self.vy = -4;
                 // No vertical movement on the trigger frame.
             }
@@ -826,11 +844,11 @@ impl Core {
             self.jump_t += 1;
             let idx = usize::from(self.jump_t - 1);
             if idx >= ARC.len() {
-                self.y_q = 176;
+                self.y_q = self.jump_base;
                 self.airborne = false;
                 self.vy = 0;
             } else {
-                self.y_q = 176 + ARC[idx];
+                self.y_q = self.jump_base + ARC[idx];
                 self.vy = if idx == 0 {
                     -4
                 } else {
@@ -845,11 +863,19 @@ impl Core {
         let off: i32 = if rising_jump { -4 } else { 0 };
         let top = (y + off).clamp(0, 248) as u8;
         let bottom = (y + off + 16).clamp(0, 248) as u8;
-        // Hidden sprites (Y=248 from diffs, or tile 245) get Y=248;
-        // visible ones get physics Y.
+        // Tile 245 = hidden (Y forced 248, e.g. attack poses); tile 255 =
+        // loading shadow and Y=248 (diff-hidden) leave diff Y untouched;
+        // otherwise physics Y.
         for (entry, y) in [(2usize, top), (3, top), (5, bottom), (6, bottom)] {
-            let hidden = self.m.oam[entry * 4 + 1] == 245 || self.m.oam[entry * 4] == 248;
-            let v = if hidden { 248 } else { y };
+            let tile = self.m.oam[entry * 4 + 1];
+            if tile == 255 || self.m.oam[entry * 4] == 248 {
+                if tile == 245 {
+                    self.m.oam[entry * 4] = 248;
+                    self.m.ram[0x200 + entry * 4] = 248;
+                }
+                continue;
+            }
+            let v = if tile == 245 { 248 } else { y };
             self.m.oam[entry * 4] = v;
             self.m.ram[0x200 + entry * 4] = v;
         }

@@ -42,7 +42,9 @@ Recorded scenarios: `boot_zero.txt` (180f, no input), `start_file_select.txt`
 created slot, Start loads file → gameplay spawn + Right walk 700–850;
 superseded in z2-core by overworld_walk which shares its prefix),
 `overworld_walk.txt` (1600f, extends with jump@800, attack@900,
-pause@1000/unpause@1100, walk-to-edge@1250). Tests:
+pause@1000/unpause@1100, walk-to-edge@1250; port replay superseded by
+next_screen), `next_screen.txt` (2400f, minimal walk: chained screen
+transitions with Right held from f700). Tests:
 `z2-nes/tests/golden_boot.rs` (all columns) and `z2-core/tests/golden_boot.rs`
 (fb + observable — the port Gate B check; requires local ROM for both).
 Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pulse_at|-1> [pulse_len]`.
