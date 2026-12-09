@@ -1086,7 +1086,72 @@ c89d_909:
         sta $0730
 c989_rts:
         rts
-.incbin "build/rom.nes", $1C010 + $9A5, $35CB
+; --- Hand asm: $C9A5 spawn routine + $C9ED tail.
+        ldx #$05
+spawn_scan:
+        lda $B6,x
+        beq spawn_found
+        dex
+        bpl spawn_scan
+        inx
+spawn_found:
+        stx $10
+        lda $0717
+        sta $3C,x
+        tax
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        beq spawn_done
+        ror $BC,x
+        lda $0730
+        pha
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc #$03
+        sta $4E,x
+        pla
+        and #$F0
+        clc
+        adc #$20
+        sta $2A,x
+        lda #$01
+        sta $1A,x
+        sta $B6,x
+        sta $A1,x
+        sta $057E,x
+        ldy $072F
+        lda ($D4),y
+        sta $AF,x
+spawn_done:
+        rts
+        .byte $12, $16, $2A
+; $C9ED:
+        asl $20,x
+        cmp $FF
+        lda #$0A
+        sta $80
+        jsr $EBF0
+        lda $12
+        and #$03
+        tax
+        lda $C9EA,x
+        sta $696F
+        lda $050E
+        bne c9ed_15
+        lda #$0F
+        sta $696F
+        lda #$10
+        jsr $FFB1
+        inc $0736
+c9ed_15:
+        lda #$04
+        sta $0725
+        rts
+.incbin "build/rom.nes", $1C010 + $A1B, $3555
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
