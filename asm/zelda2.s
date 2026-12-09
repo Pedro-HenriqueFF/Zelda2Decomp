@@ -1924,7 +1924,102 @@ cf52_f6:
 cf52_f8b:
         sta $0736
         rts
-.incbin "build/rom.nes", $1C010 + $FFC, $2F74
+; --- Hand asm: $CFFC link + $D04D palette builder.
+        jsr $FFC9
+        lda $0561
+        asl a
+        asl a
+        adc $3B
+        tay
+        lda $8817,y
+        and #$FC
+        lsr a
+        lsr a
+        sta $0561
+        lda $8817,y
+        and #$03
+        sta $075C
+        and #$01
+        sta $0701
+        lda $075B
+        clc
+        adc #$04
+        tax
+        jsr $C690
+        jsr $CFEC
+        ldx $075B
+        dex
+        bne cffc_41
+        lda $056B
+        cmp #$07
+        beq cffc_41
+        lda #$08
+        sta $075F
+        lda #$80
+        sta $EB
+cffc_41:
+        rts
+; $D042:
+        lda #$02
+        jsr $FFB1
+        jsr $D266
+        jmp $CF05
+; $D04D:
+        lda #$06
+        jsr $FFB1
+        jsr $D382
+        .byte $66, $D2, $B8, $D0, $50, $D1
+; $D05B:
+        ldy #$03
+        lda ($D4),y
+        lsr a
+        lsr a
+        and #$30
+        sta $00
+        lda ($D4),y
+        asl a
+        and #$70
+        cmp #$10
+        bne cd05_7d
+        ldx $0707
+        bne cd05_7d
+        ldx $0785
+        bne cd05_7d
+        lda #$40
+        sta $00
+        asl a
+cd05_7d:
+        tax
+        ldy #$00
+        lda #$3F
+        sta $0302
+        sty $0303
+cd05_88:
+        lda $7919,x
+        sta $0305,y
+        inx
+        iny
+        cpy #$10
+        bcc cd05_88
+        ldx $00
+cd05_96:
+        lda $79A9,x
+        cmp #$FF
+        bne cd05_a3
+        lda $0305
+        sta $0751
+cd05_a3:
+        sta $0305,y
+        inx
+        iny
+        cpy #$20
+        bcc cd05_96
+        sty $0304
+        lda #$FF
+        sta $0305,y
+        inc $073D
+        rts
+.incbin "build/rom.nes", $1C010 + $10B8, $2EB8
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
