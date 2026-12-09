@@ -8,7 +8,9 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
   (skeleton: untouched regions `.incbin` the local ROM; 0 routines decompiled yet).
 - **Gate B (port):** per-frame state/framebuffer digests vs reference traces
-  (docs/GOLDEN.md). Harness + synthetic goldens passing; no game scenario golden yet.
+  (docs/GOLDEN.md). Game-scenario goldens recorded (`boot_zero` 180f,
+  `start_file_select` 360f Start-pulse) and passing in `z2-nes`; `z2-core` does
+  not reproduce them yet (vertical-slice unit).
   **Oracle:** cross-checked vs FCEUX 2.6.5 (`tools/oracle/run_cross_check.sh`, 180 frames,
   zero input, best lag −2 frames for boot phase): SRAM + logical nametables + palette
   **MATCH**; framebuffer **99.7% pixels match** (only the sprite-0 split line 143 differs,
@@ -25,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 42 passing (z2-core 10, z2-nes 32 incl. synthetic + real-ROM smoke) | `cargo test --workspace` |
+| Automated tests | 44 passing (z2-core 10, z2-nes 34 incl. synthetic, real-ROM smoke, 2 goldens) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -44,6 +46,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | CPU bugfix: stores no longer bus-read their operand (phantom $2007/$4016 side effects) | done | regression test `stores_do_not_read_operand_address`; found by cross-check |
 | PPU scanline renderer (BG tiles/attributes, sprites, sprite-0 hit, dot-256 Y-inc/X-copy, $2007-during-rendering Y quirk) + OAM DMA ($4014, 513-cycle stall) | done* | unit tests + FCEUX FB cross-check; *split-line fetch timing residual (see Limitations) |
 | Renderer bugfix: attribute byte index is coarseX>>2 | done | regression test `attribute_byte_index_uses_coarse_x_div_4`; found by FB cross-check |
+| Input-trace goldens: `boot_zero` (180f) + `start_file_select` (360f, Start pulse @150) | done | `tests/goldens/*.txt` + `golden_boot.rs`; Start transition cross-checked vs FCEUX (NT/PAL converge, SRAM transient-only diff) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -65,8 +68,8 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    change: `tools/oracle/run_cross_check.sh [frames] [start_frame]`.
 2. ~~**PPU rendering + sprite-0 hit**~~ — done (see Gates). Follow-up when a screen
    needs it: fetch-level split timing for the one-line residual.
-3. **Input trace goldens** — zero-input boot (provisional → golden), then Start-press
-   to file-select, recorded under `crates/z2-nes/tests/` goldens (state + framebuffer digests).
+3. ~~**Input trace goldens**~~ — done (see Gates). Extend the same way per screen
+   (new file + scenario assertions in `golden_boot.rs` + FCEUX cross-check).
 4. **Vertical slice in z2-core** — boot → title → file select → new game → overworld movement,
    proven screen-by-screen against goldens.
 5. **Asm replacement begins** — fixed bank (bank 7, `$C000-$FFFF`): reset `$FF70`, NMI `$C07B`

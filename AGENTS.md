@@ -27,6 +27,7 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `cargo test -p z2-core --test golden <name>`   # single trace test
 - `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
 - `tools/oracle/run_cross_check.sh [frames] [start_frame]`  # z2-nes vs FCEUX oracle (local `tools/fceux/`; see STATUS)
+- `cargo run -p z2-nes --example record_golden -- <out.txt> <frames> <pulse_at|-1> [len]`  # re-record goldens (needs STATUS root-cause note)
 - Update this file in the same commit when commands/layout change.
 
 ## Autonomous loop ("continue" = next unit in STATUS.md; don't ask per routine)

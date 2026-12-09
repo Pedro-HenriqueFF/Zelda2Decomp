@@ -24,13 +24,25 @@ except through the CPU-regs tag). Report format:
 
 `first diff at frame <n> (input 0xNN): expected <digest>, actual <digest>`
 
+## Files
+
+Goldens live in `crates/z2-nes/tests/goldens/*.txt`: `#` comment header
+(script definition), then one line per frame —
+`frame input_hex state_digest_hex framebuffer_digest_hex`.
+Recorded scenarios: `boot_zero.txt` (180f, no input), `start_file_select.txt`
+(360f, Start pulse frames 150–152 → file-select). Tests: `tests/golden_boot.rs`
+(`cargo test -p z2-nes --test golden_boot`, requires local ROM).
+Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pulse_at|-1> [pulse_len]`.
+
 ## Rules
 
 - Goldens stored in-tree must never contain ROM bytes — digests + input scripts only.
 - Regenerating a golden requires a root-cause note in `docs/STATUS.md` (what changed
   in hardware/model understanding), never a silent re-bless.
-- Real-ROM digests remain PROVISIONAL (regression pins for our own emulator), not
-  Gate B evidence, until recorded as goldens in the input-trace unit.
+- Recorded goldens are regression pins for our own emulator (content cross-checked
+  vs FCEUX, including the Start-press transition: NT/PAL converge, SRAM differs only
+  in transient press frames), not yet Gate B evidence for the Rust *port* — that
+  begins when `z2-core` reproduces these digests (vertical-slice unit).
   Cross-check vs FCEUX (`tools/oracle/run_cross_check.sh`) validates SRAM/nametable/
   palette exactly and framebuffers to 99.7% (split line only); boot phase differs
   by 2 frames between emulators (comparator auto-aligns lag −4..+4), RAM stack page
