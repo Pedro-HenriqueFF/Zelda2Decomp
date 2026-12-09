@@ -94,6 +94,6 @@ fn name_registration_port_golden() {
 }
 
 #[test]
-fn gameplay_entry_port_golden() {
-    run_golden("gameplay_entry.txt");
+fn overworld_walk_port_golden() {
+    run_golden("overworld_walk.txt");
 }

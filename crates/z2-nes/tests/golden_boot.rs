@@ -125,6 +125,24 @@ fn gameplay_entry_golden() {
 }
 
 #[test]
+fn overworld_walk_golden() {
+    let (expected, actual) = run_golden("overworld_walk.txt");
+    if actual.is_empty() {
+        return;
+    }
+    assert_eq!(expected.len(), 1600);
+    // Jumped (800) and paused (1000) frames differ from plain walking (700).
+    assert_ne!(
+        actual[700].framebuffer_digest,
+        actual[820].framebuffer_digest
+    );
+    assert_ne!(
+        actual[900].framebuffer_digest,
+        actual[1050].framebuffer_digest
+    );
+}
+
+#[test]
 fn start_file_select_golden() {
     let (expected, actual) = run_golden("start_file_select.txt");
     if actual.is_empty() {

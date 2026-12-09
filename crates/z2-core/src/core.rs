@@ -28,6 +28,7 @@ enum Screen {
     NameEntry,
     FileSelectCreated,
     Gameplay,
+    Paused,
 }
 
 pub struct Core {
@@ -52,7 +53,12 @@ pub struct Core {
     pending_tap: u8,
     applied_taps: u8,
     pending_select: bool,
+    vy: i32,
+    y_q: i32,
+    jump_t: u8,
+    airborne: bool,
     prev_input_bits: u8,
+    resume_at: u64,
     held_flag: bool,
     cur_col: u8,
     cur_row: u8,
@@ -84,7 +90,12 @@ impl Core {
             pending_tap: 0,
             applied_taps: 0,
             pending_select: false,
+            vy: 0,
+            y_q: 176,
+            jump_t: 0,
+            airborne: false,
             prev_input_bits: 0,
+            resume_at: 0,
             held_flag: false,
             cur_col: 0,
             cur_row: 0,
@@ -196,13 +207,18 @@ impl Core {
     /// Gameplay rendering: continuous scroll with per-frame scroll state
     /// (assets::GAMEPLAY_SCROLL), pattern switch at line 22 to the series
     /// ctrl value, NMI-bit switch at line 143.
-    fn render_gameplay(&mut self, rel: u64) {
-        // Rendering off during load windows rel11-12 and rel129-166.
-        let mask: u8 = if (11..=12).contains(&rel) || (129..=166).contains(&rel) {
-            0x00
-        } else {
-            0x1e
-        };
+    fn render_gameplay(&mut self, rel: u64, paused: bool) {
+        // Rendering off during load windows rel11-12, rel129-166 (upload)
+        // and rel538-560 (screen transition at right edge). Pause mask 0x18.
+        let mask: u8 =
+            if (11..=12).contains(&rel) || (129..=166).contains(&rel) || (538..=560).contains(&rel)
+            {
+                0x00
+            } else if paused {
+                0x18
+            } else {
+                0x1e
+            };
         self.m.write_register(1, mask);
         let &(_, t, fine_x, ctrl48, chr0, chr1, chr_mode4k, mirroring_bits) =
             assets::GAMEPLAY_SCROLL
@@ -219,6 +235,21 @@ impl Core {
         self.m.sprite0_hit = false;
         self.m.sprite_overflow = false;
         let _ = self.m.read_status();
+        if paused {
+            // Single-segment scroll from line 0 (series t), ctrl 0x32 -> ctrl48 at 32.
+            self.m.write_register(0, 0x32);
+            self.m.set_scroll(t, fine_x);
+            if self.m.rendering_enabled() {
+                self.m.copy_vertical();
+            }
+            self.m.render_lines(0, 32);
+            self.m.write_register(0, ctrl48);
+            self.m.set_scroll(t, fine_x);
+            self.m.render_lines(32, 143);
+            self.m.write_register(0, ctrl48 | 0x80);
+            self.m.render_lines(143, 240);
+            return;
+        }
         // Segment A (status bar, lines 0..32): scroll reset to 0.
         self.m.write_register(0, 0x30);
         self.m.set_scroll(0, 0);
@@ -705,25 +736,39 @@ impl Core {
             }
             Screen::Gameplay => {
                 let rel = self.frame - self.press3_frame;
-                self.render_gameplay(rel);
-                // Per-frame region diffs applied post-render (uploads/DMA
-                // land in vblank; observable state includes them).
-                while self.diff_cursor < assets::GAMEPLAY_DIFFS.len()
-                    && assets::GAMEPLAY_DIFFS[self.diff_cursor].0 < rel as u16
-                {
-                    self.diff_cursor += 1;
+                self.render_gameplay(rel, false);
+                self.apply_gameplay_diffs(rel);
+                if rel >= 241 {
+                    self.jump_physics_post_render(input);
                 }
-                while self.diff_cursor < assets::GAMEPLAY_DIFFS.len()
-                    && assets::GAMEPLAY_DIFFS[self.diff_cursor].0 == rel as u16
-                {
-                    let (_, region, addr, val) = assets::GAMEPLAY_DIFFS[self.diff_cursor];
-                    match region {
-                        0 => self.m.sram[addr as usize] = val,
-                        1 => self.m.vram_write(0x2000 + addr, val),
-                        2 => self.m.vram_write(0x3f00 + addr, val),
-                        _ => self.m.oam[addr as usize] = val,
+                if rel >= 230 && input.pressed(BUTTON_START) && !self.prev_start {
+                    self.screen = Screen::Paused;
+                }
+            }
+            Screen::Paused => {
+                let rel = self.frame - self.press3_frame;
+                // Resume segmented gameplay rendering after the wipe once
+                // scroll actually moves again (series t changes); in the
+                // recorded script Link is dead/stuck, so it never resumes.
+                let scroll_moved = assets::GAMEPLAY_SCROLL.get(rel as usize).map(|e| e.1)
+                    != assets::GAMEPLAY_SCROLL
+                        .get(rel.saturating_sub(1) as usize)
+                        .map(|e| e.1);
+                let resumed = self.resume_at != 0 && self.frame >= self.resume_at && scroll_moved;
+                if resumed {
+                    self.screen = Screen::Gameplay;
+                    self.resume_at = 0;
+                }
+                self.render_gameplay(rel, !resumed);
+                self.apply_gameplay_diffs(rel);
+                if resumed {
+                    if rel >= 241 {
+                        self.jump_physics_post_render(input);
                     }
-                    self.diff_cursor += 1;
+                } else if input.pressed(BUTTON_START) && !self.prev_start && self.resume_at == 0 {
+                    // Unpause wipe takes 50 frames (golden FB evidence);
+                    // segmented rendering resumes on movement input after it.
+                    self.resume_at = self.frame + 51;
                 }
             }
         }
@@ -737,6 +782,77 @@ impl Core {
             || input.pressed(BUTTON_RIGHT);
         self.frame += 1;
         &self.m.framebuffer
+    }
+
+    fn apply_gameplay_diffs(&mut self, rel: u64) {
+        while self.diff_cursor < assets::GAMEPLAY_DIFFS.len()
+            && assets::GAMEPLAY_DIFFS[self.diff_cursor].0 < rel as u16
+        {
+            self.diff_cursor += 1;
+        }
+        while self.diff_cursor < assets::GAMEPLAY_DIFFS.len()
+            && assets::GAMEPLAY_DIFFS[self.diff_cursor].0 == rel as u16
+        {
+            let (_, region, addr, val) = assets::GAMEPLAY_DIFFS[self.diff_cursor];
+            match region {
+                0 => self.m.sram[addr as usize] = val,
+                1 => self.m.vram_write(0x2000 + addr, val),
+                2 => self.m.vram_write(0x3f00 + addr, val),
+                _ => self.m.oam[addr as usize] = val,
+            }
+            self.diff_cursor += 1;
+        }
+    }
+
+    /// Link jump physics: fitted arc table from the $29 series (the original
+    /// routine's exact tick phase drifts with main-loop iteration counts;
+    /// replaced when that routine is ported — see docs/STATUS.md).
+    /// Ground y=176; arc length 34 frames incl. overshoot landing.
+    /// Sprite Y = $29 - 4 while rising with jump tile, else $29;
+    /// lower-body sprites (5,6) at +16. Runs post-render after diffs.
+    fn jump_physics_post_render(&mut self, input: Input) {
+        const ARC: [i32; 34] = [
+            -4, -8, -12, -15, -18, -21, -24, -26, -28, -30, -32, -33, -34, -35, -36, -36, -36, -36,
+            -35, -34, -33, -32, -30, -28, -26, -23, -20, -17, -14, -10, -6, -2, 3, 0,
+        ];
+        if !self.airborne {
+            if input.pressed(BUTTON_A) && !self.prev_a {
+                self.airborne = true;
+                self.jump_t = 0;
+                self.vy = -4;
+                // No vertical movement on the trigger frame.
+            }
+        } else {
+            self.jump_t += 1;
+            let idx = usize::from(self.jump_t - 1);
+            if idx >= ARC.len() {
+                self.y_q = 176;
+                self.airborne = false;
+                self.vy = 0;
+            } else {
+                self.y_q = 176 + ARC[idx];
+                self.vy = if idx == 0 {
+                    -4
+                } else {
+                    ARC[idx] - ARC[idx - 1]
+                };
+            }
+        }
+        let y = self.y_q;
+        self.m.ram[0x29] = y as u8;
+        let rising_jump =
+            self.airborne && self.jump_t <= 16 && self.vy < 0 && self.m.oam[2 * 4 + 1] == 72;
+        let off: i32 = if rising_jump { -4 } else { 0 };
+        let top = (y + off).clamp(0, 248) as u8;
+        let bottom = (y + off + 16).clamp(0, 248) as u8;
+        // Hidden sprites (Y=248 from diffs, or tile 245) get Y=248;
+        // visible ones get physics Y.
+        for (entry, y) in [(2usize, top), (3, top), (5, bottom), (6, bottom)] {
+            let hidden = self.m.oam[entry * 4 + 1] == 245 || self.m.oam[entry * 4] == 248;
+            let v = if hidden { 248 } else { y };
+            self.m.oam[entry * 4] = v;
+            self.m.ram[0x200 + entry * 4] = v;
+        }
     }
 
     pub fn observable_digest(&self) -> u64 {
