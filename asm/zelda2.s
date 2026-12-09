@@ -1487,7 +1487,71 @@ cc0f_89:
         and #$01
         sta $0701
         rts
-.incbin "build/rom.nes", $1C010 + $CAF, $32C1
+; --- Hand asm: $CCAF link cluster + $CD1F stub.
+ccaf_af:
+        lda #$66
+        bne ccaf_cc
+        lda #$00
+        sta $0709
+        sta $075B
+        ldy $0748
+        lda $6A00,y
+        bne ccaf_cc
+        lda #$3D
+        cmp $6A3F,y
+        bne ccaf_af
+        lda #$51
+ccaf_cc:
+        and #$7F
+        sta $73
+        lda $6A3F,y
+        and #$3F
+        sta $74
+        lda $6ABD,y
+        and #$40
+        beq ccaf_f9
+        ldx $0562
+        cpx #$04
+        bcs ccaf_ff
+        inc $74
+        ldx $5F
+        lda $6A00,y
+        asl a
+        bcc ccaf_f2
+        ldx $0562
+ccaf_f2:
+        dex
+        beq ccaf_f9
+        dec $74
+        dec $74
+ccaf_f9:
+        jsr $FFC5
+        jmp $CF05
+ccaf_ff:
+        inc $73
+        ldx $5F
+        lda $6A00,y
+        asl a
+        bcc cd0f
+        lda $0562
+        lsr a
+        lsr a
+        tax
+cd0f:
+        dex
+        beq ccaf_f9
+        dec $73
+        dec $73
+        jmp $CCF9
+; $CD1F:
+        jsr $D15C
+        jsr $D385
+        .byte $21, $CF, $05, $CF, $1F, $86
+        .byte $FC, $A0, $00, $02, $00, $04, $05, $09
+        .byte $09, $0A, $0A, $0A, $0A, $0B, $0C, $06
+        .byte $00, $10, $20, $20, $30, $30, $30, $30
+        .byte $40, $50, $60
+.incbin "build/rom.nes", $1C010 + $D40, $3230
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$CCAF`/`$CD1F` | Link-adjust cluster (HAND ASM, $CCAF-$CD3F): $6A00/$6ABD bit adjusts on $73/$74 converging at $CCF9; $CD1F stub by $0738-series ($D15C/$D385, 3-word table) + $CD2A byte table. Gate A PASS. |
 | bank7 `$CC0F`/`$CC97` | Link routine (HAND ASM, $CC0F-$CCAE): $CB32-table compare -> $8409/$6A7E link record, $CC50 stage-init block, $CC89 alternate; $CC97 $6A7E unpack helper. Gate A PASS. |
 | bank7 `$CB32`/`$CB38` | Screen-link cluster (HAND ASM, $CB32-$CC0E): jmp-$C920 stub; $CB38 link setup from $6A3F/$6A00/$6ABD tables indexed by $0748 (screen-transition link selection feeding $0561 successors via $0706/$0707). Gate A PASS. |
 | bank7 `$CA85`/`$CB18` | Input-edge cluster (HAND ASM, $CA85-$CB31): $F7 vs $0744 nibble compare -> clears/$CF30 gate/$C358 params or $6974 copy + $0488 toggle; $CB18 $0783 helper; $CB27 bank tail. Gate A PASS. |
