@@ -2426,7 +2426,95 @@ d367_72:
         lda ($0C),y
         sta $0F
         jmp ($000E)
-.incbin "build/rom.nes", $1C010 + $139A, $2BD6
+; --- Hand asm: $D39A padding + $D3CC death-check cluster.
+        .res $30, $FF
+        .byte $80
+        rti
+; $D3CC:
+        lda $0494
+        beq d3cc_e9
+        ldx $050C
+        bne d3cc_e9
+        stx $0494
+        inx
+        stx $EC
+        lda #$02
+        sta $076C
+        lda #$00
+        sta $2001
+        jmp $E18A
+d3cc_e9:
+        jsr $FFC5
+        jsr $8DC3
+        lda $12
+        and #$01
+        tax
+        lda $070C,x
+        beq d3cc_33
+        dec $070C,x
+        lda $0783,x
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sec
+        sbc #$01
+        sta $00
+        lda $0773,x
+        clc
+        adc #$02
+        bcs d3cc_15
+        cmp $00
+        bcc d3cc_1c
+d3cc_15:
+        lda #$00
+        sta $070C,x
+        lda $00
+d3cc_1c:
+        sta $0773,x
+        lda $074F
+        ora $D3CA,x
+        sta $074F
+        lda $07FB
+        cmp #$10
+        beq d3cc_33
+        lda #$10
+        sta $EF
+d3cc_33:
+        lda $0756
+        ora $0755
+        .byte $F0, $3C              ; beq $D477
+        ldy #$0A
+        lda $0756
+        ldx $0755
+        bne d3cc_4b
+        cmp #$0A
+        bcs d3cc_4b
+        ldy #$01
+d3cc_4b:
+        sty $00
+        sec
+        sbc $00
+        sta $0756
+        bcs d3cc_58
+        dec $0755
+d3cc_58:
+        lda $0776
+        clc
+        adc $00
+        sta $0776
+        lda $0775
+        adc #$00
+        sta $0775
+        lda $07FB
+        cmp #$10
+        beq d3cc_74
+        lda #$10
+        sta $EF
+d3cc_74:
+        jmp $D4A3
+.incbin "build/rom.nes", $1C010 + $1477, $2AF9
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
