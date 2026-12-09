@@ -2317,7 +2317,65 @@ d2be_e5:
         iny
         bne d2be_e5
         rts
-.incbin "build/rom.nes", $1C010 + $12EC, $2C84
+; --- Hand asm: $D2EC stream upload engine ($D2EC-$D345).
+d2ec_top:
+        ldy #$00
+        lda ($00),y
+        cmp #$FF
+        .byte $F0, $F7                ; beq $D2EB (shared rts tail)
+        cmp #$4C
+        bne d2ec_307
+        iny
+        lda ($00),y
+        tax
+        iny
+        lda ($00),y
+        sta $01
+        stx $00
+        ldy #$00
+        lda ($00),y
+d2ec_307:
+        ldx $2002
+        sta $2006
+        iny
+        lda ($00),y
+        sta $2006
+        iny
+        lda ($00),y
+        asl a
+        pha
+        lda $FF
+        ora #$04
+        bcs d2ec_320
+        and #$FB
+d2ec_320:
+        sta $2000
+        pla
+        asl a
+        bcc d2ec_32a
+        ora #$02
+        iny
+d2ec_32a:
+        lsr a
+        lsr a
+        tax
+d2ec_32d:
+        bcs d2ec_330
+        iny
+d2ec_330:
+        lda ($00),y
+        sta $2007
+        dex
+        bne d2ec_32d
+        iny
+        tya
+        clc
+        adc $00
+        sta $00
+        bcc d2ec_top
+        inc $01
+        jmp $D2EC
+.incbin "build/rom.nes", $1C010 + $1346, $2C2A
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

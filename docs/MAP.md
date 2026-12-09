@@ -32,6 +32,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | Address (bank) | Fact |
 |---|---|
 | bank7 `$CE77` | Generic-copy tail (HAND ASM, $CE77-$CF20): $9400/$A900 -> $6D00 x673 copy loop, $9624-table -> $6DE2 fill, stage tails ($0736/$075F). Completes boot_copy_chunk. Gate A PASS. |
+| bank7 `$D2EC` | Stream upload engine (HAND ASM, $D2EC-$D345): ($00) ptr blocks [hi,lo,ctrl,data...]; $FF=end (to $D2EB rts), $4C=new ptr; ctrl bit7->$2000 inc32, bit6=RLE (pre-increment), bits5-0 count (0=256). Mirrors Machine::upload_stream. Gate A PASS. |
 | bank7 `$D19B`/`$D1CE`/`$D205`/`$D24C`/`$D266`/`$D280`/`$D2BE` | Integrators + clears (HAND ASM, $D19B-$D2EC): gravity/X/Y integrators (match staging integrate_object), shadow hide, screen clear stubs, zero-fill pages, VRAM clear routine. Gate A PASS. |
 | bank7 `$D0B8`/`$D120`/`$D15C` | Stream + stage-9 loop (HAND ASM, $D0B8-$D19A): fixed $0302 stream data, $96A8 double-call tail, $D120 loop ($9A04 + $D625 spawn checks), detectors $D15C/$D168/$D174. Gate A PASS. |
 | bank7 `$CFFC`/`$D04D` | Link + palette builder (HAND ASM, $CFFC-$D0B7): $8817 unpack, $C690/$CFEC calls; $D04D bank6 dispatch (3-word table) + $7919/$79A9 palette stream builder with $FF replacement. Gate A PASS. |
