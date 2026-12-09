@@ -2723,7 +2723,113 @@ d603_20:
         .byte $F0, $01              ; beq $D625
 d603_rts2:
         rts
-.incbin "build/rom.nes", $1C010 + $1625, $294B
+; --- Hand asm: $D625 spawn check + $D6C1/$D6CA dispatch.
+        lda $0732,x
+        sta $00
+        lda $0734,x
+        sta $01
+        ldx $10
+        ldy #$01
+d625_33:
+        tya
+        ldy #$00
+        cmp ($D6),y
+        .byte $B0, $EA              ; bcs $D624 (shared rts)
+        tay
+        iny
+        lda ($D6),y
+        asl a
+        rol a
+        rol a
+        and #$03
+        cmp $00
+        beq d625_4b
+d625_47:
+        iny
+        jmp $D633
+d625_4b:
+        dey
+        lda ($D6),y
+        and #$0F
+        cmp $01
+        beq d625_58
+        iny
+        jmp $D647
+d625_58:
+        lda ($D6),y
+        asl a
+        bcs d625_c0
+        inc $B6,x
+        pha
+        sec
+        ror a
+        sta ($D6),y
+        sty $02
+        pla
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        and #$07
+        tay
+        lda $D5FB,y
+        sta $2A,x
+        ldy $02
+        sty $BC,x
+        lda $00
+        sta $3C,x
+        lda $01
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $4E,x
+        iny
+        lda ($D6),y
+        and #$3F
+        sta $A1,x
+        jsr $DC91
+        lda $D5F9,y
+        sta $71,x
+        lda #$01
+        sta $1A,x
+        lsr a
+        sta $040E,x
+        sta $AF,x
+        sta $81,x
+        sta $043E,x
+        sta $057E,x
+        sta $0444,x
+        sta $04A0,x
+        ldy $A1,x
+        lda $6D21,y
+        sta $C2,x
+        tya
+        asl a
+        tay
+        lda $6D45,y
+        sta $0E
+        lda $6D46,y
+        jmp $D6D6
+d625_c0:
+        rts
+; $D6C1:
+        lda $A8,x
+        and #$10
+        beq d625_c0
+        jmp $E2EF
+; $D6CA:
+        lda $A1,x
+        asl a
+        tay
+        lda $6D8D,y
+        sta $0E
+        lda $6D8E,y
+d6d6:
+        sta $0F
+        jmp ($000E)
+.incbin "build/rom.nes", $1C010 + $16DB, $2895
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
