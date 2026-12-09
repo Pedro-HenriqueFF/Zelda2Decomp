@@ -1555,7 +1555,97 @@ pub fn enemy_sprite_dispatch_ef11(ram: &mut [u8], sram: &[u8], slot: u8) -> u16 
     ram_set(ram, 0x03, (flags >> 6) & 3);
     let lo = sram.get(0xE65 + ty * 2).copied().unwrap_or(0);
     let hi = sram.get(0xE66 + ty * 2).copied().unwrap_or(0);
-    u16::from(lo) | (u16::from(hi) << 8)
+    let word = u16::from(lo) | (u16::from(hi) << 8);
+    match word {
+        0xF0DD => builder_f0dd(ram, slot),
+        0xF027 => builder_f027(ram, slot),
+        _ => {}
+    }
+    word
+}
+
+/// Bank7 `$EBB0` type-0 builder Y wobble table.
+const TEBB0: [u8; 8] = [0x01, 0x02, 0x03, 0x04, 0x03, 0x02, 0x01, 0x00];
+
+/// Type-0 sprite builder (bank7 `$F0DD`): one shadow sprite at
+/// index `$91,x` unless `$C9` bit3 set. Y = `$00`+8+carry+
+/// `$EBB0[($12&$38)>>3]` (carry threaded from the lsr chain),
+/// X = `$01`, attr 1, tile $68+((`$12`&4)>>1).
+fn builder_f0dd(ram: &mut [u8], slot: u8) {
+    if ram_get(ram, 0xC9) & 8 != 0 {
+        return;
+    }
+    let y = usize::from(ram_get(ram, 0x91 + u16::from(slot)));
+    let f12 = ram_get(ram, 0x12);
+    let carry8 = u8::from(f12 & 8 != 0);
+    let (s1, c1) = ram_get(ram, 0x00).overflowing_add(8);
+    let (s2, _) = s1.overflowing_add(carry8);
+    let (s3, _) = s2.overflowing_add(u8::from(c1));
+    let xi = usize::from((f12 & 0x38) >> 3);
+    ram_set(ram, (0x200 + y) as u16, s3.wrapping_add(TEBB0[xi]));
+    ram_set(ram, (0x203 + y) as u16, ram_get(ram, 0x01));
+    ram_set(ram, (0x202 + y) as u16, 1);
+    ram_set(ram, (0x201 + y) as u16, 0x68 + ((f12 & 4) >> 1));
+}
+
+/// Type-13/14 sprite builder (bank7 `$F027`): `$03` adjust
+/// (ora $80 when `$AF,x`==0; +2 to `$00` when `$AF,x` negative),
+/// then the `$F0C6`/`$F216` sprite half (not yet ported), then
+/// three shadow sprites fanned below `$05DD` unless `$C9`&$0C,
+/// `$AF,x` negative, or `$2A,x`==`$05DD`.
+fn builder_f027(ram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    let mut a = ram_get(ram, 0x03);
+    let af = ram_get(ram, 0xAF + x);
+    if af == 0 {
+        a |= 0x80;
+    }
+    if af & 0x80 != 0 {
+        ram_set(ram, 0x00, ram_get(ram, 0x00).wrapping_add(2));
+    }
+    ram_set(ram, 0x03, a);
+    if ram_get(ram, 0xC9) & 0x0C != 0 || af & 0x80 != 0 {
+        return;
+    }
+    let y = usize::from(ram_get(ram, 0x91 + x));
+    let diff = ram_get(ram, 0x2A + x).wrapping_sub(ram_get(ram, 0x05DD));
+    if diff == 0 {
+        return;
+    }
+    // Loop: iny; sec; sbc #3; bpl — count = y at exit.
+    let mut count = 0u8;
+    let mut v = diff;
+    loop {
+        v = v.wrapping_sub(3);
+        if v & 0x80 != 0 {
+            break;
+        }
+        count = count.wrapping_add(1);
+    }
+    ram_set(ram, 0x00, count);
+    let mut start = if ram_get(ram, 0x12) & 1 != 0 {
+        0
+    } else {
+        count
+    };
+    start >>= 1;
+    let (s1, c1) = ram_get(ram, 0x05DD).overflowing_add(start);
+    ram_set(ram, (0x208 + y) as u16, s1);
+    let (s2, c2) = s1.overflowing_add(u8::from(c1));
+    let (s2, _) = s2.overflowing_add(count);
+    ram_set(ram, (0x20C + y) as u16, s2);
+    let (s3, _) = s2.overflowing_add(u8::from(c2));
+    let (s3, _) = s3.overflowing_add(count);
+    ram_set(ram, (0x210 + y) as u16, s3);
+    for off in [0x0Bu16, 0x0F, 0x13] {
+        ram_set(ram, (0x200 + y) as u16 + off, ram_get(ram, 0xCD));
+    }
+    for off in [0x0Au16, 0x0E, 0x12] {
+        ram_set(ram, (0x200 + y) as u16 + off, 1);
+    }
+    for off in [0x09u16, 0x0D, 0x11] {
+        ram_set(ram, (0x200 + y) as u16 + off, 0xBE);
+    }
 }
 
 /// `$DE3D`/`$DE40` step: release the slot when `$1A,x` >= 2
@@ -1677,19 +1767,120 @@ fn box_link_e975(ram: &mut [u8]) {
     ram_set(ram, 0x02, if carry { lo_x ^ 0xFF } else { 0x0D });
 }
 
+/// Bank7 `$E36C` Link X knockback velocities (index by
+/// facing+1, +2 when `$00` set) and `$E369` enemy knockback
+/// velocities (index facing+2).
+const TE36C: [u8; 5] = [0x0C, 0x04, 0xFC, 0x0D, 0xF3];
+const TE369: [u8; 6] = [0x60, 0x0C, 0xF4, 0x0C, 0x04, 0xFC];
+/// Bank7 `$E2AE` damage table (index `($0C<<3)+$0779`; entries
+/// past 57 are code bytes in ROM, unreachable for valid
+/// damage/sword combinations).
+const TE2AE: [u8; 57] = [
+    0x60, 0x10, 0x0C, 0x0C, 0x0C, 0x08, 0x04, 0x04, 0x04, 0x20, 0x1C, 0x14, 0x10, 0x0C, 0x0C, 0x08,
+    0x08, 0x30, 0x28, 0x24, 0x20, 0x18, 0x14, 0x10, 0x0C, 0x60, 0x48, 0x38, 0x30, 0x28, 0x20, 0x1C,
+    0x18, 0x90, 0x78, 0x60, 0x48, 0x38, 0x30, 0x28, 0x20, 0xE0, 0xA0, 0x80, 0x70, 0x60, 0x50, 0x40,
+    0x30, 0xE0, 0xC0, 0xA0, 0x90, 0x80, 0x70, 0x60, 0x50,
+];
+
+/// `$E399` (bank7): Link X knockback velocity `$70` from
+/// `$E36C` by facing (toward Link via `$DC91`, `$60,x`
+/// preserved); index = facing-1+1, +2 when `$00` != 0;
+/// skipped when the index equals `$A7`&3 (saved to `$0D`).
+fn e399_knockback(ram: &mut [u8], slot: u8, zero_flag: u8) {
+    let x = u16::from(slot);
+    let d = ram_get(ram, 0xA7) & 3;
+    ram_set(ram, 0x0D, d);
+    let saved = ram_get(ram, 0x60 + x);
+    let yi = dc91_facing(ram, slot);
+    ram_set(ram, 0x60 + x, saved);
+    let mut y = yi + 1;
+    if y as u8 == d {
+        return;
+    }
+    if zero_flag != 0 {
+        y += 2;
+    }
+    ram_set(ram, 0x70, TE36C[y]);
+}
+
+/// `$E371` (bank7): Link-hit damage/knockback handler. Sets
+/// `$00`=0; when `$0B`==0: `$0502`=$18 and `$E399` Link
+/// knockback. Always: enemy knockback `$043E,x` =
+/// `$E369[facing+1]` (doubled when `$040E,x` != 0).
+fn e371_damage(ram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    ram_set(ram, 0x00, 0);
+    if ram_get(ram, 0x0B) == 0 {
+        ram_set(ram, 0x0502, 0x18);
+        e399_knockback(ram, slot, 0);
+    }
+    let saved = ram_get(ram, 0x60 + x);
+    let yi = dc91_facing(ram, slot);
+    ram_set(ram, 0x60 + x, saved);
+    let mut v = TE369[yi + 2];
+    if ram_get(ram, 0x040E + x) != 0 {
+        v <<= 1;
+    }
+    ram_set(ram, 0x043E + x, v);
+}
+
+/// `$E2EF` (bank7): enemy damage resolution. Returns hardware
+/// carry (true = damage landed, knockback follows).
+fn e2ef_damage(ram: &mut [u8], sram: &[u8], slot: u8) -> bool {
+    let x = u16::from(slot);
+    let ty = usize::from(ram_get(ram, 0xA1 + x));
+    if ram_get(ram, 0x518) == 0 {
+        let fl = sram.get(0xDD5 + ty).copied().unwrap_or(0);
+        let a = if fl & 0x10 == 0 {
+            0
+        } else if ty == 6 {
+            0x14
+        } else {
+            0x0A
+        };
+        ram_set(ram, 0x05E8, a);
+    }
+    let dmg0 = sram.get(0xDF9 + ty).copied().unwrap_or(0) & 0x0F;
+    ram_set(ram, 0x0C, dmg0);
+    if ram_get(ram, 0x518) != 0 {
+        return false;
+    }
+    ram_set(ram, 0xE9, 1);
+    ram_set(ram, 0x00, 1);
+    e399_knockback(ram, slot, 1);
+    let idx = usize::from(dmg0 << 3) + usize::from(ram_get(ram, 0x779));
+    let mut dmg = TE2AE.get(idx).copied().unwrap_or(0);
+    if ram_get(ram, 0x70F) != 0 {
+        dmg >>= 1;
+    }
+    ram_set(ram, 0x0C, dmg);
+    let (hp, borrow) = ram_get(ram, 0x774).overflowing_sub(dmg);
+    ram_set(ram, 0x774, hp);
+    ram_set(ram, 0x74F, ram_get(ram, 0x74F) | 0x40);
+    if borrow {
+        ram_set(ram, 0x774, 0);
+        ram_set(ram, 0x0494, ram_get(ram, 0x0494).wrapping_add(1));
+    }
+    ram_set(ram, 0x050C, 0x20);
+    ram_set(ram, 0x518, 4);
+    ram_set(ram, 0x0400, 0);
+    ram_set(ram, 0xA7, ram_get(ram, 0xA7) & 0xFB);
+    ram_set(ram, 0x057D, 0xFE);
+    true
+}
+
 /// `$E563` (bank7): enemy-vs-Link hit test for `slot`.
 /// First box pair (`$E9D8`): overlap sets `$EC`=2/`$0B`=0 and
-/// tail-jumps `$E371` (damage handler — not yet ported; the
-/// `$EC/$0B` writes are faithful). Second pair (`$E975`):
-/// overlap runs `$E2EF` (enemy damage resolution — not yet
-/// ported, carry-clear stub); on carry, knockback Link
-/// (`$057D` <<= 1, `$70` = `$E556[facing]`) when `$0444,x`>=2.
-fn e563_step(ram: &mut [u8], _sram: &mut [u8], slot: u8) {
+/// tail-jumps `$E371`. Second pair (`$E975`): overlap runs
+/// `$E2EF`; on carry, knockback Link (`$057D` <<= 1,
+/// `$70` = `$E556[facing]`) when `$0444,x`>=2.
+fn e563_step(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     box_enemy_e5f3(ram, slot);
     box_link_e9d8(ram);
     if box_overlap_e9f9(ram) {
         ram_set(ram, 0xEC, 2);
         ram_set(ram, 0x0B, 0);
+        e371_damage(ram, slot);
         return;
     }
     box_enemy_e5f3(ram, slot);
@@ -1697,9 +1888,7 @@ fn e563_step(ram: &mut [u8], _sram: &mut [u8], slot: u8) {
     if !box_overlap_e9f9(ram) {
         return;
     }
-    // $E2EF unported: carry-clear (no enemy damage resolution).
-    let e2ef_carry = false;
-    if !e2ef_carry {
+    if !e2ef_damage(ram, sram, slot) {
         return;
     }
     let x = u16::from(slot);
@@ -1898,6 +2087,36 @@ fn upd_type13_d6df(ram: &mut [u8], sram: &mut [u8], slot: u8, word_hi: u8) {
     }
 }
 
+/// Type-0 update body (bank7 `$D91E`, via `$6D8D[0]`): when
+/// `$C9` bit3 clear and `$81,x`/`$07FE` both zero, arm
+/// (`$EC`=$C0, `$81,x`++); then `$DE40` tail; `$AF,x` gates
+/// the touched path (`$A8,x` bit4 -> `$AF`++, `$DE`++,
+/// `$070D`=$FF) and the release path (`$074B`|=$10, `$DE`=0,
+/// `$B6,x`=0 via `$DD47`).
+fn upd_type0_d91e(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    if ram_get(ram, 0xC9) & 8 == 0 && (ram_get(ram, 0x81 + x) | ram_get(ram, 0x07FE)) == 0 {
+        ram_set(ram, 0xEC, 0xC0);
+        ram_set(ram, 0x81 + x, ram_get(ram, 0x81 + x).wrapping_add(1));
+    }
+    de40_tail(ram, sram, slot);
+    if ram_get(ram, 0xAF + x) != 0 {
+        ram_set(ram, 0x74B, ram_get(ram, 0x74B) | 0x10);
+        if ram_get(ram, 0x070D) != 0 {
+            return;
+        }
+        ram_set(ram, 0xDE, 0);
+        ram_set(ram, 0xB6 + x, 0);
+        return;
+    }
+    if ram_get(ram, 0xA8 + x) & 0x10 == 0 {
+        return;
+    }
+    ram_set(ram, 0xAF + x, ram_get(ram, 0xAF + x).wrapping_add(1));
+    ram_set(ram, 0xDE, ram_get(ram, 0xDE).wrapping_add(1));
+    ram_set(ram, 0x070D, 0xFF);
+}
+
 /// Per-frame enemy update dispatch (`$D5DA`/`$D6CA`): for an
 /// active slot (`$B6`==1) jump to the `$6D8D[type]` body. Bodies
 /// ported for the traced types 13 (`$D6DF`), 33 (`$992F`), 34
@@ -1919,6 +2138,7 @@ pub fn enemy_update_dispatch(ram: &mut [u8], sram: &mut [u8], slot: u8) {
         0x992F => upd_type33_992f(ram, slot),
         0x994F => upd_type34_994f(ram, sram, slot),
         0xD6DF => upd_type13_d6df(ram, sram, slot, hi),
+        0xD91E => upd_type0_d91e(ram, sram, slot),
         _ => {}
     }
 }
@@ -3247,10 +3467,12 @@ mod tests {
         let w = enemy_sprite_dispatch_ef11(&mut ram, &sram, 4);
         assert_eq!(w, 0xF027);
         assert_eq!(ram[0x040E + 4], 2);
-        assert_eq!(ram[0x00], 0x77);
+        // $F027 builder head: $AF==0 -> $03 |= $80; second half
+        // overwrites $00 with the fan count (floor($77/3)=39).
+        assert_eq!(ram[0x00], 39);
         assert_eq!(ram[0x01], 0x5A);
         assert_eq!(ram[0x02], 2);
-        assert_eq!(ram[0x03], 2);
+        assert_eq!(ram[0x03], 0x82);
         // Type 33: word $95AD (rts builder).
         sram[0xDD5 + 33] = 0x00;
         sram[0xE65 + 33 * 2] = 0xAD;
@@ -3258,6 +3480,132 @@ mod tests {
         ram[0xA1 + 5] = 33;
         assert_eq!(enemy_sprite_dispatch_ef11(&mut ram, &sram, 5), 0x95AD);
         assert_eq!(ram[0x03], 0);
+    }
+
+    #[test]
+    fn builder_f0dd_type0_sprite_bytes() {
+        // $F0DD with $C9 bit3 clear, $12=$27 (probe f1351):
+        // Y=$85+8+0+$EBB0[4]=$90, tile $6A, attr 1, X=$CD staged.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xDD5] = 0x40;
+        sram[0xE65] = 0xDD;
+        sram[0xE66] = 0xF0;
+        ram[0xA1 + 1] = 0;
+        ram[0x2A + 1] = 0x85;
+        ram[0x91 + 1] = 0x98;
+        ram[0xCD] = 0xA5;
+        ram[0x12] = 0x27;
+        let w = enemy_sprite_dispatch_ef11(&mut ram, &sram, 1);
+        assert_eq!(w, 0xF0DD);
+        assert_eq!(ram[0x200 + 0x98], 0x90);
+        assert_eq!(ram[0x201 + 0x98], 0x6A);
+        assert_eq!(ram[0x202 + 0x98], 1);
+        assert_eq!(ram[0x203 + 0x98], 0xA5);
+        // $C9 bit3 set: builder writes nothing.
+        ram[0xC9] = 0xFF;
+        ram[0x200 + 0x98] = 0xEE;
+        enemy_sprite_dispatch_ef11(&mut ram, &sram, 1);
+        assert_eq!(ram[0x200 + 0x98], 0xEE);
+    }
+
+    #[test]
+    fn builder_f027_fan_sprites() {
+        // $2A-$05DD=$10 -> count 5; $12=0 -> start v=5>>1=2.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xDD5 + 13] = 0x81;
+        sram[0xE65 + 13 * 2] = 0x27;
+        sram[0xE66 + 13 * 2] = 0xF0;
+        ram[0xA1 + 4] = 13;
+        ram[0x91 + 4] = 8;
+        ram[0x2A + 4] = 0x90;
+        ram[0x05DD] = 0x80;
+        ram[0xCD] = 0x33;
+        enemy_sprite_dispatch_ef11(&mut ram, &sram, 4);
+        assert_eq!(ram[0x03], 0x82);
+        assert_eq!(ram[0x208 + 8], 0x82);
+        assert_eq!(ram[0x20C + 8], 0x87);
+        assert_eq!(ram[0x210 + 8], 0x8C);
+        for off in [0x09u16, 0x0D, 0x11] {
+            assert_eq!(ram[0x200 + 8 + off as usize], 0xBE);
+        }
+        for off in [0x0Au16, 0x0E, 0x12] {
+            assert_eq!(ram[0x200 + 8 + off as usize], 1);
+        }
+        for off in [0x0Bu16, 0x0F, 0x13] {
+            assert_eq!(ram[0x200 + 8 + off as usize], 0x33);
+        }
+    }
+
+    #[test]
+    fn e371_damage_knockback_values() {
+        // Link left of enemy (facing recompute yi=1), $0B=0.
+        let mut ram = [0u8; 0x800];
+        ram[0x60 + 2] = 2;
+        ram[0x4E + 2] = 0x30;
+        ram[0x3C + 2] = 1;
+        ram[0xA7] = 0;
+        e371_damage(&mut ram, 2);
+        assert_eq!(ram[0x0502], 0x18);
+        assert_eq!(ram[0x70], 0xFC);
+        assert_eq!(ram[0x043E + 2], 0x0C);
+        assert_eq!(ram[0x60 + 2], 2); // preserved through $DC91
+    }
+
+    #[test]
+    fn e2ef_damage_resolution() {
+        // Type13, $6DF9&0xF=5, $0779=2 -> idx42 = $A0 damage.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        // DD5 bit4 set (probe type13 byte is 1, bit4 clear;
+        // 1 exercises the nonzero /bin/bash5E8 path instead).
+        sram[0xDD5 + 13] = 0x91;
+        sram[0xDF9 + 13] = 0x35;
+        ram[0xA1 + 3] = 13;
+        ram[0x518] = 0;
+        ram[0x779] = 2;
+        ram[0x774] = 0x50;
+        ram[0xA7] = 0xFF;
+        ram[0x4E + 3] = 0x30;
+        ram[0x3C + 3] = 1;
+        assert!(e2ef_damage(&mut ram, &sram, 3));
+        assert_eq!(ram[0x05E8], 0x0A);
+        assert_eq!(ram[0x0C], 0xA0);
+        assert_eq!(ram[0x774], 0);
+        assert_eq!(ram[0x0494], 1);
+        assert_eq!(ram[0x70], 0xF3);
+        assert_eq!(ram[0x050C], 0x20);
+        assert_eq!(ram[0x518], 4);
+        assert_eq!(ram[0x057D], 0xFE);
+        assert_eq!(ram[0xA7], 0xFB);
+    }
+
+    #[test]
+    fn upd_type0_frozen_probe_path() {
+        // Probe slot1 f1356 setup: $C9=$FF (skip arm), $AF=0,
+        // $A8 bit4 clear -> frozen; $EF11 head still ticks.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xDD5] = 0x40;
+        sram[0xE65] = 0xDD;
+        sram[0xE66] = 0xF0;
+        sram[0xD8D] = 0x1E;
+        sram[0xD8E] = 0xD9;
+        ram[0xB6 + 1] = 1;
+        ram[0xA1 + 1] = 0;
+        ram[0xC9] = 0xFF;
+        ram[0x2A + 1] = 0x85;
+        ram[0xCD] = 0x42;
+        ram[0x040E + 1] = 5;
+        ram[0x1A + 1] = 1;
+        enemy_update_dispatch(&mut ram, &mut sram, 1);
+        assert_eq!(ram[0xB6 + 1], 1);
+        assert_eq!(ram[0xAF + 1], 0);
+        assert_eq!(ram[0x81 + 1], 0);
+        assert_eq!(ram[0x040E + 1], 4);
+        assert_eq!(ram[0x00], 0x85);
+        assert_eq!(ram[0x03], 1);
     }
 
     #[test]
