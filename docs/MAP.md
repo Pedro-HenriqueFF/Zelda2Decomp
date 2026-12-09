@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$C89D`/`$C912`/`$C927` | Pairs interpreter (HAND ASM, $C89D-$C940): ($D4) pair walk via $C988/$C95F, $D0-continue, hi-nibble dispatch: $C912 (6-word $80EE/$9B86 bank1 table), $0F -> $C9A5 spawn, else $C927 (7-word $812F/$9BCB/$D000 table). Gate A PASS. |
 | bank7 `$C819`/`$C82B` | Buffer-select + placement (HAND ASM, $C819-$C89C): $D385 by $0707 (6-word bank1 table), placement windows via $C735 masks/$010E, $40-skip/$42-write-only rules, $010D attr row. Gate A PASS. |
 | bank7 `$C755` | Record interpreter (HAND ASM, $C755-$C818): header unpack from rec[2] ($0731/$0486/$010C), jsr $C819, column loop via $C95C/$C947 with $0F-skip + dey backtracks, $C82B placement, 64-col bound. Gate A PASS. |
 | bank7 `$C722`/`$C735` | Tails (HAND ASM): $073D=0/inc $0726 -> jmp $CF05; $0726=0 -> jmp $CF05. $C735 tile-pattern table 32B (HAND .byte). Gate A PASS. |

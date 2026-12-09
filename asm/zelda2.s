@@ -958,7 +958,79 @@ c82b_878:
         and #$0F
         sta $0A
         rts
-.incbin "build/rom.nes", $1C010 + $89D, $36D3
+; --- Hand asm: $C89D pairs interpreter + $C912/$C927 dispatch.
+        lda #$00
+        sta $0717
+        sta $010A
+        sta $0757
+        sta $0758
+        tay
+        lda ($D4),y
+        sta $072E
+        iny
+        lda ($D4),y
+        and #$60
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $D1
+        lda #$04
+        sta $072F
+        ldy $072F
+c89d_loop:
+        lda ($D4),y
+        sta $0730
+        jsr $C988
+        iny
+        lda ($D4),y
+        sta $0731
+        iny
+        sty $072F
+        jsr $C95F
+        lda $0730
+        and #$F0
+        cmp #$D0
+        bne c89d_8e9
+        cpy $072E
+        bne c89d_loop
+        rts
+c89d_8e9:
+        lda $0731
+        and #$F0
+        beq c89d_8f6
+        jsr $C912
+        jmp $C909
+c89d_8f6:
+        lda $0731
+        cmp #$0F
+        bne c89d_906
+        jsr $C9A5
+        inc $072F
+        jmp $C909
+c89d_906:
+        jsr $C927
+c89d_909:
+        ldy $072F
+        cpy $072E
+        bne c89d_loop
+        rts
+; $C912: $D385 by $0707 (4-word table).
+        ldx $0731
+        lda $0707
+        jsr $D385
+        .byte $EE, $80, $86, $9B, $86, $9B, $EE, $80, $EE, $80, $EE, $80
+; $C927: $D385 by $0707 (6-word table).
+        ldx $0731
+        lda $0707
+        jsr $D385
+        .byte $2F, $81, $CB, $9B, $CB, $9B, $2F, $81
+        .byte $2F, $81, $2F, $81, $00, $D0
+; $C93E:
+        ldy #$70
+        rts
+.incbin "build/rom.nes", $1C010 + $941, $362F
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
