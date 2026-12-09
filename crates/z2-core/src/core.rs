@@ -58,6 +58,8 @@ pub struct Core {
     jump_base: i32,
     jump_t: u8,
     airborne: bool,
+    render_next_scroll16: u16,
+    scroll_before16: u16,
     prev_input_bits: u8,
     resume_at: u64,
     held_flag: bool,
@@ -96,6 +98,8 @@ impl Core {
             jump_base: 176,
             jump_t: 0,
             airborne: false,
+            render_next_scroll16: 0,
+            scroll_before16: 0,
             prev_input_bits: 0,
             resume_at: 0,
             held_flag: false,
@@ -269,6 +273,21 @@ impl Core {
         }
         self.m.render_lines(0, 32);
         // Segment B (main area): series scroll + ctrl from line 32.
+        // Walk window rel166-507: computed scroll from the ported
+        // accumulator state ($072A:$072C 16-bit, $FD fine) instead
+        // of the asset series (validated vs probe 342/342 frames).
+        let (t, fine_x) = if !paused && (166..=507).contains(&rel) {
+            let scroll16 = self.render_next_scroll16;
+            let coarse_x = (scroll16 >> 3) & 31;
+            let coarse_y = u16::from(self.m.ram[0xFC] >> 3) & 31;
+            let nt = (scroll16 >> 8) & 3;
+            (
+                coarse_x | (coarse_y << 5) | (nt << 10),
+                self.m.ram[0xFD] & 7,
+            )
+        } else {
+            (t, fine_x)
+        };
         self.m.write_register(0, ctrl48);
         self.m.set_scroll(t, fine_x);
         self.m.render_lines(32, 143);
@@ -749,6 +768,9 @@ impl Core {
                 let rel = self.frame - self.press3_frame;
                 self.render_gameplay(rel, false);
                 self.gameplay_load_builders(rel);
+                if (166..=507).contains(&rel) {
+                    self.walk_chain(input, rel);
+                }
                 self.apply_gameplay_diffs(rel);
                 if rel >= 241 {
                     self.jump_physics_post_render(input);
@@ -859,6 +881,22 @@ impl Core {
                 self.m.ram[0x722] = 15;
                 self.m.ram[0x736] = 9;
                 self.m.ram[0x3A3] = 0;
+                // Walk scroll state init (traced at load end):
+                // $072A:$072C = $0100, $FD/$FC = 0, fraction/dir 0.
+                self.m.ram[0x72A] = 0;
+                self.m.ram[0x72B] = 0;
+                self.m.ram[0xFD] = 0;
+                self.m.ram[0xFC] = 0;
+                self.m.ram[0x72C] = 0;
+                self.m.ram[0x72D] = 0xFF;
+                self.m.ram[0x17] = 1;
+                // Walk object state init (traced at load end):
+                // $D1 from $C89D entry (($D4),1&$60)>>5 = 2 for spawn.
+                self.m.ram[0xD1] = (staging::SPAWN_RECORD[1] & 0x60) >> 5;
+                self.m.ram[0x5F] = 2;
+                self.m.ram[0x3D6] = 0;
+                self.m.ram[0x4D] = 112;
+                self.m.ram[0x3B] = 1;
                 let _ = staging::build_screen_buffers_partial(
                     &staging::SPAWN_RECORD,
                     0,
@@ -968,6 +1006,50 @@ impl Core {
         self.m.upload_stream(0x03A4, &|a: u16| {
             page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
         });
+    }
+
+    /// Walk chain (post-render, rel166-507 spawn walk): velocity
+    /// ramp -> integrator ($14 delta) -> $5F sign update -> scroll
+    /// step. `$0742` = 1 while Right held (traced spawn-walk case;
+    /// generic input-direction setter pending with object engine).
+    fn walk_chain(&mut self, input: Input, rel: u64) {
+        use crate::staging;
+        // Render uses previous frame-end scroll state (asset lag).
+        self.scroll_before16 = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
+        if rel == 166 {
+            // Stage-11 entry writes traced at $8D39 (f626): $072A=1
+            // and object frac accumulators zeroed ($03D6 overlaps
+            // the strip-stream page, left as stream data by load).
+            self.m.ram[0x72A] = 1;
+            self.m.ram[0x3D6] = 0;
+            self.m.ram[0x3E6] = 0;
+        }
+        // Velocity input lags one frame (joypad store lag, traced:
+        // Right at f700 ramps velocity at f701).
+        let _ = input;
+        self.m.ram[0x742] = if self.prev_input_bits & 1 != 0 { 1 } else { 0 };
+        staging::link_velocity_step(&mut self.m.ram);
+        if self.m.ram[0x752] == 0 {
+            let d = staging::integrate_x(&mut self.m.ram, 0);
+            self.m.ram[0x14] = d;
+        }
+        // $938A: $5F by velocity sign (applies next frame).
+        if self.m.ram[0x70] & 0x80 != 0 {
+            self.m.ram[0x5F] = 2;
+        } else if self.m.ram[0x70] != 0 {
+            self.m.ram[0x5F] = 1;
+        }
+        staging::walk_scroll_step(&mut self.m.ram, &self.m.sram);
+        // Sub-frame phase (golden-verified): accumulation lands
+        // before next frame's line-32 split iff this chain ended
+        // at $0740==0 (or is the stage-11 entry frame); otherwise
+        // the render keeps the pre-chain scroll state.
+        let after = (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
+        self.render_next_scroll16 = if rel == 166 || self.m.ram[0x740] == 0 {
+            after
+        } else {
+            self.scroll_before16
+        };
     }
 
     fn apply_gameplay_diffs(&mut self, rel: u64) {

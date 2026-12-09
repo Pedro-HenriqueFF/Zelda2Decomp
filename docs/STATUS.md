@@ -62,6 +62,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | NT clear uploads + generic $0770 load state | done | $D2BD clears wired rel130 ($24)/rel131 ($20); rel124 = H->V mirroring flip (scroll assets, zero physical writes); build_load_state generic (save template copy + derived $0773/$0774 + min-table $0770/$0771); ~5.7k more diffs removed, golden+FCEUX still green |
 | $99BD walk scroll accumulator | done | staging::scroll_accumulate (pushed-delta entry, $00=0 traced); unit test vs traced f705-720 $FD series; delta source (bank6 object dispatch velocity) next |
 | Walk scroll step + Link velocity + integrator | done | staging::walk_scroll_step ($9928 edge limits/fraction/direction), link_velocity_step ($93BC ramp, tables embedded), integrate_object X/Y ($D1CE 8.4 fixed-point); all validated vs traced f700-729 series; wiring into render/sprite composition next |
+| Walk chain wired into render scroll (rel166-507) | done* | core.rs walk_chain (velocity->integrate->scroll step, $0742 joypad-lag) + computed (t,fine_x) from $072A:$072C/$FD with sub-frame phase rule ($0740==0 exit); mapping validated 342/342 vs probe; *Link sprite X + transitions still diffs (see Limitations) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -104,9 +105,10 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   table by `$0725` (RAM buffers e.g. `$0302` staged by `$C4CB` setups from
   ROM via `$BA40` copier; one fixed-bank stream `$C449` at `$0725`=12).
   Interpreters+builders since ported and wired for spawn load;
-  walk scroll/velocity/integrator ported standalone. Next: wire
-  Link movement into render/sprite OAM, $C690 generic scroll
-  params, enemy routines, $C4CB selection for other screens.
+  walk chain now drives render scroll rel166-507. Next: Link
+  sprite OAM from integrator positions, $C690 generic scroll
+  params, enemy routines, transitions beyond rel507, $C4CB
+  selection for other screens.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
