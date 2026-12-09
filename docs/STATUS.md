@@ -62,6 +62,12 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - Frame timing: dot-based (341/line, 262 lines) but odd-frame dot skip ignored and
   DMA stall fixed at 513 cycles (514 odd-cycle variant unmodelled).
 - `$2007` reads return immediately; hardware buffers VRAM reads (except palette). Unmodelled.
+- **Right-edge transition deadlock (both emulators):** walking off the spawn
+  screen's right edge (~f1400) enters a loader state (`$0736`=5, checkerboard
+  NT, frozen counters) that never completes in z2-nes *or* FCEUX under holds,
+  releases, jumps, or Start taps. Likely Link falls at a cliff / loader waits
+  on a condition our scripts don't meet. Next: disassemble loader stage5
+  wait ($B24E sequencer stage2 / $C4CB $0736=8 trigger) or try Down-entry.
 - **Post-unpause rendering diverges vs FCEUX:** after unpause z2-nes keeps
   pause-style single-segment rendering (static scroll) while FCEUX resumes
   segmented gameplay rendering (FB diff ~30k px at steady frames; NT exact).
