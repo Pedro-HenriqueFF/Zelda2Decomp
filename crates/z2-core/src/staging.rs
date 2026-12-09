@@ -1559,6 +1559,7 @@ pub fn enemy_sprite_dispatch_ef11(ram: &mut [u8], sram: &[u8], slot: u8) -> u16 
     match word {
         0xF0DD => builder_f0dd(ram, slot),
         0xF027 => builder_f027(ram, slot),
+        0x9C43 => builder_9c43(ram, sram, slot),
         _ => {}
     }
     word
@@ -1566,6 +1567,186 @@ pub fn enemy_sprite_dispatch_ef11(ram: &mut [u8], sram: &[u8], slot: u8) -> u16 
 
 /// Bank7 `$EBB0` type-0 builder Y wobble table.
 const TEBB0: [u8; 8] = [0x01, 0x02, 0x03, 0x04, 0x03, 0x02, 0x01, 0x00];
+
+/// Bank7 sprite-pair tile tables at `$EE51`/`$EE52` (adjacent,
+/// one byte apart: `$EE52[i]` == `$EE51[i+1]`).
+const TEE51: [u8; 65] = [
+    0x86, 0x86, 0x88, 0x88, 0xDC, 0xDE, 0xAC, 0xAC, 0xE4, 0xE6, 0xE8, 0xEA, 0xC0, 0xC2, 0xC0, 0xC4,
+    0xBA, 0xBC, 0xC6, 0xC8, 0xCA, 0xCC, 0x50, 0x50, 0x4E, 0x4E, 0x7C, 0x7E, 0x80, 0x82, 0xB6, 0xB8,
+    0xBB, 0xBD, 0xBF, 0xC1, 0xC3, 0xC3, 0xB2, 0xB2, 0xB4, 0xB4, 0x24, 0x24, 0xB0, 0xB0, 0x8C, 0xF5,
+    0x8E, 0xF5, 0x90, 0xF5, 0x92, 0xF5, 0x94, 0xF5, 0x96, 0xF5, 0x98, 0xF5, 0x9A, 0xF5, 0x66, 0xF5,
+    0x00,
+];
+
+/// `$F1B5` (bank7): sprite attributes for the pair at shadow
+/// index `y`: attr = (attr_in | `$03`), flash-modulated by the
+/// `$040E,$10` death timer when set; written to both sprites.
+fn f1b5_attr(ram: &mut [u8], attr_in: u8, y: usize) {
+    ram_set(ram, 0x09, y as u8);
+    let slot = ram_get(ram, 0x10);
+    let mut a = attr_in | ram_get(ram, 0x03);
+    let timer = ram_get(ram, 0x040E + u16::from(slot));
+    if timer != 0 {
+        a = (a & 0xFC) | ((timer >> 1) & 3);
+    }
+    ram_set(ram, (0x202 + y) as u16, a);
+    ram_set(ram, (0x206 + y) as u16, a);
+}
+
+/// `$F1D7` (bank7): hide shadow sprites at `y`/`y`+4 (Y=$F8)
+/// when `$C9` bits 3/2 set (masks $08 then $04).
+fn f1d7_hide(ram: &mut [u8], y: usize) {
+    let mut mask = 8u8;
+    let mut yy = y;
+    for _ in 0..2 {
+        if mask & ram_get(ram, 0xC9) != 0 {
+            ram_set(ram, (0x200 + yy) as u16, 0xF8);
+        }
+        yy += 4;
+        mask >>= 1;
+    }
+}
+
+/// `$F236` common tail of the sprite-pair writers: attr via
+/// `$F1B5`, then (unless `$C9`&$F0) Y/X shadow writes + hide,
+/// `$00` += $10. Returns (pattern+2, y+8) for chained calls.
+fn f236_tail(ram: &mut [u8], attr: u8, pattern: usize, y: usize) -> (usize, usize) {
+    ram_set(ram, 0x0F, 1);
+    f1b5_attr(ram, attr, y);
+    if ram_get(ram, 0xC9) & 0xF0 == 0 {
+        ram_set(ram, (0x200 + y) as u16, ram_get(ram, 0x00));
+        ram_set(ram, (0x204 + y) as u16, ram_get(ram, 0x00));
+        f1d7_hide(ram, y);
+        ram_set(ram, (0x203 + y) as u16, ram_get(ram, 0x01));
+        ram_set(ram, (0x207 + y) as u16, ram_get(ram, 0x01).wrapping_add(8));
+    }
+    ram_set(ram, 0x00, ram_get(ram, 0x00).wrapping_add(0x10));
+    (pattern + 2, y + 8)
+}
+
+/// `$F1F4` (bank7): sprite-pair writer from SRAM `$6ED4`/`$6ED5`
+/// tables (flip when `$02` bit0 set: swapped tiles, attr $40).
+/// Returns (pattern+2, y+8).
+fn f1f4_writer(ram: &mut [u8], sram: &[u8], pattern: usize, y: usize) -> (usize, usize) {
+    let t1 = sram.get(0xED4 + pattern).copied().unwrap_or(0);
+    let t2 = sram.get(0xED5 + pattern).copied().unwrap_or(0);
+    let attr = if ram_get(ram, 0x02) & 1 != 0 {
+        ram_set(ram, (0x205 + y) as u16, t1);
+        ram_set(ram, (0x201 + y) as u16, t2);
+        0x40
+    } else {
+        ram_set(ram, (0x201 + y) as u16, t1);
+        ram_set(ram, (0x205 + y) as u16, t2);
+        0
+    };
+    f236_tail(ram, attr, pattern, y)
+}
+
+/// `$F216` (bank7): sprite-pair writer from ROM `$EE51`/`$EE52`
+/// tables. Returns (pattern+2, y+8).
+fn f216_writer(ram: &mut [u8], pattern: usize, y: usize) -> (usize, usize) {
+    let t1 = TEE51.get(pattern).copied().unwrap_or(0);
+    let t2 = TEE51.get(pattern + 1).copied().unwrap_or(0);
+    let attr = if ram_get(ram, 0x02) & 1 != 0 {
+        ram_set(ram, (0x205 + y) as u16, t1);
+        ram_set(ram, (0x201 + y) as u16, t2);
+        0x40
+    } else {
+        ram_set(ram, (0x201 + y) as u16, t1);
+        ram_set(ram, (0x205 + y) as u16, t2);
+        0
+    };
+    f236_tail(ram, attr, pattern, y)
+}
+
+/// `$F0C6` (bank7): one `$F216` pair at the caller's pattern
+/// index (X) and sprite index (Y).
+fn f0c6_pair(ram: &mut [u8], pattern: usize, y: usize) {
+    let _ = f216_writer(ram, pattern, y);
+}
+
+/// Bank1 `$9C95` pattern table and `$9C9F`/`$9C9B` phase tables
+/// for the type-34 builder (`$9CA4`).
+const T9C95: [u8; 6] = [0x24, 0x1E, 0x24, 0x2A, 0x30, 0x36];
+const T9C9F: [u8; 4] = [0x00, 0x01, 0x00, 0x01];
+const T9C9B: [u8; 4] = [0x04, 0xF8, 0xFC, 0x08];
+
+/// Type-34 builder helper (bank1 `$9CA4`): builds two sprite
+/// pairs via `$F1F4`, then phase-adjusts `$00`/`$01`/`$02` and
+/// optionally accumulates shadow attr at `$01FB,y`.
+fn builder_9ca4(ram: &mut [u8], sram: &[u8], slot: u8) {
+    let x = u16::from(slot);
+    let d9 = ram_get(ram, 0x02);
+    ram_set(ram, 0xD9, d9);
+    let mut state = ram_get(ram, 0x81 + x);
+    if state == 2 && ram_get(ram, 0x0504 + x) < 8 {
+        state >>= 1;
+    }
+    ram_set(ram, 0x05E4, state);
+    let pattern: usize = if state == 0 {
+        if ram_get(ram, 0x71 + x) == 0 {
+            usize::from(T9C95[0])
+        } else if ram_get(ram, 0x12) & 8 != 0 {
+            0x1E
+        } else {
+            0x24
+        }
+    } else {
+        usize::from(T9C95[usize::from(state).min(5)])
+    };
+    let y0 = usize::from(ram_get(ram, 0x91 + x));
+    let (p1, y1) = f1f4_writer(ram, sram, pattern, y0);
+    let (p2, y2) = f1f4_writer(ram, sram, p1, y1);
+    ram_set(ram, 0x0D, p2 as u8);
+    let mut y = y2;
+    if ram_get(ram, 0xC9) != 0 || state == 0 {
+        return;
+    }
+    if state == 1 {
+        ram_set(ram, 0x02, ram_get(ram, 0x02) ^ 3);
+    }
+    // $9CF6/$9D08 phase adjusts:
+    ram_set(ram, 0x00, ram_get(ram, 0x00).wrapping_sub(0x18));
+    if state >= 3 {
+        ram_set(ram, 0x00, ram_get(ram, 0x2A + x));
+    }
+    let mut pat = usize::from(T9C9F[usize::from(state.saturating_sub(1)).min(3)]);
+    if d9 == 1 {
+        pat += 2;
+    }
+    let mut addend = T9C9B[pat.min(3)];
+    let v504 = ram_get(ram, 0x0504 + x);
+    if (3..0x0D).contains(&v504) {
+        addend <<= 1;
+    }
+    ram_set(ram, 0x01, ram_get(ram, 0x01).wrapping_add(addend));
+    // jsr $F0D7: NMOS illegal-NOP entry landing on `ldx $10; rts`.
+    if state.wrapping_add(1) & 3 != 0 {
+        return;
+    }
+    let mut a = 0xF3u8;
+    if d9 != 2 {
+        a = 0x0C;
+        y += 4;
+    }
+    let addr = (0x1FB + y) as u16;
+    ram_set(ram, addr, ram_get(ram, addr).wrapping_add(a));
+}
+
+/// Type-34 sprite builder (bank1 `$9C43`): `$81,x` animation
+/// state from `$12` bit4 (+3), `$9CA4` pairs, then staging
+/// `$00`/`$01` and the vestigial `jmp $F0D7` tail (illegal-NOP
+/// entry: net `ldx $10; rts`).
+fn builder_9c43(ram: &mut [u8], sram: &[u8], slot: u8) {
+    let x = u16::from(slot);
+    ram_set(ram, 0x81 + x, ((ram_get(ram, 0x12) & 0x10) >> 4) + 3);
+    builder_9ca4(ram, sram, slot);
+    let (_sy, cy) = ram_get(ram, 0x91 + x).overflowing_add(8);
+    let (s00, _) = ram_get(ram, 0x2A + x).overflowing_add(0x10);
+    let (s00, _) = s00.overflowing_add(u8::from(cy));
+    ram_set(ram, 0x00, s00);
+    ram_set(ram, 0x01, ram_get(ram, 0xCD));
+}
 
 /// Type-0 sprite builder (bank7 `$F0DD`): one shadow sprite at
 /// index `$91,x` unless `$C9` bit3 set. Y = `$00`+8+carry+
@@ -1604,6 +1785,11 @@ fn builder_f027(ram: &mut [u8], slot: u8) {
         ram_set(ram, 0x00, ram_get(ram, 0x00).wrapping_add(2));
     }
     ram_set(ram, 0x03, a);
+    // First half ($F048): $02 = ((($12>>3)&1)+1), then $F0C6
+    // pair at pattern $10, sprite index $91,x.
+    ram_set(ram, 0x02, ((ram_get(ram, 0x12) >> 3) & 1) + 1);
+    let y91 = usize::from(ram_get(ram, 0x91 + x));
+    f0c6_pair(ram, 0x10, y91);
     if ram_get(ram, 0xC9) & 0x0C != 0 || af & 0x80 != 0 {
         return;
     }
@@ -3471,7 +3657,8 @@ mod tests {
         // overwrites $00 with the fan count (floor($77/3)=39).
         assert_eq!(ram[0x00], 39);
         assert_eq!(ram[0x01], 0x5A);
-        assert_eq!(ram[0x02], 2);
+        // $F027 first half overwrites $02: ($12>>3)&1 + 1 = 1.
+        assert_eq!(ram[0x02], 1);
         assert_eq!(ram[0x03], 0x82);
         // Type 33: word $95AD (rts builder).
         sram[0xDD5 + 33] = 0x00;
@@ -3579,6 +3766,96 @@ mod tests {
         assert_eq!(ram[0x518], 4);
         assert_eq!(ram[0x057D], 0xFE);
         assert_eq!(ram[0xA7], 0xFB);
+    }
+
+    #[test]
+    fn upd_type34_frame1842_seeded() {
+        // Seeded from probe f1842 slot2 (type34, live walk):
+        // one dispatch must reproduce f1843 fields.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xD8D + 34 * 2] = 0x4F;
+        sram[0xD8E + 34 * 2] = 0x99;
+        sram[0xDD5 + 34] = 0x50;
+        sram[0xE65 + 34 * 2] = 0x43;
+        sram[0xE66 + 34 * 2] = 0x9C;
+        sram[0xED4 + 42] = 0x11;
+        sram[0xED5 + 42] = 0x22;
+        sram[0xED4 + 44] = 0x33;
+        sram[0xED5 + 44] = 0x44;
+        ram[0xB6 + 2] = 1;
+        ram[0xA1 + 2] = 34;
+        ram[0x4E + 2] = 0x77;
+        ram[0x3C + 2] = 1;
+        ram[0x71 + 2] = 0x10;
+        ram[0x73] = 0x10;
+        ram[0x580] = 0x22;
+        ram[0x2A + 2] = 0xA2;
+        ram[0x1A + 2] = 1;
+        ram[0x60 + 2] = 1;
+        ram[0x81 + 2] = 3;
+        ram[0x91 + 2] = 0x80;
+        ram[0xC9] = 0xFF;
+        ram[0xCD] = 0x8B;
+        ram[0x12] = 0x80;
+        ram[0xCC] = 0x70;
+        ram[0x9F] = 1;
+        ram[0x17] = 1;
+        ram[0x29] = 0xB0;
+        ram[0x02] = 0x78;
+        let blk: [u8; 32] = [
+            0xA0, 0x1D, 0x41, 0x01, 0xA0, 0x1B, 0x41, 0x09, 0xB0, 0xFE, 0x41, 0x01, 0xB0, 0xFC,
+            0x41, 0x09, 0xA0, 0x27, 0x41, 0xF9, 0xA0, 0x25, 0x41, 0x0D, 0xF8, 0xBA, 0x82, 0xE8,
+            0xF8, 0xBC, 0x82, 0xF0,
+        ];
+        ram[0x280..0x280 + 32].copy_from_slice(&blk);
+        enemy_update_dispatch(&mut ram, &mut sram, 2);
+        assert_eq!(ram[0x4E + 2], 0x78);
+        assert_eq!(ram[0x2A + 2], 0xA4);
+        assert_eq!(ram[0x057E + 2], 0x24);
+        assert_eq!(ram[0x0504 + 2], 8);
+        assert_eq!(ram[0x81 + 2], 3);
+        assert_eq!(ram[0xEC], 0);
+        // $EF11 head staged $02=$60,2=1 (odd) -> flip path.
+        assert_eq!(ram[0x201 + 0x80], 0x22);
+        assert_eq!(ram[0x205 + 0x80], 0x11);
+        assert_eq!(ram[0x201 + 0x88], 0x44);
+        assert_eq!(ram[0x205 + 0x88], 0x33);
+    }
+
+    #[test]
+    fn upd_type13_frame1753_seeded() {
+        // Seeded from probe f1753 slot4 (type13, live walk):
+        // $D6FB path ($C9=$FF), X-int frac carry -> $4E 0x30->0x31.
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        sram[0xD8D + 13 * 2] = 0xDF;
+        sram[0xD8E + 13 * 2] = 0xD6;
+        sram[0xDD5 + 13] = 0x81;
+        sram[0xE65 + 13 * 2] = 0x27;
+        sram[0xE66 + 13 * 2] = 0xF0;
+        ram[0xB6 + 4] = 1;
+        ram[0xA1 + 4] = 13;
+        ram[0x4E + 4] = 0x30;
+        ram[0x3C + 4] = 1;
+        ram[0x75] = 0x08;
+        ram[0x3DB] = 0x80;
+        ram[0x2A + 4] = 0x50;
+        ram[0x1A + 4] = 1;
+        ram[0x60 + 4] = 1;
+        ram[0x91 + 4] = 0xC8;
+        ram[0x51B + 4] = 0x4B;
+        ram[0xC9] = 0xFF;
+        ram[0x12] = 0x28;
+        ram[0x4D] = 0x70;
+        ram[0x3B] = 1;
+        ram[0x05DC] = 0xB0;
+        enemy_update_dispatch(&mut ram, &mut sram, 4);
+        assert_eq!(ram[0x71 + 4], 0x08);
+        assert_eq!(ram[0x4E + 4], 0x31);
+        assert_eq!(ram[0x2A + 4], 0x50);
+        assert_eq!(ram[0xAF + 4], 0);
+        assert_eq!(ram[0x60 + 4], 1);
     }
 
     #[test]
