@@ -53,14 +53,11 @@ pub struct Core {
     pending_tap: u8,
     applied_taps: u8,
     pending_select: bool,
-    vy: i32,
     y_q: i32,
-    jump_base: i32,
-    jump_t: u8,
-    airborne: bool,
     render_next_scroll16: u16,
     scroll_before16: u16,
     link_moving: bool,
+    prev2_a: bool,
     prev_input_bits: u8,
     resume_at: u64,
     held_flag: bool,
@@ -84,6 +81,7 @@ impl Core {
             prev_dir: false,
             prev_select: false,
             prev_a: false,
+            prev2_a: false,
             fs_slot: 3,
             name_file: 0,
             created: false,
@@ -94,11 +92,7 @@ impl Core {
             pending_tap: 0,
             applied_taps: 0,
             pending_select: false,
-            vy: 0,
             y_q: 176,
-            jump_base: 176,
-            jump_t: 0,
-            airborne: false,
             render_next_scroll16: 0,
             scroll_before16: 0,
             link_moving: false,
@@ -902,6 +896,12 @@ impl Core {
                 self.m.ram[0x3D6] = 0;
                 self.m.ram[0x4D] = 112;
                 self.m.ram[0x3B] = 1;
+                self.m.ram[0x29] = 176;
+                self.m.ram[0x19] = 1;
+                self.m.ram[0x3E6] = 72;
+                self.m.ram[0x70] = 0;
+                self.m.ram[0x57D] = 0;
+                self.m.ram[0x479] = 0;
                 let _ = staging::build_screen_buffers_partial(
                     &staging::SPAWN_RECORD,
                     0,
@@ -1045,6 +1045,18 @@ impl Core {
         } else if self.m.ram[0x70] != 0 {
             self.m.ram[0x5F] = 1;
         }
+        // Jump manager ($94C5 + $952D Y-update): $0741 edge from
+        // current A press; A-held for frac select lags one frame.
+        // $0741 edge lags one frame (input routine $95D5 writes it
+        // the frame after the press, manager consumes same frame).
+        self.m.ram[0x741] = if self.prev_a && !self.prev2_a {
+            0x80
+        } else {
+            0
+        };
+        self.prev2_a = self.prev_a;
+        let ground_contact = i32::from(self.m.ram[0x29]) >= self.y_q;
+        staging::link_y_update(&mut self.m.ram, ground_contact, self.prev_a);
         staging::walk_scroll_step(&mut self.m.ram, &self.m.sram);
         // Sub-frame phase (golden-verified): accumulation lands
         // before next frame's line-32 split iff this chain ended
@@ -1093,51 +1105,28 @@ impl Core {
         }
     }
 
-    /// Link jump physics: fitted arc table from the $29 series (the original
-    /// routine's exact tick phase drifts with main-loop iteration counts;
-    /// replaced when that routine is ported — see docs/STATUS.md).
+    /// Link sprite Y composition from integrator $29 (jump arc
+    /// replaced by ported $94C5/$952D manager + $D19B integrator).
     /// Ground y=176; arc length 34 frames incl. overshoot landing.
     /// Sprite Y = $29 - 4 while rising with jump tile, else $29;
     /// lower-body sprites (5,6) at +16. Runs post-render after diffs.
-    fn jump_physics_post_render(&mut self, input: Input) {
-        const ARC: [i32; 34] = [
-            -4, -8, -12, -15, -18, -21, -24, -26, -28, -30, -32, -33, -34, -35, -36, -36, -36, -36,
-            -35, -34, -33, -32, -30, -28, -26, -23, -20, -17, -14, -10, -6, -2, 3, 0,
-        ];
-        if !self.airborne {
-            // Grounded: sync ground level from diffs (terrain varies),
-            // unless Link sprites are hidden/loading (tile 245).
-            if self.m.oam[2 * 4] >= 100 && self.m.oam[2 * 4] != 248 && self.m.oam[2 * 4 + 1] != 245
-            {
-                self.y_q = i32::from(self.m.oam[2 * 4]);
-            }
-            if input.pressed(BUTTON_A) && !self.prev_a {
-                self.airborne = true;
-                self.jump_t = 0;
-                self.jump_base = self.y_q;
-                self.vy = -4;
-                // No vertical movement on the trigger frame.
-            }
-        } else {
-            self.jump_t += 1;
-            let idx = usize::from(self.jump_t - 1);
-            if idx >= ARC.len() {
-                self.y_q = self.jump_base;
-                self.airborne = false;
-                self.vy = 0;
-            } else {
-                self.y_q = self.jump_base + ARC[idx];
-                self.vy = if idx == 0 {
-                    -4
-                } else {
-                    ARC[idx] - ARC[idx - 1]
-                };
-            }
+    fn jump_physics_post_render(&mut self, _input: Input) {
+        // Y now comes from the ported integrator ($29, walk_chain);
+        // ground reference syncs from diffs for the manager contact.
+        if self.m.ram[0x479] == 0
+            && self.m.oam[2 * 4] >= 100
+            && self.m.oam[2 * 4] != 248
+            && self.m.oam[2 * 4 + 1] != 245
+        {
+            self.y_q = i32::from(self.m.oam[2 * 4]);
         }
-        let y = self.y_q;
-        self.m.ram[0x29] = y as u8;
+        let y = if self.m.ram[0x479] != 0 {
+            i32::from(self.m.ram[0x29])
+        } else {
+            self.y_q
+        };
         let rising_jump =
-            self.airborne && self.jump_t <= 16 && self.vy < 0 && self.m.oam[2 * 4 + 1] == 72;
+            self.m.ram[0x479] != 0 && (self.m.ram[0x57D] as i8) < 0 && self.m.oam[2 * 4 + 1] == 72;
         let off: i32 = if rising_jump { -4 } else { 0 };
         let top = (y + off).clamp(0, 248) as u8;
         let bottom = (y + off + 16).clamp(0, 248) as u8;

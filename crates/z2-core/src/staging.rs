@@ -1164,6 +1164,99 @@ pub fn integrate_y(ram: &mut [u8], idx: u8) -> u8 {
     integrate_object(ram, 0x057D, 0x03E6, 0x29, 0x19, idx)
 }
 
+/// Bank0 jump tables at `$9470` (velocity) / `$9474` (frac).
+const T9470: [u8; 4] = [0xFB, 0xFB, 0xFC, 0xFC];
+const T9474: [u8; 4] = [0x80, 0x00, 0xF0, 0x80];
+
+/// `$D19B` Y integrator with gravity: pos += vel byte (signed,
+/// hi via `$07` sign byte), frac += `frac_lo`, vel += frac carry;
+/// vel == 5 resets frac. `frac_lo` is caller-selected ($48
+/// normal, $30 while A held rising — `$952D`).
+pub fn integrate_y_gravity(ram: &mut [u8], frac_lo: u8) {
+    let vel = ram_get(ram, 0x57D);
+    let hi_neg: u8 = if vel & 0x80 != 0 { 0xFF } else { 0 };
+    let (pos, carry) = ram_get(ram, 0x29).overflowing_add(vel);
+    ram_set(ram, 0x29, pos);
+    ram_set(
+        ram,
+        0x19,
+        ram_get(ram, 0x19)
+            .wrapping_add(hi_neg)
+            .wrapping_add(u8::from(carry)),
+    );
+    let (frac, fcarry) = ram_get(ram, 0x3E6).overflowing_add(frac_lo);
+    ram_set(ram, 0x3E6, frac);
+    let new_vel = vel.wrapping_add(u8::from(fcarry));
+    ram_set(ram, 0x57D, new_vel);
+    if new_vel == 5 {
+        ram_set(ram, 0x3E6, 0);
+    }
+}
+
+/// `$94C5` jump manager + `$952D` Y-update. Returns true when the
+/// Y integrator ran this call. `ground_contact` = ground sensor
+/// ($A7 bit2 proxy); `a_held` = A button current state ($F7 bit7).
+pub fn link_y_update(ram: &mut [u8], ground_contact: bool, a_held: bool) -> bool {
+    if ram_get(ram, 0x754) != 0 {
+        return false;
+    }
+    if ground_contact {
+        if ram_get(ram, 0x479) != 0 {
+            let vel = ram_get(ram, 0x57D) as i8;
+            if vel < 0 {
+                // Rising through contact: fall through to Y-update.
+            } else {
+                if vel >= 5 {
+                    ram_set(ram, 0x497, 8);
+                }
+                ram_set(ram, 0x479, 0);
+                ram_set(ram, 0x57D, 0);
+                ram_set(ram, 0x400, 0);
+                // Fall through to snap/jump-check below.
+                if !link_jump_check(ram) {
+                    return false;
+                }
+            }
+        } else {
+            if !link_jump_check(ram) {
+                return false;
+            }
+        }
+    } else if ram_get(ram, 0x479) == 0 {
+        ram_set(ram, 0x479, 1);
+    }
+    // $952D Y-update.
+    let vel = ram_get(ram, 0x57D);
+    let frac_lo = if a_held && vel & 0x80 != 0 {
+        0x30
+    } else {
+        0x48
+    };
+    integrate_y_gravity(ram, frac_lo);
+    true
+}
+
+/// `$94F8` snap + jump trigger. Returns true if Y-update should run.
+fn link_jump_check(ram: &mut [u8]) -> bool {
+    ram_set(ram, 0x29, ram_get(ram, 0x29) & 0xF0);
+    if ram_get(ram, 0x741) & 0x80 == 0 {
+        return false;
+    }
+    ram_set(ram, 0x400, 0);
+    ram_set(ram, 0x497, 0);
+    let mut y: usize = 0;
+    if ram_get(ram, 0x70).wrapping_add(0x13) >= 0x26 {
+        y += 1;
+    }
+    if ram_get(ram, 0xD0) == 0 {
+        y += 2;
+    }
+    ram_set(ram, 0x57D, T9470[y]);
+    ram_set(ram, 0x3E6, T9474[y]);
+    ram_set(ram, 0x479, 2);
+    true
+}
+
 /// `$FFF`-switched bank read for the `$FED0` copier: RAM mirrors,
 /// SRAM, and the currently mapped switchable bank (16 KiB).
 fn fed0_read(ram: &[u8], sram: &[u8], bank: &[u8], addr: u16) -> u8 {
@@ -1955,6 +2048,29 @@ mod tests {
                 ram[0x5F] = 1;
             }
         }
+    }
+
+    #[test]
+    fn link_y_jump_matches_probe() {
+        // Probe (jump script) f801-834: trigger frame then gravity
+        // flight; A held f801-804, released after.
+        let mut ram = [0u8; 0x800];
+        ram[0x29] = 176;
+        ram[0x19] = 1;
+        ram[0x3E6] = 72;
+        ram[0x70] = 24;
+        let expect_y: [u8; 34] = [
+            172, 168, 164, 161, 158, 155, 152, 150, 148, 146, 144, 143, 142, 141, 140, 140, 140,
+            140, 141, 142, 143, 144, 146, 148, 150, 153, 156, 159, 162, 166, 170, 174, 179, 176,
+        ];
+        for (i, &ey) in expect_y.iter().enumerate() {
+            ram[0x741] = if i == 0 { 0x80 } else { 0 };
+            let contact = ram[0x29] >= 176;
+            link_y_update(&mut ram, contact, i <= 4);
+            assert_eq!(ram[0x29], ey, "jump frame offset {i}");
+        }
+        assert_eq!(ram[0x57D], 0);
+        assert_eq!(ram[0x479], 0);
     }
 
     #[test]
