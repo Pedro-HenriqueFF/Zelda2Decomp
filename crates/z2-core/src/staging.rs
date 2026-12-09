@@ -1408,6 +1408,98 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
     }
 }
 
+/// `$C690` scroll-parameter computation (bank7): derives the
+/// SRAM `$697B-$69BE` scroll/buffer tables (indexed by `x`) and
+/// RAM `$05CC/$05D3` from current scroll/Link state.
+pub fn compute_scroll_params(ram: &[u8], sram: &mut [u8], x: usize) {
+    let put = |sram: &mut [u8], addr: usize, v: u8| {
+        if let Some(slot) = sram.get_mut(addr) {
+            *slot = v;
+        }
+    };
+    put(sram, 0x9B3 + x, ram_get(ram, 0xFD) & 0xF0);
+    put(sram, 0x9BA + x, ram_get(ram, 0x71F));
+    let c = ram_get(ram, 0x72C) & 0xF0;
+    put(sram, 0x9AC + x, c);
+    let (diff, borrow) = c.overflowing_sub(0x60);
+    let v = (diff | 0x10) >> 4;
+    put(sram, 0x997 + x, v);
+    put(sram, 0x982 + x, v & 0x0E);
+    put(sram, 0x9A5 + x, ram_get(ram, 0x72A));
+    let a = ram_get(ram, 0x72A).wrapping_sub(u8::from(borrow)) & 0x03;
+    put(sram, 0x989 + x, a);
+    put(sram, 0x97B + x, a);
+    let (sum, carry2) = c.overflowing_add(0x60);
+    put(sram, 0x99E + x, (sum & 0xE0) >> 4);
+    put(
+        sram,
+        0x990 + x,
+        ram_get(ram, 0x72A)
+            .wrapping_add(1)
+            .wrapping_add(u8::from(carry2))
+            & 0x03,
+    );
+}
+
+/// `$CD23` pointer bytes and `$CD27` index bytes for the boot copier.
+const CD23_BYTES: [u8; 16] = [
+    0x03, 0xA9, 0xFF, 0x9D, 0x02, 0x03, 0xAD, 0x25, 0x07, 0x8D, 0x25, 0x07, 0x20, 0xC1, 0xC1, 0xA5,
+];
+const CD27_BYTES: [u8; 8] = [0x02, 0x03, 0xAD, 0x25, 0x07, 0x8D, 0x25, 0x07];
+/// Bank7 `$C4BD` dispatcher index table (16 bytes).
+const C4BD_BYTES: [u8; 16] = [
+    0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x23, 0x85, 0x00, 0xA0, 0xA1, 0x85, 0x7E, 0xA0, 0xA9, 0x30,
+];
+
+/// First copier chunk only: bank1 `$88A0` 1K -> SRAM `$7000`
+/// (completes within rel5; later chunks span following frames).
+pub fn boot_copy_enemy_table(sram: &mut [u8], bank1: &[u8]) {
+    if let Some(src) = bank1.get(0x8A0..0x8A0 + 1024) {
+        let src = src.to_vec();
+        if let Some(d) = sram.get_mut(0x1000..0x1000 + 1024) {
+            d.copy_from_slice(&src);
+        }
+    }
+}
+
+/// `$CD9A` boot copier (bank7): bank1 `$88A0` 1K -> SRAM `$7000`;
+/// bank1 ptr from `$8508[$CD27[$0706]]` 1K -> `$7C00`;
+/// `($00)` pages (ptr via `$C4BD[$0707/$0706]` -> `$CD23` word)
+/// 2K+0x58 -> `$6A00`. `bank1` is the 16 KiB switchable bank.
+pub fn boot_copy_tables(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8) {
+    boot_copy_enemy_table(sram, bank1);
+    let copy = |sram: &mut [u8], dst: usize, src: &[u8]| {
+        if let Some(d) = sram.get_mut(dst..dst + src.len()) {
+            d.copy_from_slice(src);
+        }
+    };
+    if let Some(src) = bank1.get(0x8A0..0x8A0 + 1024) {
+        let src = src.to_vec();
+        copy(sram, 0x1000, &src);
+    }
+    let tax = usize::from(CD27_BYTES[usize::from(type0706 & 7)]);
+    if let Some(w) = bank1.get(0x508 + tax..0x508 + tax + 2) {
+        let ptr = usize::from(u16::from_le_bytes([w[0], w[1]])).wrapping_sub(0x8000);
+        if let Some(src) = bank1.get(ptr..ptr + 1024) {
+            let src = src.to_vec();
+            copy(sram, 0x1C00, &src);
+        }
+    }
+    let y0 = if mode0707 == 0 && type0706 == 1 {
+        4
+    } else {
+        usize::from(mode0707)
+    };
+    let idx = usize::from(C4BD_BYTES[y0.min(15)]);
+    let lo = CD23_BYTES[idx.min(15)];
+    let hi = CD23_BYTES[(idx + 1).min(15)];
+    let ptr = (usize::from(hi) << 8 | usize::from(lo)).wrapping_sub(0x8000);
+    if let Some(src) = bank1.get(ptr..ptr + 0x258) {
+        let src = src.to_vec();
+        copy(sram, 0xA00, &src);
+    }
+}
+
 /// `$FFF`-switched bank read for the `$FED0` copier: RAM mirrors,
 /// SRAM, and the currently mapped switchable bank (16 KiB).
 fn fed0_read(ram: &[u8], sram: &[u8], bank: &[u8], addr: u16) -> u8 {
@@ -2280,6 +2372,40 @@ mod tests {
         assert_eq!(ram[0x60], 1);
         // Second check: entry consumed (bit7) -> exit, no respawn.
         assert_eq!(enemy_spawn_check(&mut ram, &mut sram, 1), None);
+    }
+
+    #[test]
+    fn compute_scroll_params_matches_probe() {
+        let mut ram = [0u8; 0x800];
+        let mut sram = [0u8; 0x2000];
+        ram[0x72A] = 1;
+        ram[0x3B] = 1;
+        ram[0x4D] = 112;
+        compute_scroll_params(&ram, &mut sram, 4);
+        // Values from probe SRAM at rel124 (former diff entries).
+        assert_eq!(sram[0x97F], 0);
+        assert_eq!(sram[0x986], 0x0A);
+        assert_eq!(sram[0x98D], 0);
+        assert_eq!(sram[0x994], 2);
+        assert_eq!(sram[0x99B], 0x0B);
+        assert_eq!(sram[0x9A2], 6);
+        assert_eq!(sram[0x9A9], 1);
+        assert_eq!(sram[0x9B0], 0);
+        assert_eq!(sram[0x9B7], 0);
+        assert_eq!(sram[0x9BE], 0);
+    }
+
+    #[test]
+    fn boot_copy_enemy_table_copies_1k() {
+        let mut bank1 = [0u8; 0x4000];
+        bank1[0x8A0] = 1;
+        bank1[0x8A1] = 3;
+        bank1[0x8A0 + 1023] = 0x77;
+        let mut sram = [0u8; 0x2000];
+        boot_copy_enemy_table(&mut sram, &bank1);
+        assert_eq!(sram[0x1000], 1);
+        assert_eq!(sram[0x1001], 3);
+        assert_eq!(sram[0x1000 + 1023], 0x77);
     }
 
     #[test]

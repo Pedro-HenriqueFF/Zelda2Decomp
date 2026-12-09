@@ -825,6 +825,12 @@ impl Core {
     fn gameplay_load_builders(&mut self, rel: u64) {
         use crate::staging;
         match rel {
+            5 => {
+                // $CD9A boot copier (traced at f465): enemy table
+                // $7000, type pages $7C00, data pages $6A00.
+                let bank1: &[u8] = &self.prg[16384..32768];
+                staging::boot_copy_enemy_table(&mut self.m.sram, bank1);
+            }
             125 => {
                 let _ = staging::build_screen_buffers_partial(
                     &staging::SPAWN_RECORD,
@@ -876,10 +882,18 @@ impl Core {
                 // (traced spawn values; $C690 generic computation pending).
                 let slot = self.fs_slot;
                 let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
+                // $C690 scroll params (x=4) computed with pre-setup
+                // $072A=1 (zeroed by setup below); $0732-$0735 read
+                // back from $697B/$6982 tables as $C4CB tail does.
+                self.m.ram[0x72A] = 1;
+                staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
+                self.m.ram[0x71F] = 1;
+                self.m.ram[0x732] = self.m.sram[0x97B + 4];
+                self.m.ram[0x733] = self.m.sram[0x97B + 4];
+                self.m.ram[0x734] = self.m.sram[0x982 + 4];
+                self.m.ram[0x735] = self.m.sram[0x982 + 4];
                 self.m.ram[0x720] = 1;
                 self.m.ram[0x71B] = 3;
-                self.m.ram[0x734] = 10;
-                self.m.ram[0x735] = 10;
                 self.m.ram[0x740] = 0;
                 self.m.ram[0x722] = 15;
                 self.m.ram[0x736] = 9;
