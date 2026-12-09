@@ -1203,7 +1203,100 @@ ca71:
         bne ca71
 ca82:
         jmp $CF05
-.incbin "build/rom.nes", $1C010 + $A85, $34EB
+; --- Hand asm: $CA85 input-edge cluster + $CB18 helper.
+        lda $F7
+        and #$30
+        asl a
+        asl a
+        sta $00
+        lda $0744
+        and #$30
+        asl a
+        asl a
+        cmp $00
+        beq ca85_f6
+        bit $00
+        bvc ca85_f7
+        lda $079F
+        cmp #$FF
+        beq ca85_a6
+        inc $079F
+ca85_a6:
+        ldx #$0F
+        lda #$00
+ca85_aa:
+        sta $E0,x
+        dex
+        bpl ca85_aa
+        ldy #$C0
+ca85_b1:
+        sta $0700,y
+        iny
+        bne ca85_b1
+        lda $0488
+        beq ca85_c4
+        lda #$40
+        sta $07B0
+        jmp $CF05
+ca85_c4:
+        sta $0775
+        sta $0776
+        sta $0756
+        sta $0755
+        jsr $CF30
+        cmp #$0F
+        beq ca85_de
+        lda #$00
+        ldy #$01
+        jmp $CAF0
+ca85_de:
+        jsr $C358
+        lda #$00
+        sta $0561
+        sta $0701
+        sta $075C
+        lda #$01
+        ldy #$02
+ca85_f0:
+        sta $076C
+        sty $075F
+ca85_f6:
+        rts
+ca85_f7:
+        bpl ca85_f6
+        lda #$10
+        sta $EF
+        ldy #$06
+ca85_ff:
+        lda $6974,y
+        sta $0302,y
+        dey
+        bpl ca85_ff
+        lda $0488
+        eor #$01
+        sta $0488
+        asl a
+        tay
+        lda #$FA
+        sta $0305,y
+        rts
+; $CB18:
+        lda $0783,x
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sec
+        sbc #$01
+        sta $0773,x
+        rts
+; $CB27:
+        lda #$0E
+        sta $076E
+        jsr $C388
+        jmp $C360
+.incbin "build/rom.nes", $1C010 + $B32, $343E
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
