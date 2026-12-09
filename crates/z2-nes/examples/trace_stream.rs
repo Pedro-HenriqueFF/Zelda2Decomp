@@ -80,7 +80,15 @@ fn main() -> Result<(), String> {
     script.sort_by_key(|(f, _)| *f);
     let rom = Rom::parse(&find_rom()?).map_err(|e| e.to_string())?;
     let mut r = Runner::new(rom);
-    r.bus.write_watch = Some((0x300, 0x3FF));
+    let wlo: u16 = args
+        .get(3)
+        .and_then(|s| u16::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+        .unwrap_or(0x300);
+    let whi: u16 = args
+        .get(4)
+        .and_then(|s| u16::from_str_radix(s.trim_start_matches("0x"), 16).ok())
+        .unwrap_or(0x3FF);
+    r.bus.write_watch = Some((wlo, whi));
     let mut input: u8 = 0;
     let mut sidx = 0usize;
     let mut prev_pc: u16 = 0;
@@ -133,6 +141,26 @@ fn main() -> Result<(), String> {
             continue;
         }
         let pc = r.cpu.pc;
+        if frame >= from && pc == 0xa5a4 && prev_pc != 0xa5a4 {
+            println!(
+                "f{} A5A4 entry A={:#04x} $00={} $01={}",
+                frame,
+                r.cpu.a,
+                r.bus.ram_byte(0),
+                r.bus.ram_byte(1)
+            );
+        }
+        if frame >= from && prev_pc == 0xa5e2 {
+            println!(
+                "f{} A5A4 exit A={:#04x} X={} Y={:#04x} $00={:#04x} $01={:#04x}",
+                frame,
+                r.cpu.a,
+                r.cpu.x,
+                r.cpu.y,
+                r.bus.ram_byte(0),
+                r.bus.ram_byte(1)
+            );
+        }
         if frame >= from && pc == 0xfed0 && prev_pc != 0xfed0 {
             let desc: Vec<String> = (0..13)
                 .map(|i| format!("{:02x}", r.bus.ram_byte(0x464 + i)))

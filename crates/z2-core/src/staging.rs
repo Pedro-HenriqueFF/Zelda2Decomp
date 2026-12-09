@@ -562,6 +562,251 @@ pub fn build_strip_stream<F: Fn(u16) -> u8>(
     Ok(58)
 }
 
+/// Bank0 `$962E` / `$9641` stream tables for `$96A8`, and the
+/// `$97BB` tail bytes at `$9689` (values + `$968B` addends).
+const T962E: [u8; 19] = [
+    0x20, 0x4a, 0x01, 0xd1, 0x20, 0x62, 0x0b, 0xd1, 0xf4, 0xf9, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4,
+    0xf4, 0xf4, 0xff,
+];
+const T9641: [u8; 24] = [
+    0x20, 0x52, 0x01, 0xd1, 0x20, 0x6e, 0x10, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4, 0xf4, 0xd0,
+    0xd0, 0xd0, 0xd0, 0xce, 0xd0, 0xd0, 0xd0, 0xff,
+];
+const T9689: [u8; 4] = [0x70, 0x6e, 0x20, 0x68];
+
+fn ram_get(ram: &[u8], addr: u16) -> u8 {
+    ram.get(usize::from(addr & 0x07FF)).copied().unwrap_or(0)
+}
+
+fn ram_set(ram: &mut [u8], addr: u16, val: u8) {
+    if let Some(slot) = ram.get_mut(usize::from(addr & 0x07FF)) {
+        *slot = val;
+    }
+}
+
+/// `$A5A4` (bank0) divider: input A, `$00` in; returns
+/// (A, `$00`, `$01`, Y). Three subtractive loops ($E8/$64/$0A
+/// scales) with the hardware's exact dec/inc flag dance — ported
+/// instruction-for-instruction (validated against the emulator).
+fn divide_a5a4(mut a: u8, mut z00: u8) -> (u8, u8, u8, u8) {
+    let mut y: u8 = 0xD0;
+    loop {
+        y = y.wrapping_add(1);
+        let carry = a >= 0xE8;
+        a = a.wrapping_sub(0xE8);
+        if !carry {
+            z00 = z00.wrapping_sub(1);
+        }
+        z00 = z00.wrapping_sub(3);
+        if z00 & 0x80 == 0 {
+            continue;
+        }
+        break;
+    }
+    let (s, carry) = a.overflowing_add(0xE8);
+    if carry {
+        z00 = z00.wrapping_add(1);
+    }
+    z00 = z00.wrapping_add(3);
+    a = s;
+    y = y.wrapping_sub(1);
+    let z01 = y;
+    y = 0xD0;
+    loop {
+        y = y.wrapping_add(1);
+        let carry = a >= 0x64;
+        a = a.wrapping_sub(0x64);
+        if carry {
+            continue;
+        }
+        z00 = z00.wrapping_sub(1);
+        if z00 & 0x80 == 0 {
+            continue;
+        }
+        break;
+    }
+    a = a.wrapping_add(0x64);
+    y = y.wrapping_sub(1);
+    z00 = y;
+    y = 0xD0;
+    loop {
+        y = y.wrapping_add(1);
+        let carry = a >= 0x0A;
+        a = a.wrapping_sub(0x0A);
+        if carry {
+            continue;
+        }
+        break;
+    }
+    a = a.wrapping_add(0xDA);
+    y = y.wrapping_sub(1);
+    (a, z00, z01, y)
+}
+
+/// `$97BB` tail: writes two 4-byte blocks at `$02F8`.
+fn tail97bb(ram: &mut [u8]) {
+    for x in [1u8, 0] {
+        let mut y = x << 2;
+        ram_set(ram, 0x02F8 + u16::from(y), 0x0F);
+        y = y.wrapping_add(1);
+        ram_set(ram, 0x02F8 + u16::from(y), T9689[usize::from(x & 1)]);
+        y = y.wrapping_add(1);
+        ram_set(ram, 0x02F8 + u16::from(y), 0x21);
+        y = y.wrapping_add(1);
+        let v = (ram_get(ram, 0x0564 + u16::from(x & 1)) >> 2)
+            .wrapping_add(T9689[2 + usize::from(x & 1)]);
+        ram_set(ram, 0x02F8 + u16::from(y), v);
+    }
+}
+
+/// One `$96A8` (bank0) initial-stream pass. `y_in` is the caller's
+/// Y (loaded from `$0301`). Path selection replicates the
+/// `$074F/$0750` BIT tests exactly; state lives in `ram`
+/// (offset 0 = CPU `$0000`, needs >= $800 bytes).
+pub fn initial_stream_pass(ram: &mut [u8], y_in: u8) -> Result<()> {
+    if ram.len() < 0x800 {
+        return Err(StagingError::SramOutOfRange);
+    }
+    #[derive(PartialEq)]
+    enum Path {
+        P1,
+        P2,
+        TailOnly,
+    }
+    let a0750 = ram_get(ram, 0x750);
+    let a074f = ram_get(ram, 0x74F);
+    let path = if a0750 & a074f == 0 {
+        if a074f & 0x80 != 0 {
+            Path::P1
+        } else if a074f & 0x40 == 0 {
+            Path::TailOnly
+        } else {
+            Path::P2
+        }
+    } else if a0750 & 0x80 == 0 {
+        Path::P2
+    } else {
+        Path::P1
+    };
+    if path == Path::TailOnly {
+        tail97bb(ram);
+        return Ok(());
+    }
+    let mut y = y_in;
+    let saved;
+    if path == Path::P1 {
+        for &b in &T962E {
+            let v = ram_get(ram, 0x74F);
+            // asl $074F / lsr $074F pair: bit7 and bit0 cleared.
+            ram_set(ram, 0x74F, v & 0x7F);
+            ram_set(ram, 0x0302 + u16::from(y), b);
+            y = y.wrapping_add(1);
+        }
+        saved = y;
+        let base = ram_get(ram, 0x301);
+        ram_set(
+            ram,
+            0x0309 + u16::from(base),
+            ram_get(ram, 0x777).wrapping_add(0xD0),
+        );
+        ram_set(
+            ram,
+            0x0305 + u16::from(base),
+            ram_get(ram, 0x778).wrapping_add(0xD0),
+        );
+        let mut yy = ram_get(ram, 0x783)
+            .wrapping_add(ram_get(ram, 0x301))
+            .wrapping_sub(1);
+        let mut x = ram_get(ram, 0x783);
+        loop {
+            ram_set(ram, 0x030C + u16::from(yy), 0x97);
+            yy = yy.wrapping_sub(1);
+            x = x.wrapping_sub(1);
+            if x == 0 {
+                break;
+            }
+        }
+        yy = yy.wrapping_add(1);
+        ram_set(ram, 0x564, ram_get(ram, 0x773));
+        let mut z00 = ram_get(ram, 0x773) >> 5;
+        loop {
+            z00 = z00.wrapping_sub(1);
+            if z00 & 0x80 != 0 {
+                break;
+            }
+            ram_set(ram, 0x030C + u16::from(yy), 0xC6);
+            yy = yy.wrapping_add(1);
+        }
+    } else {
+        ram_set(ram, 0x74F, ram_get(ram, 0x74F) & 0xBF);
+        y = ram_get(ram, 0x301);
+        for &b in &T9641 {
+            ram_set(ram, 0x0302 + u16::from(y), b);
+            y = y.wrapping_add(1);
+        }
+        saved = y;
+        let base = ram_get(ram, 0x301);
+        ram_set(
+            ram,
+            0x0305 + u16::from(base),
+            ram_get(ram, 0x779).wrapping_add(0xD0),
+        );
+        let (a1, z00a, z01a, ya) = divide_a5a4(ram_get(ram, 0x776), ram_get(ram, 0x775));
+        ram_set(ram, 0x0313 + u16::from(base), ya);
+        ram_set(ram, 0x0312 + u16::from(base), z00a);
+        ram_set(ram, 0x0311 + u16::from(base), z01a);
+        ram_set(ram, 0x0314 + u16::from(base), a1);
+        let (a2, z00b, z01b, yb) = divide_a5a4(ram_get(ram, 0x771), ram_get(ram, 0x770));
+        ram_set(ram, 0x0318 + u16::from(base), yb);
+        ram_set(ram, 0x0317 + u16::from(base), z00b);
+        ram_set(ram, 0x0316 + u16::from(base), z01b);
+        let _ = a2;
+        let mut yy = ram_get(ram, 0x784)
+            .wrapping_add(ram_get(ram, 0x301))
+            .wrapping_sub(1);
+        let mut x = ram_get(ram, 0x784);
+        loop {
+            ram_set(ram, 0x0309 + u16::from(yy), 0xC8);
+            yy = yy.wrapping_sub(1);
+            x = x.wrapping_sub(1);
+            if x == 0 {
+                break;
+            }
+        }
+        yy = yy.wrapping_add(1);
+        ram_set(ram, 0x565, ram_get(ram, 0x774));
+        let mut z00 = ram_get(ram, 0x774) >> 5;
+        loop {
+            z00 = z00.wrapping_sub(1);
+            if z00 & 0x80 != 0 {
+                break;
+            }
+            ram_set(ram, 0x0309 + u16::from(yy), 0xC7);
+            yy = yy.wrapping_add(1);
+        }
+    }
+    // $970E: $0750 ^= $C0; $0301 = saved_y - 1; tail.
+    ram_set(ram, 0x750, ram_get(ram, 0x750) ^ 0xC0);
+    ram_set(ram, 0x301, saved.wrapping_sub(1));
+    tail97bb(ram);
+    Ok(())
+}
+
+/// The `$D0FC` stage-code sequence: bank0 switch (`$FFC5`),
+/// `$074F=$80/$0750=$80` pass, `$074F=$40` pass.
+pub fn build_initial_stream(ram: &mut [u8]) -> Result<()> {
+    if ram.len() < 0x800 {
+        return Err(StagingError::SramOutOfRange);
+    }
+    ram_set(ram, 0x74F, 0x80);
+    ram_set(ram, 0x750, 0x80);
+    let y = ram_get(ram, 0x301);
+    initial_stream_pass(ram, y)?;
+    ram_set(ram, 0x74F, 0x40);
+    let y = ram_get(ram, 0x301);
+    initial_stream_pass(ram, y)
+}
+
 // ---- ROM tables (provenance: bank addresses in comments) ----
 
 /// Bank7 `$C735` tile-pattern table (64 bytes; first 32 are patterns,
@@ -789,6 +1034,32 @@ mod tests {
         ];
         assert_eq!(&stream[5..37], &expected);
         assert_eq!(stream[37], 0xFF);
+    }
+
+    #[test]
+    fn initial_stream_matches_f593_probe() {
+        let mut ram = [0u8; 0x800];
+        // $0770-$0785 state at f592 (probe dump); $0301 = 0.
+        let state: [u8; 22] = [
+            0, 50, 0, 127, 127, 0, 0, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0,
+        ];
+        ram[0x770..0x770 + 22].copy_from_slice(&state);
+        build_initial_stream(&mut ram).unwrap();
+        let expected: [u8; 42] = [
+            0x20, 0x4a, 0x01, 0xd1, 0x20, 0x62, 0x0b, 0xd1, 0xf4, 0xf9, 0xc6, 0xc6, 0xc6, 0x97,
+            0xf4, 0xf4, 0xf4, 0xf4, 0x20, 0x52, 0x01, 0xd1, 0x20, 0x6e, 0x10, 0xc7, 0xc7, 0xc7,
+            0xc8, 0xf4, 0xf4, 0xf4, 0xf4, 0xd0, 0xd0, 0xd0, 0xd0, 0xce, 0xd0, 0xd0, 0xd5, 0xff,
+        ];
+        assert_eq!(&ram[0x302..0x302 + 42], &expected);
+        assert_eq!(
+            &ram[0x2F8..0x300],
+            &[0x0f, 0x70, 0x21, 0x3f, 0x0f, 0x6e, 0x21, 0x87]
+        );
+        assert_eq!(ram[0x301], 41);
+        assert_eq!(ram[0x74F], 0);
+        assert_eq!(ram[0x750], 0x80);
+        assert_eq!(ram[0x564], 127);
+        assert_eq!(ram[0x565], 127);
     }
 
     #[test]

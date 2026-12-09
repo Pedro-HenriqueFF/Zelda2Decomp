@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG decompiled to hand-written asm | 0 / 131072 bytes (0%) | `asm/zelda2.s` skeleton only |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 61 passing (z2-core 23 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 62 passing (z2-core 24 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -56,6 +56,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | $D2EC upload engine port (Machine::upload_stream) | done | unit tests (blocks/$4C jump/inc32/count-256); screen-data staging via $C4CB tables next |
 | $C755+$C89D screen staging port (spawn record, $0707=0) | done | z2-core `staging.rs`: Python sim + Rust port reproduce all 832 SRAM buffer bytes of z2-nes probe dump (arm-level trace: bank1 $8CB5 record — bank5 reading was wrong bank); buffer→stream step next |
 | Load stream builders: $D082 palette + $9AEA/$FED0 strip builder | done | write-watch trace (bus.watch + trace_stream example); Python sim exact 52/52 stream bytes (f594+f595); Rust ports in staging.rs with probe-vector tests; $96A8 initial builder + $0736 stage machine next |
+| $96A8 initial-stream builder (bank0) | done | Python sim exact 42/42 stream bytes + $02F8 tail + registers vs probe f593 (two $D0FC passes $074F=$80/$40, $A5A4 divider); Rust port build_initial_stream + probe test; $9A04 stage-9 driver mapped next |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -80,11 +81,13 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - **Screen staging partially ported:** `$C755`+`$C89D` interpreters are
   ported and byte-validated for the spawn record (`$0707`=0; record is
   bank1 `$8CB5` per live trace). Stream builders traced: `$D082`
-  palette (ported), bank0 `$96A8` initial stream (f593, not yet
-  ported), bank0 `$9AEA`+`$FED0` strip builder (ported). Remaining:
-  `$96A8` builder, `$0464` descriptor/source construction, `$0736`
-  stage-machine integration in the port load path, `$C4CB`
-  record-selection for other screens (load NT diffs still in use).
+  palette (ported), bank0 `$96A8` initial stream (ported), bank0
+  `$9AEA`+`$FED0` strip builder (ported). Remaining: `$9A04` stage-9
+  driver (desc copy at `$9A89` from `$6000` buffers via `$9AA0` table,
+  scroll updaters `$99BC/$99C4`, OAM builder `$9B13`), `$0770` state
+  construction (bank5 load-file path), `$0736` stage-machine wiring
+  into the port load path, `$C4CB` record-selection for other
+  screens (load NT diffs still in use).
 - **Gameplay movement is diff/series-driven:** load phases, walk scrolling and
   enemy sprites in `z2-core` come from trace-derived per-frame diffs and scroll
   series (assets.rs provenance), not yet routine ports. Link world physics
