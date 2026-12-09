@@ -127,6 +127,16 @@ fn main() -> Result<(), String> {
             break;
         }
         if frame != cur_frame {
+            if frame >= from && frame <= to {
+                println!(
+                    "f{} STATE $FD={} $FC={} $072A={} $072B={} $072C={} $072D={} $0732={} $0733={} $0734={} $0735={} $0561={} $0736={} $0740={} spr0=(y{} t{} x{})",
+                    frame, r.bus.ram_byte(0xfd), r.bus.ram_byte(0xfc),
+                    r.bus.ram_byte(0x72a), r.bus.ram_byte(0x72b), r.bus.ram_byte(0x72c), r.bus.ram_byte(0x72d),
+                    r.bus.ram_byte(0x732), r.bus.ram_byte(0x733), r.bus.ram_byte(0x734), r.bus.ram_byte(0x735),
+                    r.bus.ram_byte(0x561), r.bus.ram_byte(0x736), r.bus.ram_byte(0x740),
+                    r.bus.ram_byte(0x200), r.bus.ram_byte(0x201), r.bus.ram_byte(0x203)
+                );
+            }
             flush(&r, &writers, wcount, wmin, wmax, cur_frame);
             writers.clear();
             wcount = 0;
@@ -145,6 +155,20 @@ fn main() -> Result<(), String> {
             continue;
         }
         let pc = r.cpu.pc;
+        if frame >= from && (pc == 0x99b8 || pc == 0x99aa || pc == 0x99bd) && prev_pc != pc {
+            let sp = r.cpu.sp;
+            let delta = r.bus.ram_byte(0x100 + u16::from(sp) + 1);
+            println!(
+                "f{} 99B8 entry pc={:#06x} A={} $00={} stack_delta={} $072C={} $072A={}",
+                frame,
+                pc,
+                r.cpu.a,
+                r.bus.ram_byte(0),
+                delta,
+                r.bus.ram_byte(0x72c),
+                r.bus.ram_byte(0x72a)
+            );
+        }
         if frame >= from && pc == 0x9a04 && prev_pc != 0x9a04 {
             println!(
                 "f{} 9A04 entry $0740={} $0722={} $0720={} $0732={} $0733={} $0734={} $0735={}",

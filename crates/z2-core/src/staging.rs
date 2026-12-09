@@ -888,6 +888,29 @@ pub fn build_initial_stream(ram: &mut [u8]) -> Result<()> {
     initial_stream_pass(ram, y)
 }
 
+/// `$99BD` scroll accumulator (walk camera): pull pushed delta,
+/// `$072C += delta` (carry into `$072A` via `adc $00`, `$00`=0 at
+/// all traced calls), `$FD = $072C`, `$0746 = $072A&1`,
+/// `$072D = $072C-1`, `$072B = $072A + carry($072C+$FF)`.
+/// Entry `$99B8` additionally zeroes `$0740` first.
+pub fn scroll_accumulate(ram: &mut [u8], delta: u8) {
+    let (lo, carry) = ram_get(ram, 0x72C).overflowing_add(delta);
+    ram_set(ram, 0x72C, lo);
+    ram_set(ram, 0xFD, lo);
+    let hi = ram_get(ram, 0x72A).wrapping_add(u8::from(carry));
+    ram_set(ram, 0x72A, hi);
+    ram_set(ram, 0x746, hi & 1);
+    let (lo2, carry2) = lo.overflowing_add(0xFF);
+    ram_set(ram, 0x72D, lo2);
+    ram_set(ram, 0x72B, hi.wrapping_add(u8::from(carry2)));
+}
+
+/// `$99B8` variant: `$0740 = 0` then accumulate.
+pub fn scroll_accumulate_reset740(ram: &mut [u8], delta: u8) {
+    ram_set(ram, 0x740, 0);
+    scroll_accumulate(ram, delta);
+}
+
 /// Load-file state construction (`$B2B4`/`$B911`/`$CB1E`/`$A055`):
 /// `$0772` = slot; `$0777[0..50]` copied from the SRAM working save
 /// area (`$7402 + slot*$32`, table `$BAC5`); `$0773[x] =
@@ -1591,6 +1614,41 @@ mod tests {
             &ram[0x777..0x786],
             &[1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0]
         );
+    }
+
+    #[test]
+    fn scroll_accumulate_matches_walk_trace() {
+        // Traced f705-f720 (z2-nes): init from f700 STATE, deltas
+        // from $99BD stack bytes; assert $FD/$072A-$072D per entry.
+        let mut ram = [0u8; 0x800];
+        ram[0x72A] = 1;
+        ram[0x72B] = 1;
+        ram[0x72C] = 0;
+        ram[0x72D] = 255;
+        let deltas: [(u8, u8); 13] = [
+            (1, 1),
+            (1, 2),
+            (1, 3),
+            (1, 4),
+            (1, 5),
+            (1, 6),
+            (1, 7),
+            (1, 8),
+            (1, 9),
+            (1, 10),
+            (1, 11),
+            (2, 13),
+            (1, 14),
+        ];
+        for &(delta, expect_fd) in &deltas {
+            scroll_accumulate(&mut ram, delta);
+            assert_eq!(ram[0xFD], expect_fd);
+            assert_eq!(ram[0x72C], expect_fd);
+            assert_eq!(ram[0x72A], 1);
+            assert_eq!(ram[0x72B], 2);
+            assert_eq!(ram[0x72D], expect_fd.wrapping_sub(1));
+            assert_eq!(ram[0x746], 1);
+        }
     }
 
     #[test]
