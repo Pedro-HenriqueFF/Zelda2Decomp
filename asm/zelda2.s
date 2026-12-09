@@ -2829,7 +2829,97 @@ d625_c0:
 d6d6:
         sta $0F
         jmp ($000E)
-.incbin "build/rom.nes", $1C010 + $16DB, $2895
+; --- Hand asm: $D6DB type-13 update body ($D6DB-$D78A).
+        jsr $08F0
+; $D6DD:
+        sed
+        jsr $DA02
+        jsr $D6C1
+        lda $AF,x
+        bpl d6db_ec
+        jmp $D750
+d6db_ec:
+        jsr $DC91
+        lda $AF,x
+        bne d6db_11
+        lda $0F
+        adc #$40
+        cmp #$80
+        bcc d6db_06
+d6db_fb:
+        lda $D6DD,y
+        sta $71,x
+        jsr $DEB8
+        jmp $D74D
+d6db_06:
+        lda $051B,x
+        and #$1F
+        ora $C9
+        bne d6db_fb
+d6db_0f:
+        inc $AF,x
+d6db_11:
+        lda $AF,x
+        lsr a
+        tay
+        lda $2A,x
+        cmp $05DC,y
+        bne d6db_28
+        lda $AF,x
+        cmp #$02
+        bne d6db_0f
+        lda #$00
+        sta $AF,x
+        beq d6db_4d
+d6db_28:
+        lda $A1,x
+        cmp #$0E
+        bne d6db_44
+        lda $2A,x
+        cmp #$8E
+        bcc d6db_44
+        ror $AF,x
+        lda #$00
+        sta $71,x
+        lda #$20
+        sta $057E,x
+        sta $0504,x
+        bne d6db_73
+d6db_44:
+        lda $D6DB,y
+        sta $057E,x
+        jsr $DEC8
+d6db_4d:
+        jmp $DE40
+; $D750:
+        lda $0504,x
+        bne d6db_73
+        lda $051B,x
+        and #$3F
+        ora #$40
+        sta $0504,x
+        jsr $DC91
+        lda $D6DD,y
+        asl a
+        asl a
+        sta $71,x
+        lda $051B,x
+        and #$07
+        ora #$E8
+        sta $057E,x
+d6db_73:
+        jsr $DEB8
+        jsr $DEC8
+        inc $057E,x
+        jsr $DE3D
+        lda $A8,x
+        and #$04
+        beq d6db_8a
+        jsr $DAC1
+        sta $71,x
+d6db_8a:
+        rts
+.incbin "build/rom.nes", $1C010 + $178B, $27E5
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
