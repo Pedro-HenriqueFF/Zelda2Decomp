@@ -31,6 +31,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 
 | Address (bank) | Fact |
 |---|---|
+| bank7 `$C722`/`$C735` | Tails (HAND ASM): $073D=0/inc $0726 -> jmp $CF05; $0726=0 -> jmp $CF05. $C735 tile-pattern table 32B (HAND .byte). Gate A PASS. |
 | bank7 `$C62F`/`$C643`/`$C690` | Tail cluster (HAND ASM): bank-switch tails ($FFB1/$FFC5/$FFC9), inc-$0736 stub, $C643 screen-link ($6AFC,y by $0561*4+1+($0743==8) -> $0561/$3B/$072A/$0733/$0732, jsr $C690, inc $0705, jmp $C722), $C690 scroll params (port in staging::compute_scroll_params), $C6EF/$C70B/$C718 stage tails. Gate A PASS. |
 | bank7 `$C4CB` | Screen-setup dispatcher (HAND ASM, $C4CB-$C62E): $2000=$30, MMC1 ctrl $0F via $FF9D, $FFC9 bank latch, $D29C -> $FD/$0747/scroll-state zero, tables $C4BD/$C4C3/$C4C7 by ($0707,$0706) -> $D4/$D6 words by $0561, $075A>=2 table-offset add + unconsuming loop, 4x$D0 buffer fill ($40/$42 by rec[2]&$70), extra-record pre-pass via $8000,x ptrs (rec[3]&7), $C755+$C89D, $C947 tail-fill loop by rec[1]&$1C ($C4AF/$C4A7), epilogue ($071B/$071F/$0720/$071C/$0721/$0740/$0722, $697B/$6982 -> $0732-$0735), jmp $C722. Gate A PASS. |
 | bank7 `$C449` | Fixed streams (HAND .byte data): 4 palette/screen $D2EC streams at $C449/$C458/$C47C/$C490 (all $3F00 uploads); $C4A4 jmp $C722 stub; $C4A7/$C4AF overlay tables for $C5DA tail fill. Gate A PASS. |

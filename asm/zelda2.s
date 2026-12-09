@@ -770,7 +770,21 @@ c6ef_store:
         lda #$07
         sta $050E
         jmp $C72D
-.incbin "build/rom.nes", $1C010 + $722, $384E
+; --- Hand asm: $C722 tails + $C735 pattern table.
+        lda #$00
+        sta $073D
+        inc $0726
+        jmp $CF05
+; $C72D:
+        lda #$00
+        sta $0726
+        jmp $CF05
+; $C735: tile-pattern table (32 bytes).
+        .byte $C1, $83, $C1, $87, $C1, $8F, $C1, $9F
+        .byte $C1, $BF, $C1, $7F, $C3, $FF, $C7, $FF
+        .byte $E0, $03, $F0, $03, $F8, $03, $FC, $03
+        .byte $FE, $83, $FF, $C3, $FF, $E3, $FF, $FF
+.incbin "build/rom.nes", $1C010 + $755, $381B
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
