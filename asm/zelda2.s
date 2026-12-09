@@ -1407,7 +1407,87 @@ cb38_f8:
         jsr $CC50
         lda #$11
         jmp $CC85
-.incbin "build/rom.nes", $1C010 + $C0F, $3361
+; --- Hand asm: $CC0F link routine + $CC97 helper.
+        ldy $0706
+        lda $73
+        cmp $CB32,y
+        lda #$00
+        rol a
+        sta $00
+        lda $0563
+        sec
+        sbc #$04
+        asl a
+        adc $00
+        tay
+        lda $8409,y
+        ldy #$3E
+        sta $6A7E,y
+        lda $73
+        sta $6A00,y
+        lda $74
+        sta $6A3F,y
+        jsr $CB59
+        lda #$00
+        sta $075F
+        lda $6ABD,y
+        and #$20
+        bne cc0f_89
+        lda $075C
+        beq cc0f_89
+        cmp #$03
+        beq cc0f_89
+cc0f_50:
+        and #$01
+        sta $0701
+        lda #$70
+        sta $4D
+        ldx #$0B
+        stx $0734
+        ldx #$06
+        stx $0735
+        ldx #$00
+        stx $FD
+        stx $072C
+        ldx $075C
+        stx $3B
+        stx $072A
+        dex
+        stx $0732
+        inx
+        inx
+        stx $0733
+        lda $6ABD,y
+        asl a
+        lda #$12
+        bcc cc0f_85
+        lda #$0C
+cc0f_85:
+        sta $0736
+cc0f_88:
+        rts
+cc0f_89:
+        lda $6ABD,y
+        asl a
+        bcc cc0f_88
+        lda #$01
+        sta $075C
+        jmp $CC50
+; $CC97:
+        lda $6A7E,y
+        pha
+        and #$3F
+        sta $0561
+        pla
+        asl a
+        rol a
+        rol a
+        and #$03
+        sta $075C
+        and #$01
+        sta $0701
+        rts
+.incbin "build/rom.nes", $1C010 + $CAF, $32C1
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
