@@ -62,8 +62,12 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 - `$2007` reads return immediately; hardware buffers VRAM reads (except palette). Unmodelled.
 - **Name-entry exit unknown:** the REGISTER YOUR NAME routine's confirm/exit
   condition was not found by input probing (A inputs letters, 8 max observed;
-  Start/D-pad alone do not exit). Disassemble the routine next; gameplay
-  (overworld) has NOT been reached or golden-recorded yet.
+  Start/D-pad alone do not exit). Disassembly located the routine (bank5
+  `$B677+`, letter table `$BD75`, cursor `$1F/$20`, name pos `$1E`, mode
+  `$073E` stage machine via `$B433`/`$B3F0`); ruled out by probing: A on
+  END-candidate cells (3,10)=`$F4` and (2,5)=`$CF`, Start after full name,
+  B after wrap, END-at-wrap. Gameplay (overworld) has NOT been reached or
+  golden-recorded yet. Next: finish reading `$B433/$B677` state machine.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
