@@ -2514,7 +2514,142 @@ d3cc_58:
         sta $EF
 d3cc_74:
         jmp $D4A3
-.incbin "build/rom.nes", $1C010 + $1477, $2AF9
+; --- Hand asm: $D477 death/anim cluster + $D548 sprite writer.
+        lda $05E8
+        beq d477_ab
+        dec $05E8
+        lda $0776
+        ora $0775
+        beq d477_ab
+        lda $0776
+        sec
+        sbc #$01
+        sta $0776
+        lda $0775
+        sbc #$00
+        sta $0775
+        lda $07FB
+        cmp #$10
+        beq d477_a3
+        lda #$10
+        sta $EF
+d477_a3:
+        lda $074F
+        ora #$40
+        sta $074F
+d477_ab:
+        lda $074C
+        cmp #$02
+        bcs d477_ce
+d477_b2:
+        bit $2002
+        bvc d477_b2
+        lda $FF
+        ora $0746
+        sta $FF
+        ldx $FD
+        ldy #$10
+d477_c2:
+        dey
+        bne d477_c2
+        sta $2000
+        stx $2005
+        sty $2005
+d477_ce:
+        jsr $968D
+        lda $0565
+        cmp #$20
+        bcs d477_f3
+        lda $07FB
+        cmp #$10
+        bcs d477_f3
+        lda $07FC
+        cmp #$40
+        beq d477_f3
+        lda $07FE
+        cmp #$02
+        beq d477_f3
+        lda $EF
+        ora #$40
+        sta $EF
+d477_f3:
+        jsr $903A
+        lda #$00
+        sta $0754
+        sta $05E7
+        jsr $9925
+        jsr $FFC9
+        jsr $D5A7
+        jsr $FFC5
+        jsr $80E5
+        jsr $9847
+        jsr $A6D2
+        lda $0497
+        beq d477_1f
+        dec $0497
+        lda #$06
+        sta $80
+d477_1f:
+        lda $0518
+        beq d477_2d
+        cmp #$03
+        bcs d477_2d
+        lda $12
+        lsr a
+        bcs d477_38
+d477_2d:
+        jsr $EBF0
+        lda $0503
+        bne d477_38
+        jsr $E1DD
+d477_38:
+        lda $0736
+        cmp #$0B
+        bne d477_45
+        inc $0727
+        inc $0729
+d477_45:
+        jmp $99E6
+; $D548:
+        ldy $97,x
+        lda $CA
+        and #$08
+        bne d548_5a
+        lda $30,x
+        sta $0200,y
+        lda $CE
+        sta $0203,y
+d548_5a:
+        inc $87,x
+        lda $87,x
+        and #$08
+        lsr a
+        lsr a
+        adc #$78
+        sta $0201,y
+        lda #$01
+        sta $0202,y
+        rts
+; $D56D:
+        txa
+        clc
+        adc #$07
+        tax
+        ldy #$02
+        jsr $F27D
+        ldx $10
+        lda $87,x
+        .byte $F0, $EF              ; beq $D56C (shared rts)
+        .byte $30, $C9              ; bmi $D548
+        sec
+        sbc #$01
+        asl a
+        tay
+        lda $6D00,y
+        sta $0E
+        lda $6D01,y
+        jmp $D6D6
+.incbin "build/rom.nes", $1C010 + $158F, $29E1
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
