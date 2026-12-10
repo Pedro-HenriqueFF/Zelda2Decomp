@@ -1186,5 +1186,11 @@ h9b3f:  jsr $F1F4
         jmp $F0D7
 h9b45:  ldx $10
         rts
-.incbin "build/rom.nes", $DB58, $24B8
+; --- Hand asm: bank3 $9B48 data tables ($9B48-$9B82).
+; Pointer/pattern data (bank3 $856B word-table run + $8002 point here; no JSR/JMP xref).
+        .byte $14, $20, $06, $78, $00, $D7, $D2, $04, $D2, $02, $20, $D3, $D2, $0C, $D2, $0E
+        .byte $D8, $00, $DE, $0F, $18, $60, $90, $00, $14, $06, $32, $07, $21, $06, $0D, $07
+        .byte $48, $06, $18, $06, $32, $07, $28, $06, $06, $07, $46, $06, $09, $20, $08, $7A
+        .byte $E1, $00, $AB, $0F, $0E, $09, $20, $08, $7A, $E1, $00
+.incbin "build/rom.nes", $DB93, $247D
 
