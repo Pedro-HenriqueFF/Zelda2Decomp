@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$9FBD` routines | Min-tracking/fill routines (HAND ASM, $9FBD-$A0F0): $A088 wrapper, $9FC9 ptr/copy loops, $A056/$A0CE min loops. Gate A PASS. |
 | bank0 `$9E82` routines | Counter/stream routines (HAND ASM, $9E82-$9FBC): $074E loop, $9ECA stream/coordinate writes, $9F34 gates, $9F87 fill loops. Gate A PASS. |
 | bank0 `$9DCD` routine | Routine + data (HAND ASM, $9DCD-$9E81): $9DB0 call, $0524 compares, $0744/$F7 gates, pattern data. Gate A PASS. |
 | bank0 `$9D4F` routine | PPU wait/write routine (HAND ASM, $9D4F-$9DCC): sei delays, $2002 waits, $2000/$2005 writes, $D385 call + data. Gate A PASS. |
