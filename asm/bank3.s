@@ -976,5 +976,144 @@ h9961:  lda $9922,x
         sta $0301
         ldx $10
         rts
-.incbin "build/rom.nes", $D9C0, $2650
+; --- Hand asm: bank3 $99B0 routines ($99B0-$9AC7).
+; $99B0 entry (jsr $9A9B/$9A8A/$9A68), $99B9 main contact check (lda $C9 ora $074C gate,
+; $A1,x cmp #$0A / $0479 gates -> jsr $E4D9, $A8,x&$10 gate -> stx $048B, $0736 cmp #$16
+; -> $9A1D path; $AF,x cmp #$40 / $A1,x cmp #$17 gates -> jsr $98F9, $074C/$DE=4,
+; inc $05C3,x, $0736=$0B, dec $075B, inc $048D, $0726=0, $B6,x/$BC,x scan loop clearing
+; ($D6),y bit7) to rts $9A1C; $9A1D alt path ($05BD,x cmp #$65/#$AC bands, $00F5&$40 gate
+; byte-encoded -> $074C=$DE=2, $0400=0, $80=3, $29&$F0, inc $05A5,x) to rts $9A4F;
+; $9A50 ($05BD,x=$FF, $05B7,x=2, $05AB,x sign lsr, cmp $60,x -> jsr $E8EB) rts $9A67;
+; $9A68 (jsr $DEB8, inc $05B1,x & $0F gate, $71,x sign -> $05AB,x∓1, $60,x set) rts $9A89;
+; $9A8A (jsr $DE6C/$EF11, dec $05BD,x if nonzero) rts $9A98; $9A99 2B table;
+; $9A9B ($05C3,x gate -> shared rts $9A98, pha/jsr $DC91, $9A99,y -> $9F, pla, $A1,x in
+; $13-$18 -> $60,x restore, pla pla, jmp $EF11); $9ABD tail (lda #$00, sta $05BD,x,
+; jsr $99B9, jmp $DE6C).
+        jsr $9A9B
+        jsr $9A8A
+        jsr $9A68
+h99b9:  lda $C9
+        ora $074C
+        bne h9a1c
+        lda $A1,x
+        cmp #$0A
+        beq h99cb
+        lda $0479
+        bne h9a1c
+h99cb:  jsr $E4D9
+        lda $A8,x
+        and #$10
+        beq h9a1c
+        stx $048B
+        lda $0736
+        cmp #$16
+        bne h9a1d
+        lda $AF,x
+        cmp #$40
+        bcc h9a1c
+        lda $A1,x
+        cmp #$17
+        bcc h9a1c
+        jsr $98F9
+        ldy #$04
+        sty $074C
+        sty $DE
+        inc $05C3,x
+        lda #$0B
+        sta $0736
+        dec $075B
+        inc $048D
+        lda #$00
+        sta $0726
+        ldx #$05
+h9a09:  lda $B6,x
+        beq h9a17
+        ldy $BC,x
+        bmi h9a17
+        lda ($D6),y
+        ora #$80
+        sta ($D6),y
+h9a17:  dex
+        bpl h9a09
+        ldx $10
+h9a1c:  rts
+h9a1d:  lda $05BD,x
+        cmp #$65
+        bcc h9a28
+        cmp #$AC
+        bcc h9a4f
+h9a28:  lda $AF,x
+        bne h9a4f
+        .byte $AD, $F5, $00
+        and #$40
+        beq h9a4f
+        lda #$02
+        sta $074C
+        sta $DE
+        inc $05C3,x
+        lda #$00
+        sta $0400
+        lda #$03
+        sta $80
+        lda $29
+        and #$F0
+        sta $29
+        inc $05A5,x
+h9a4f:  rts
+        lda #$FF
+        sta $05BD,x
+        lda #$02
+        sta $05B7,x
+        ldy $05AB,x
+        bpl h9a60
+        lsr a
+h9a60:  cmp $60,x
+        beq h9a67
+        jsr $E8EB
+h9a67:  rts
+h9a68:  jsr $DEB8
+        inc $05B1,x
+        lda $05B1,x
+        and #$0F
+        bne h9a89
+        lda #$01
+        ldy $71,x
+        beq h9a89
+        bpl h9a84
+        asl a
+        dec $05AB,x
+        dec $05AB,x
+h9a84:  inc $05AB,x
+        sta $60,x
+h9a89:  rts
+        jsr $DE6C
+        jsr $EF11
+        lda $05BD,x
+        beq h9a98
+        dec $05BD,x
+h9a98:  rts
+; $9A99 table bytes:
+        .byte $02, $01
+h9a9b:  lda $05C3,x
+        beq h9a98
+        lda $60,x
+        pha
+        jsr $DC91
+        lda $9A99,y
+        sta $9F
+        pla
+        ldy $A1,x
+        cpy #$13
+        bcc h9ab8
+        cpy #$19
+        bcs h9ab8
+        sta $60,x
+h9ab8:  pla
+        pla
+        jmp $EF11
+        lda #$00
+        sta $05BD,x
+        jsr $99B9
+        jmp $DE6C
+.incbin "build/rom.nes", $DAD8, $2538
 

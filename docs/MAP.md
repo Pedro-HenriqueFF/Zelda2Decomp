@@ -168,6 +168,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$9781` routines | $9783/$97A9 update variants, $97D4 main $AF-band update, $983F approach, $9870 tail (HAND ASM, $9781-$9877). Gate A PASS. |
 | bank3 `$9878` routines + death data | $9878 capture update, $98BC band dispatch, $98F9 helper, $9922 death-stream data (HAND ASM, $9878-$9945). Gate A PASS. |
 | bank3 `$9946` death writer | $9946/$994A/$994E entries, $9922/$9934 stream copy to $030x (HAND ASM, $9946-$99AF). Gate A PASS. |
+| bank3 `$99B0` routines | $99B9 contact check, $9A1D alt path, $9A50/$9A68/$9A8A/$9A9B helpers, $9ABD tail (HAND ASM, $99B0-$9AC7). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
