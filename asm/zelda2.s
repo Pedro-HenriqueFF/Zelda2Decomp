@@ -4153,7 +4153,111 @@ ba31c:
 ba325:
         inc $0524
         rts
-.incbin "build/rom.nes", $2339, $1CD7
+; --- Hand asm: bank0 $A329 routines ($A329-$A3DA).
+        dec $0566
+        lda $0566
+        cmp #$FF
+        beq ba325
+        rts
+; $A336:
+        lda #$00
+        sta $EA
+        lda #$00
+        sta $074C
+        sta $0525
+        sta $0524
+        sta $0567
+        rts
+; $A345:
+        ldy #$00
+ba349:
+        lda $9C1A,y
+        sta $7800,y
+        iny
+        bne ba349
+ba352:
+        lda $9D1A,y
+        sta $7900,y
+        iny
+        cpy #$18
+        beq ba31c
+        bne ba352
+; $A35F:
+        jsr $A546
+ba362:
+        jsr $A3B3
+        and #$FE
+        asl a
+        asl a
+        adc #$C8
+        jsr $A558
+        lda #$0F
+        sta $05
+        jsr $A56B
+        beq ba383
+        lda $04
+        bne ba391
+        lda #$3F
+        sta $05
+        lda #$F3
+        bne ba38f
+ba383:
+        lda $04
+        cmp #$03
+        bne ba391
+        lda #$CF
+        sta $05
+        lda #$FC
+ba38f:
+        sta $06
+ba391:
+        lda $02
+        lsr a
+        lda $05
+        bcs ba39a
+        lda $06
+ba39a:
+        and $0526,x
+        sta $0526,x
+        jsr $A589
+        bcc ba362
+ba3a5:
+        lda #$FF
+        sta $0363,y
+        sty $0362
+        lda #$01
+        sta $0725
+        rts
+; $A3B3:
+        lda $01
+        clc
+        adc #$78
+        php
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $03
+        plp
+        lda $00
+        adc #$00
+        and #$01
+        asl a
+        asl a
+        adc #$23
+        sta $0363,y
+        lda $0525
+        clc
+        adc #$01
+        sta $02
+        rts
+; $A3D7:
+        dec $0525
+        bpl ba3df
+        jmp $A267
+ba3df:
+.incbin "build/rom.nes", $23EF, $1C21
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
