@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 13459 / 131072 bytes (10.27%) | bank7 complete: contiguous hand region $C07B-$FF6F + $FF70 reset block in `asm/zelda2.s` (PRG7 incbin tail removed); Gate A PASS |
+| PRG decompiled to hand-written asm | 13779 / 131072 bytes (10.51%) | bank7 complete ($C07B-$FF6F + reset); bank0 started $8000-$813F in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -76,6 +76,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $FC00 sprite data slice 10 ($FC00-$FCFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). 624 bytes remain to $FF70 reset block. Gate A PASS |
 | Asm: bank7 $FD00 sprite data slice 11 ($FD00-$FDFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). 368 bytes remain to $FF70 reset block. Gate A PASS |
 | Asm: bank7 $FE00 final tail ($FE00-$FF6F) — bank7 COMPLETE | done | Hand ca65 asm (368 bytes): $FE00-$FE86 data (.byte rows incl. $FE82,x 5-byte table), $FE87 ($07B0 timer -> $FE82,x copy to $0302,x reversed, $04 mask -> $0305=$FF; else inc $0738), $FF padding, $FED0 ($FFC9 bank switch loop x13: $0464,x ptr build via $8500/$8501,y, $0740/$01/$05/$03 rotate-shift variants -> $03A7/$03A8,x + $0471,y|$03 accumulation, jmp $FFC5), $FF padding to $FF70. Bank7 PRG incbin tail removed. Gate A PASS |
+| Asm: bank0 $8000 data + $80E5 routine ($8000-$813F) | done | Hand ca65 asm (320 bytes): $8000-$80E4 data (.byte rows generated from ROM dump, incl. $80D5,x 16B table), $80E5 ($0707|$0561|$0706 gate -> rts, $80D5,x copy loop $0250,x, $12&$04 -> $41 tiles, $58/$A0-$072C chain with $072A borrow -> $F8 culls at $0250-$025F). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
@@ -196,7 +197,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    then asm replacement per-system. Gameplay entry found: letters + Select-
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
-5. **Asm replacement** — bank 7 (`$C000-$FFFF`) COMPLETE $C07B-$FF6F + reset `$FF70` block; next bank 0 (`$8000-$BFFF` switchable window, PRG0 segment), one routine/table at a time under Gate A.
+5. **Asm replacement** — bank 7 (`$C000-$FFFF`) COMPLETE; bank 0 (`$8000-$BFFF`) started ($8000-$813F done), proceeding sequentially under Gate A, then banks 1-6.
    (112 bytes); NMI `$C07B` DONE (315 bytes incl. $C0D9-area stream
    dispatch inline); next $C2E6 dispatch cluster + $D174/$D168 helpers towards $D2EC engine,
    one routine at a time under Gate A.
