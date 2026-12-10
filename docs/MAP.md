@@ -139,6 +139,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank1 `$A7F6` blob end | Record-stream blob tail to $FF-run boundary $A933 (HAND ASM, $A7F6-$A932). Gate A PASS. |
 | bank1 `$A933` FF run | $FF padding run $A933-$BF6F in 512B .res slices (complete) + $BF70 reset tail to $BFFF, vectors $C07B/$BF70/$FFF0. **Bank1 COMPLETE**. Gate A PASS. |
 | bank2 `$8000` data/routine | $8000 ptr+pattern tables, $80EE $D385-dispatch routine (HAND ASM, $8000-$8132). Gate A PASS. |
+| bank2 `$8133` data/routine | $8133 pointer/pattern data, $81A6 ($0C),y fetch routine (HAND ASM, $8133-$81F2). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
