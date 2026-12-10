@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$9678` fragment | Fragment data (HAND ASM, $9678-$971E): .byte rows (mid-instruction entries, kept as data). Gate A PASS. |
 | bank0 `$9610`/`$962E` | Routine + data (HAND ASM, $9610-$9677): $0752/$12 gates -> $D1CE, interleaved data kept as .byte rows. Gate A PASS. |
 | bank0 `$959C` routine | Input/flag routine (HAND ASM, $959C-$960F): $F7/$F5 bit gates, $0743/$0742/$0741 writes, $960B $ED fragment. Gate A PASS. |
 | bank0 `$949E` routines | Advance/state routines (HAND ASM, $949E-$959B): table advance, $94C5 state machine via $D19B integrator tail. Gate A PASS. |
