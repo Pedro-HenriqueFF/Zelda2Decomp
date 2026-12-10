@@ -5145,7 +5145,76 @@ e847:
         sta $070C
 e86d:
         jmp $DD47
-.incbin "build/rom.nes", $1C010 + $2870, $1700
+; --- Hand asm: $E870 table + $E880/$E8D5/$E8EC routines.
+        .byte $90, $90, $8A, $90, $90, $90, $90, $90
+        .byte $91, $8C, $91, $8C, $8C, $91, $8C, $91
+; $E880:
+        ldy $A1,x
+        lda $6DD5,y
+        and #$0F
+        sta $0414,x
+        lda $6DF9,y
+        and #$C0
+        beq e8bf
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        tay
+        inc $05DE,x
+        lda $05DE,x
+        cmp #$06
+        bne e8bf
+        lda #$00
+        sta $05DE,x
+        ldx $10
+        ror $0414,x
+        lda $051B,x
+        and #$07
+        cpy #$02
+        bne e8b8
+        adc #$07
+e8b8:
+        tay
+        lda $E870,y
+        sta $048E,x
+e8bf:
+        ldx $10
+        lda #$25
+        sta $0504,x
+        lda #$00
+        sta $043E,x
+        lda #$02
+        sta $B6,x
+        lda #$04
+        sta $EF
+        sec
+        rts
+; $E8D5:
+        lda $2A,x
+        sta $05
+        lda #$08
+        sta $07
+        lda $CD
+        sta $04
+        lda #$08
+        sta $06
+        jsr $E9A2
+        jmp $E6A1
+; $E8E7:
+        lda $60,x
+        eor #$03
+        sta $60,x
+        lda $71,x
+        eor #$FF
+        tay
+        iny
+        sty $71,x
+        rts
+.incbin "build/rom.nes", $1C010 + $28FA, $1676
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
