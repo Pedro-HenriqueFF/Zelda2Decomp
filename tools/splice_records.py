@@ -15,6 +15,19 @@ import pathlib
 import struct
 import sys
 
+
+def replace_in_asm(old: str, new: str) -> None:
+    """Replace the unique line `old` wherever it lives (main or bankN.s)."""
+    candidates = [pathlib.Path('asm/zelda2.s')] + [pathlib.Path(f'asm/bank{b}.s') for b in range(8)]
+    hits = []
+    for cand in candidates:
+        if cand.exists() and cand.read_text().count(old) == 1:
+            hits.append(cand)
+    assert len(hits) == 1, f'anchor found in {len(hits)} files (need 1)'
+    p = hits[0]
+    p.write_text(p.read_text().replace(old, new))
+
+
 start_cpu = int(sys.argv[1], 16)
 end_cpu = int(sys.argv[2], 16)
 old = sys.argv[3]
@@ -49,8 +62,5 @@ block = f"""; --- Hand asm: bank{bank} ${start_cpu:04X} {tag} records (${start_c
 ; Records {recs}; next ${end_cpu:04X}.
 """ + "\n".join(rows) + f"""
 .incbin "build/rom.nes", ${off:X}, ${ln:X}"""
-p = pathlib.Path('asm/zelda2.s')
-src = p.read_text()
-assert src.count(old) == 1, f'anchor count {src.count(old)}'
-p.write_text(src.replace(old, block))
+replace_in_asm(old, block)
 print(f'slice written: {len(data)} bytes, resume ${end_cpu:04X}')

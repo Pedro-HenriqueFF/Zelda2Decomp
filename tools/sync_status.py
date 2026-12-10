@@ -26,11 +26,23 @@ def eval_expr(expr: str) -> int:
     return int(eval(expr, {"__builtins__": {}}, {}))
 
 
+def expanded_text(src_path: pathlib.Path) -> str:
+    """Source text with .include "bankN.s" bodies spliced in (one level)."""
+    out = []
+    for line in src_path.read_text().splitlines():
+        m = re.match(r'\s*\.include\s+"([^"]+)"', line)
+        if m:
+            out.append((src_path.parent / m.group(1)).read_text())
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def source_counts(src_path: pathlib.Path):
     """Per-bank (data, padding, incbin) counts from source directives."""
     per = {b: {"data": 0, "padding": 0, "incbin": 0} for b in range(8)}
     bank = None
-    for line in src_path.read_text().splitlines():
+    for line in expanded_text(src_path).splitlines():
         s = line.strip()
         m = re.match(r'\.segment\s+"((?:PRG[0-7])|(?:HDR|CHR))"', s)
         if m:
@@ -188,7 +200,7 @@ def main() -> int:
         print("FAIL: coverage row not found")
         return 1
     t = re.sub(r"\| PRG decompiled to hand-written asm \|.*\|", new_row, t, count=1)
-    debt_n = asm.read_text().count("; DEBT:")
+    debt_n = expanded_text(asm).count("; DEBT:")
     a_lines, a_statics, a_groups = assets_counts()
     a_groups_str = ", ".join(
         f"{g} {gl}L/{gn}" for g, (gl, gn) in sorted(a_groups.items(), key=lambda kv: -kv[1][0])

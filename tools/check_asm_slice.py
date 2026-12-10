@@ -38,9 +38,24 @@ def eval_expr(expr: str) -> int:
     return int(eval(expr, {"__builtins__": {}}, {}))  # noqa: S307 - numeric literals only
 
 
+def expanded_text(src: pathlib.Path) -> str:
+    """Source text with .include "bankN.s" bodies spliced in (one level),
+    so source-based scans cover the per-bank files. Listing-based
+    checks are unaffected (ca65 resolves includes itself)."""
+    out = []
+    for line in src.read_text().splitlines():
+        m = re.match(r'\s*\.include\s+"([^"]+)"', line)
+        if m:
+            inc = src.parent / m.group(1)
+            out.append(inc.read_text())
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def check_incbins(src: pathlib.Path) -> list[str]:
     errors = []
-    for i, line in enumerate(src.read_text().splitlines(), 1):
+    for i, line in enumerate(expanded_text(src).splitlines(), 1):
         s = line.strip()
         if not s.startswith(".incbin"):
             continue
@@ -78,7 +93,7 @@ def directive_len(src_text: str) -> int | None:
 
 def check_jmp_labels(src: pathlib.Path) -> list[str]:
     """Flag jmp/jsr with label operands (encode segment VMA, not CPU addr)."""
-    text = src.read_text()
+    text = expanded_text(src)
     labels = set(re.findall(r"^(\w+):", text, re.M))
     errors = []
     for i, line in enumerate(text.splitlines(), 1):

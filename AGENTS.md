@@ -15,6 +15,8 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 
 ## Layout (Phase 0 created these paths; if a path/command is missing, create it in the current unit)
 - `asm/`          ca65 matching disassembly; builds a ROM, SHA256 must equal the original.
+                  `zelda2.s` is the main file (HDR + segment/include skeleton + CHR);
+                  per-bank bodies live in `asm/bank0.s` … `asm/bank7.s`.
 - `crates/z2-core` pure deterministic simulation. NO wgpu/winit/IO/GPU. Input → state+framebuffer.
 - `crates/z2-nes`  headless reference (6502/MMC1/PPU-state) generating/verifying traces from the ROM.
 - `crates/z2-app`  wgpu+winit window. Presentation only; must not influence simulation.

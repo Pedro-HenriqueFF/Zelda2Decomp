@@ -255,6 +255,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Tools: checker hardening (segment totals + jmp-label scan) | done | check_asm_slice.py: per-PRG-segment emitted-byte totals must equal 16384 (catches short incbins the byte-compare cannot see) + jmp/jsr-to-label scan (segment-VMA trap). Negative tests: shortened incbin -> "segment total $3FF0 != $4000"; jmp label -> flagged. Real tree PASS |
 | Tools: splice helpers promoted + mirror_diff (plan Phase 0.2/0.3/1.1) | done | tools/{ff_chunk,splice_records,transplant_block,mirror_diff}.py committed with asserted arithmetic; AGENTS: FF runs = single .res slices, per-bank label prefixes (PRG2 g, PRG3 h, PRG4 i, PRG5 j, PRG6 k), jmp/jsr literals only. mirror_diff bank2-vs-bank1: 9883/16384 near-identical (incl. $A0FC-$BFFF 7940B) |
 | Tools: sync listing-tail fix (plan 2.2) | done | sync_status .byte span now parsed from directive operand count (listing wraps emits at 4 tokens/line); generated ranges corrected bank0 $BFFB->$BFFF, bank2 $861C->$861E; totals unchanged |
+| Asm split: per-bank .include files (plan 2.1/Q4b) | done | zelda2.s (14382 lines) split to bank0.s-bank7.s + 35-line main (HDR/CHR stay); checker+sync parsers expand .include. Gate A byte-identical, sync output ZERO diff vs pre-split, checker PASS |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -365,7 +366,6 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 6. **Queue** (first unfinished = next unit; at least 1 PORT/TRACE/DEBT unit per 3 ASM units):
    - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization (needs passing screen39 bird encounter — see Limitations)
    - Q4 [ASM] bank2 $861F cluster (bank1 COMPLETE)
-   - Q4b [ASM-REFACTOR] per-bank .include split of asm/zelda2.s (plan item 6 trigger: bank1 complete; update checker/sync parsers)
    - Q5 [DEBT] `$9678` fragment decode (PC-watch proven entries $96A8/$968D), then `$962E`/`$9D7B`/`$A830` need other-scenario traces
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447

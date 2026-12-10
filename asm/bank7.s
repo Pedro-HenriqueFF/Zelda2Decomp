@@ -1,0 +1,6791 @@
+.incbin "build/rom.nes", $1C010, $7B
+; --- Hand asm: $C07B NMI handler ($C07B-$C1B5).
+; The head's two outward branches (to the $C060 save-tail and
+; the $C077 plp/jmp tail, both before this block) are encoded
+; as raw displacements; all other branches use local labels.
+nmi:
+        php
+        bit $0100
+        .byte $10, $DF             ; bpl $C060 (save regs tail)
+        .byte $50, $F4             ; bvc $C077 (plp; jmp $A610)
+        plp
+        pha
+        lda $FF
+        and #$7C
+        ora $0747
+        sta $FF
+        sta $2000
+        lda $0727
+        beq nmi_body
+nmi_body:
+        ldy #$00
+        lda $FE
+        and #$E0
+        ldy $0726
+        bne nmi_mask
+        lda $FE
+        ora #$18
+        ora $0768
+nmi_mask:
+        sta $FE
+        and #$E1
+        sta $2001
+        ldx $2002
+        lda #$00
+        sta $2005
+        sta $2005
+        sta $2003
+        lda #$02
+        sta $4014
+        lda $07AE
+        beq nmi_upload
+        jsr $FD82
+nmi_upload:
+        lda $0725
+        asl a
+        tax
+        lda $C03D,x
+        sta $00
+        lda $C03E,x
+        sta $01
+        jsr $D2EC
+        lda #$3F
+        sta $2006
+        ldy #$00
+        sty $2006
+        sty $2006
+        sty $2006
+        lda $0768
+        bne nmi_tail
+        lda $FF
+        sta $2000
+        ldx $2002
+        lda $FD
+        sta $2005
+        lda $FC
+        sta $2005
+nmi_tail:
+        lda $FE
+        sta $2001
+        ldx $0725
+        beq nmi_stream
+        iny
+        cpx #$01
+        beq nmi_dec
+        iny
+        lda #$00
+        cpx #$02
+        bne nmi_store
+nmi_dec:
+        dec $0725
+nmi_stream:
+        ldx $C05D,y
+        lda #$00
+        sta $0301,x
+        lda #$FF
+        sta $0302,x
+        lda $0725
+nmi_store:
+        sta $0725
+        jsr $C1C1
+        lda $F7
+        sta $0744
+        jsr $D346
+        lda $DE
+        beq nmi_c146
+        lda $0763
+        ora $0764
+        bne nmi_after
+nmi_c146:
+        lda $0729
+        beq nmi_after
+        jsr $C1CD
+nmi_after:
+        lda $074C
+        beq nmi_c164
+        cmp #$02
+        bcc nmi_exit
+        lda $0524
+        cmp #$03
+        bcc nmi_c169
+        cmp #$07
+        bcs nmi_c169
+        bcc nmi_exit
+nmi_c164:
+        lda $0524
+        bne nmi_exit
+nmi_c169:
+        ldx #$0C
+        dec $0500
+        bpl nmi_loop1
+        lda #$14
+        sta $0500
+        ldx #$18
+nmi_loop1:
+        lda $0501,x
+        beq nmi_next
+        dec $0501,x
+nmi_next:
+        dex
+        bpl nmi_loop1
+        .byte $EE, $12, $00       ; inc $0012 (absolute in ROM)
+        ldx #$00
+        ldy #$09
+        lda $051A
+        and #$02
+        sta $00
+        lda $051B
+        and #$02
+        eor $00
+        clc
+        beq nmi_ror_clear
+        sec
+nmi_ror_clear:
+        ror $051A,x
+        inx
+        dey
+        bne nmi_ror_clear
+        jsr $D250
+        jsr $C2CA
+nmi_exit:
+        lda $2002
+        lda $FF
+        ora #$80
+        sta $FF
+        sta $2000
+        pla
+        rti
+; --- Hand asm: $C1B6 CHR-bank cycler + $C1CD walk check.
+chr_cycle:
+        lda $07AB
+        clc
+        adc #$D8
+        sta $07AB
+        bcc chr_cycle_done
+        lda #$06
+        jsr $FFCC
+        jsr $9000
+        jmp $FFC5
+chr_cycle_done:
+        rts
+walk_check:
+        jsr $FFC5
+        lda $0736
+        cmp #$0B
+        bne walk_check_c220
+        jsr $C1DD
+        jmp $FFC9
+walk_gate:
+        jsr $CF30
+        cmp #$01
+        bne walk_gate_c206
+        lda $056B
+        cmp #$02
+        bne walk_gate_c206
+        lda $0561
+        cmp #$06
+        bne walk_gate_c206
+        lda $3B
+        cmp #$02
+        bcc walk_gate_c206
+        lda $0796
+        lsr a
+        bcc walk_gate_c206
+        lda #$01
+        sta $0524
+        jmp $A7AB
+walk_gate_c206:
+        lda $0524
+        beq walk_gate_c218
+        lda $074C
+        cmp #$02
+        bcs walk_gate_c218
+        jsr $D250
+        jsr $968D
+walk_gate_c218:
+        lda $074C
+        bne walk_gate_c233
+        jmp $9D91
+walk_check_c220:
+        lda $0524
+        ldy $0567
+        bne walk_check_c23a
+        jsr $D385
+        .byte $56, $A2, $0F, $A3, $9C, $A1, $34, $A3 ; $D385 table
+walk_gate_c233:
+        cmp #$02
+        .byte $B0, $0E              ; bcs $C245 (next routine)
+        jmp $9D54
+walk_check_c23a:
+        jsr $D385
+        .byte $99, $A1, $15, $A3, $29, $A3, $38, $A3 ; $D385 table
+; --- Hand asm: $C245 router + $C258 copy helper + $C265 tables.
+        cmp #$05
+        .byte $B0, $D7              ; bcs $C220
+        jsr $FFC9
+        jmp $B082
+; $C250:
+        jsr $FFC9
+        jsr $C258
+        jmp $FFC5
+; $C258: copy two ($0E),y bytes to $053E,x/$054C,x.
+        lda ($0E),y
+        sta $053E,x
+        iny
+        lda ($0E),y
+        sta $054C,x
+        inx
+        rts
+; $C265: $0600-page pointer table (16 words, $CF30 index).
+        .byte $00, $06, $60, $06, $60, $06, $80, $06
+        .byte $A0, $06, $20, $06, $60, $06, $60, $06
+        .byte $80, $06, $A0, $06, $40, $06, $60, $06
+        .byte $60, $06, $80, $06, $A0, $06, $C0, $06
+; $C285/$C289/$C28D/$C291 mask tables.
+        .byte $F7, $FB, $FD, $FE
+        .byte $7F, $BF, $DF, $EF
+        .byte $08, $04, $02, $01
+        .byte $80, $40, $20, $10
+; $C295: flag word at ($00),y from $C2B3, AND-mask by carry.
+        jsr $C2B3
+        bcc c295_alt
+        and $C285,x
+        sta ($00),y
+        rts
+c295_alt:
+        and $C289,x
+        sta ($00),y
+        rts
+; $C2A5: same fetch, AND only (no store).
+        jsr $C2B3
+        bcc c2a5_alt
+        and $C28D,x
+        rts
+c2a5_alt:
+        and $C291,x
+        rts
+; $C2B3: $CF30 index -> $C265 word -> $00/$01 ptr; bit select
+; by $0561>>1 into ($00),y; returns byte in A.
+        jsr $CF30
+        asl a
+        tay
+        lda $C265,y
+        sta $00
+        lda $C266,y
+        sta $01
+        lda $0561
+        lsr a
+        tay
+        lda ($00),y
+        rts
+; --- Hand asm: $C2CA stage-dispatch stub ($D385 table).
+        ldy #$00
+        sty $0727
+        sty $0729
+        jsr $D174
+        jsr $D385
+        .byte $4F, $C3, $E6, $C2, $1E, $C3, $27, $CB
+        .byte $64, $C3, $8D, $C3, $10, $C4
+; --- Hand asm: $C2E6 stage dispatch by $0736 ($D168 index).
+        jsr $D168
+        jsr $D385
+        .byte $40, $CD, $B3, $CC, $49, $81, $F3, $87
+        .byte $2D, $C7, $58, $85, $35, $CB, $A4, $C4
+        .byte $EE, $C6, $3C, $CF, $2F, $C6, $CC, $D3
+        .byte $8A, $C6, $2A, $A8, $EF, $C6, $B7, $8F
+        .byte $4C, $CF, $97, $C3, $3E, $C6, $44, $C6
+        .byte $EE, $C6, $0C, $C7, $FC, $CF, $B1, $81
+        .byte $07, $82
+; --- Hand asm: $C31E stage dispatch stub + $C33C target.
+        jsr $D168
+        jsr $D385
+        .byte $22, $C7, $42, $D0, $1A, $C7, $EE, $C9
+        .byte $1B, $CA, $22, $C7, $4D, $D0, $2D, $C7
+        .byte $05, $CF, $85, $CA, $76, $FE, $3C, $C3
+; $C33C:
+        lda #$05
+        jsr $FFCC
+        jsr $FFB1
+        lda #$80
+        sta $0100
+        lda #$00
+        sta $076C
+        rts
+; --- Hand asm: $C34F routine + $C364 dispatch stub + tails.
+        jsr $FFC5
+        jsr $D293
+        jsr $AA08
+        lda #$03
+        sta $0700
+        inc $0760
+        inc $076C
+        rts
+; $C364: stage dispatch stub ($D385 by $0736 via $D168).
+        jsr $D168
+        jsr $D385
+        .byte $76, $C3, $CB, $C4, $3C, $CF, $7C, $C3
+        .byte $2F, $C6, $82, $C3
+; $C378/$C37C/$C382: bank-5 dispatch tails via $C388.
+        jsr $C388
+        jmp $8B50
+        jsr $C388
+        jmp $8B69
+        jsr $C388
+        jmp $8BBF
+; $C388:
+        lda #$05
+        jmp $FFCC
+; --- Hand asm: $C38D/$C397 dispatch stubs + $C3A5 body.
+        jsr $D168
+        jsr $D385
+        .byte $19, $CD, $3C, $C3
+        jsr $D15C
+        jsr $D385
+        .byte $A5, $C3, $B5, $C3, $E6, $C3, $ED, $C3
+; $C3A5:
+        lda #$0C
+        sta $0725
+        lda #$00
+        sta $0760
+        inc $0726
+        jmp $C3E2
+; --- Hand asm: $C3B5 copy routine + $C3E6/$C410 stubs.
+        lda $076E
+        jsr $FFB1
+        jsr $D266
+        ldy #$13
+copy_loop1:
+        lda $6958,y
+        sta $0302,y
+        dey
+        bpl copy_loop1
+        ldy #$07
+copy_loop2:
+        lda $07A1,y
+        sta $0305,y
+        dey
+        bpl copy_loop2
+        lda $0700
+        clc
+        adc #$D0
+        sta $0314
+        lda #$70
+        sta $0501
+inc_rts:
+        inc $0738
+        rts
+; $C3E6:
+        lda #$00
+        sta $0726
+        beq inc_rts
+        lda $0501
+        bne place_link
+        inc $0736
+place_link:
+        lda #$50
+        sta $29
+        lda #$78
+        sta $CC
+        lda #$03
+        sta $80
+        lsr a
+        sta $9F
+        lsr a
+        sta $C8
+        sta $13
+        sta $11
+        sta $90
+        jmp $EC02
+; $C410: dispatch stub by $0738-series via $D15C.
+        jsr $D15C
+        jsr $D385
+        .byte $A5, $C3, $B5, $C3, $E6, $C3, $1E, $C4
+; $C41E:
+        lda $0501
+        bne c446_tail
+        lda #$02
+        ldy $0707
+        beq c435_asl
+        cpy #$03
+        bcs c436_store
+        ldy $056B
+        cpy #$07
+        bne c436_store
+c435_asl:
+        asl a
+c436_store:
+        sta $075F
+        lda #$01
+        sta $076C
+        sta $076D
+        lda #$07
+        sta $0736
+c446_tail:
+        jmp $C3F5
+; --- Hand asm: $C449 fixed streams + $C4A4 stub + tables.
+; $C449 stream 1 ($3F00/$3F10 x4), $C458 stream 2 ($3F00 x32),
+; $C47C stream 3 ($3F00 x16), $C490 stream 4 ($3F00 x16).
+        .byte $3F, $00, $04, $0F, $30, $12, $16, $3F
+        .byte $10, $04, $0F, $18, $36, $2A, $FF, $3F
+        .byte $00, $20, $0F, $30, $29, $19, $0F, $30
+        .byte $28, $17, $0F, $30, $28, $00, $0F, $30
+        .byte $36, $21, $0F, $18, $36, $2A, $0F, $0F
+        .byte $0F, $0F, $0F, $30, $16, $0F, $0F, $16
+        .byte $27, $30, $FF, $3F, $00, $10, $14, $30
+        .byte $12, $16, $14, $0F, $0F, $0F, $14, $0F
+        .byte $0F, $0F, $14, $0F, $0F, $0F, $FF, $3F
+        .byte $00, $10, $0F, $30, $12, $16, $0F, $07
+        .byte $27, $37, $0F, $07, $16, $30, $0F, $3C
+        .byte $1C, $0C, $FF
+; $C4A4: tail stub.
+        jmp $C722
+; $C4A7/$C4AF overlay tables (rec[1]&$1C indexed, $C5DA tail).
+        .byte $40, $83, $84, $4C, $40, $40, $40, $40
+        .byte $00, $90, $A0, $20, $00, $00, $00, $00
+        .byte $01, $03, $03, $04, $04, $05, $00, $00
+        .byte $00, $00, $02, $00, $23, $85, $00, $A0
+        .byte $A1, $85, $7E, $A0
+; --- Hand asm: $C4CB screen-setup dispatcher ($C4CB-$C62E).
+        lda #$30
+        sta $2000
+        lda #$0E
+        jsr $FF9D
+        jsr $FFC9
+        lda $FF
+        sta $2000
+        jsr $D29C
+        .byte $8D, $FD, $00         ; sta $FD (absolute in ROM)
+        sta $0747
+        sta $072A
+        sta $072B
+        sta $0732
+        sta $0734
+        sta $0733
+        sta $0735
+        sta $0763
+        sta $0764
+        ldy $0707
+        bne c4cb_idx
+        lda $0706
+        cmp #$01
+        bne c4cb_idx
+        ldy #$04
+c4cb_idx:
+        lda $C4BD,y
+        tay
+        lda $C4C3,y
+        sta $00
+        lda $C4C4,y
+        sta $01
+        lda $C4C7,y
+        sta $02
+        lda $C4C8,y
+        sta $03
+        lda $0561
+        asl a
+        tay
+        lda ($00),y
+        sta $D4
+        lda ($02),y
+        sta $D6
+        iny
+        lda ($00),y
+        sta $D5
+        lda ($02),y
+        sta $D7
+        lda $075A
+        pha
+        cmp #$02
+        bcc c4cb_551
+        ldy #$00
+        lda $D6
+        clc
+        adc ($D6),y
+        sta $D6
+        lda $D7
+        adc #$00
+        sta $D7
+c4cb_551:
+        pla
+        beq c4cb_568
+        ldy #$01
+c4cb_556:
+        tya
+        ldy #$00
+        cmp ($D6),y
+        bcs c4cb_568
+        tay
+        lda ($D6),y
+        and #$7F
+        sta ($D6),y
+        iny
+        iny
+        bne c4cb_556
+c4cb_568:
+        ldx #$40
+        ldy #$02
+        lda ($D4),y
+        and #$70
+        bne c4cb_574
+        ldx #$42
+c4cb_574:
+        ldy #$D0
+        sty $00
+        txa
+c4cb_579:
+        ldy $00
+        sta $5FFF,y
+        sta $60CF,y
+        sta $619F,y
+        sta $626F,y
+        dec $00
+        bne c4cb_579
+        ldy #$03
+        lda ($D4),y
+        sta $07AF
+        lda #$00
+        sta $072F
+        sta $010A
+        ldy #$03
+        lda ($D4),y
+        and #$07
+        beq c4cb_5c2
+        asl a
+        tax
+        dex
+        dex
+        lda $D4
+        pha
+        lda $D5
+        pha
+        lda $8000,x
+        sta $D4
+        lda $8001,x
+        sta $D5
+        jsr $C755
+        jsr $C89D
+        pla
+        sta $D5
+        pla
+        sta $D4
+c4cb_5c2:
+        jsr $C755
+        ldy #$01
+        lda ($D4),y
+        and #$1C
+        lsr a
+        lsr a
+        tax
+        dey
+        sty $0717
+        lda $C4AF,x
+        sta $010A
+        beq c4cb_5f9
+c4cb_5da:
+        jsr $C947
+        ldy $010A
+c4cb_5e0:
+        lda $00
+        lda $C4A7,x
+        sta ($0E),y
+        lda $00
+        iny
+        tya
+        and #$0F
+        bne c4cb_5e0
+        inc $0717
+        lda $0717
+        cmp #$04
+        bne c4cb_5da
+c4cb_5f9:
+        jsr $C89D
+        lda #$03
+        sta $071B
+        lsr a
+        sta $071F
+        sta $0720
+        lsr a
+        sta $071C
+        sta $0721
+        sta $0740
+        ldy $075C
+        lda #$0F
+        sta $0722
+        lda $697B,y
+        sta $0732
+        sta $0733
+        lda $6982,y
+        sta $0734
+        sta $0735
+        jmp $C722
+; --- Hand asm: $C62F tails + $C643 spawn-link + $C690 params.
+        lda $076E
+        jsr $FFB1
+        jsr $FFC5
+        jmp $8CE1
+        jmp $FFC9
+        inc $0736
+        jmp $C68A
+; $C643:
+        jsr $FFC9
+        lda $0561
+        asl a
+        asl a
+        adc #$01
+        ldy $0743
+        cpy #$08
+        bne c643_tay
+        adc #$00
+c643_tay:
+        tay
+        lda $6AFC,y
+        lsr a
+        lsr a
+        sta $0561
+        lda $6AFC,y
+        and #$03
+        sta $3B
+        sta $072A
+        clc
+        adc #$01
+        sta $0733
+        sec
+        sbc #$02
+        cmp #$FF
+        bne c643_679
+        lda #$03
+c643_679:
+        sta $0732
+c643_67c:
+        ldx #$04
+        stx $075C
+        jsr $C690
+        inc $0705
+        jmp $C722
+; $C68A:
+        jsr $FFC5
+        jmp $C67C
+; $C690: scroll-parameter computation (x = index).
+        lda $FD
+        and #$F0
+        sta $69B3,x
+        lda $071F
+        sta $69BA,x
+        lda $072C
+        and #$F0
+        sta $69AC,x
+        pha
+        sec
+        sbc #$60
+        php
+        ora #$10
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $6997,x
+        and #$0E
+        sta $6982,x
+        lda $072A
+        sta $69A5,x
+        plp
+        sbc #$00
+        and #$03
+        sta $6989,x
+        sta $697B,x
+        pla
+        clc
+        adc #$60
+        php
+        and #$E0
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $699E,x
+        lda $072A
+        plp
+        adc #$01
+        and #$03
+        sta $6990,x
+        lda $3B
+        sta $05CC,x
+        lda $4D
+        and #$F0
+        sta $05D3,x
+        rts
+; $C6EF:
+        inc $0704
+        lda #$01
+        sta $19
+        lda #$10
+        sta $29
+        lda #$02
+        ldy $0707
+        bne c6ef_store
+        asl a
+c6ef_store:
+        sta $075F
+        lda #$01
+        sta $EE
+        jmp $C72D
+; $C70B:
+        lda $071F
+        sta $0720
+        lda #$09
+        sta $0736
+        jmp $E030
+; $C718:
+        lda #$07
+        sta $050E
+        jmp $C72D
+; --- Hand asm: $C722 tails + $C735 pattern table.
+        lda #$00
+        sta $073D
+        inc $0726
+        jmp $CF05
+; $C72D:
+        lda #$00
+        sta $0726
+        jmp $CF05
+; $C735: tile-pattern table (32 bytes).
+        .byte $C1, $83, $C1, $87, $C1, $8F, $C1, $9F
+        .byte $C1, $BF, $C1, $7F, $C3, $FF, $C7, $FF
+        .byte $E0, $03, $F0, $03, $F8, $03, $FC, $03
+        .byte $FE, $83, $FF, $C3, $FF, $E3, $FF, $FF
+; --- Hand asm: $C755 screen-record interpreter ($C755-$C818).
+        lda #$00
+        sta $010A
+        sta $010B
+        sta $0717
+        ldy #$02
+        lda ($D4),y
+        and #$0F
+        sta $0731
+        lda ($D4),y
+        and #$80
+        sta $0486
+        lda ($D4),y
+        and #$70
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $010C
+        lda #$04
+        sta $072F
+        jsr $C819
+        ldy #$00
+        lda ($D4),y
+        sta $072E
+c755_78a:
+        ldy $072F
+c755_78d:
+        lda ($D4),y
+        sta $0730
+        jsr $C95C
+c755_795:
+        lda $010B
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $0717
+        jsr $C947
+        lda $010A
+        cmp $010B
+        beq c755_7c6
+        bpl c755_7f0
+        iny
+        lda ($D4),y
+        cmp #$0F
+        bne c755_7b4
+        iny
+c755_7b4:
+        iny
+        cpy $072E
+        bcc c755_78d
+        dey
+        lda ($D4),y
+        cmp #$0F
+        bne c755_7c2
+        dey
+c755_7c2:
+        dey
+        jmp $C7F0
+c755_7c6:
+        lda $0730
+        and #$F0
+        cmp #$D0
+        bne c755_7e2
+        iny
+        lda ($D4),y
+        pha
+        and #$0F
+        sta $0731
+        pla
+        and #$80
+        sta $0486
+        iny
+        jmp $C7F0
+c755_7e2:
+        cpy $072E
+        bcs c755_7f0
+        iny
+        lda ($D4),y
+        cmp #$0F
+        bne c755_7ef
+        iny
+c755_7ef:
+        iny
+c755_7f0:
+        sty $072F
+        lda $010B
+        and #$0F
+        sta $0A
+        jsr $C82B
+        inc $010B
+        lda $010B
+        cmp #$40
+        beq c755_818
+        lda $010A
+        cmp $010B
+        bpl c755_812
+        jmp $C78A
+c755_812:
+        ldy $072F
+        jmp $C795
+c755_818:
+        rts
+; --- Hand asm: $C819 buffer-select helper + $C82B placement.
+        lda $0707
+        jsr $D385
+        .byte $A3, $81, $47, $86, $47, $86, $67, $81
+        .byte $67, $81, $7B, $81
+; $C82B:
+        lda $0731
+        asl a
+        tay
+        ldx #$05
+        lda $0486
+        beq c82b_844
+        lda $0A
+        ora #$20
+        sta $0A
+        lda #$38
+        ldx #$03
+        jmp $C846
+c82b_844:
+        lda #$E0
+c82b_846:
+        sta $010E
+        stx $010F
+c82b_84c:
+        sty $08
+        ldx $010F
+        lda $C735,y
+        and $010E
+        cpx #$00
+        beq c82b_85f
+c82b_85b:
+        lsr a
+        dex
+        bne c82b_85b
+c82b_85f:
+        tay
+        lda ($0C),y
+        sta $0B
+        ldy $0A
+        cmp #$40
+        beq c82b_878
+        cmp #$42
+        bne c82b_874
+        lda ($0E),y
+        cmp #$40
+        bne c82b_878
+c82b_874:
+        lda $0B
+        sta ($0E),y
+c82b_878:
+        tya
+        clc
+        adc #$10
+        sta $0A
+        ldy $08
+        lsr $010E
+        dec $010F
+        bpl c82b_84c
+        ldx #$05
+        iny
+        tya
+        and #$01
+        bne c82b_844
+        ldy $0A
+        lda $010D
+        sta ($0E),y
+        tya
+        and #$0F
+        sta $0A
+        rts
+; --- Hand asm: $C89D pairs interpreter + $C912/$C927 dispatch.
+        lda #$00
+        sta $0717
+        sta $010A
+        sta $0757
+        sta $0758
+        tay
+        lda ($D4),y
+        sta $072E
+        iny
+        lda ($D4),y
+        and #$60
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $D1
+        lda #$04
+        sta $072F
+        ldy $072F
+c89d_loop:
+        lda ($D4),y
+        sta $0730
+        jsr $C988
+        iny
+        lda ($D4),y
+        sta $0731
+        iny
+        sty $072F
+        jsr $C95F
+        lda $0730
+        and #$F0
+        cmp #$D0
+        bne c89d_8e9
+        cpy $072E
+        bne c89d_loop
+        rts
+c89d_8e9:
+        lda $0731
+        and #$F0
+        beq c89d_8f6
+        jsr $C912
+        jmp $C909
+c89d_8f6:
+        lda $0731
+        cmp #$0F
+        bne c89d_906
+        jsr $C9A5
+        inc $072F
+        jmp $C909
+c89d_906:
+        jsr $C927
+c89d_909:
+        ldy $072F
+        cpy $072E
+        bne c89d_loop
+        rts
+; $C912: $D385 by $0707 (4-word table).
+        ldx $0731
+        lda $0707
+        jsr $D385
+        .byte $EE, $80, $86, $9B, $86, $9B, $EE, $80, $EE, $80, $EE, $80
+; $C927: $D385 by $0707 (6-word table).
+        ldx $0731
+        lda $0707
+        jsr $D385
+        .byte $2F, $81, $CB, $9B, $CB, $9B, $2F, $81
+        .byte $2F, $81, $2F, $81, $00, $D0
+; $C93E:
+        ldy #$70
+        rts
+; --- Hand asm: $C941 buffer-select cluster + $C989 helper.
+        .byte $60, $61, $62
+; $C944:
+        ldy $0730
+        tya
+        pha
+        lda $0717
+        and #$03
+        tay
+        lda $C93C,y
+        sta $0E
+        lda $C940,y
+        sta $0F
+        pla
+        tay
+        rts
+; $C95D:
+        jsr $C988
+        lda $0730
+        and #$0F
+        clc
+        adc $010A
+        sta $010A
+        and #$0F
+        pha
+        lda $0730
+        and #$F0
+        sta $0730
+        pla
+        ora $0730
+        sta $0730
+        lda $010A
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $0717
+        rts
+; $C989:
+        lda $0730
+        and #$F0
+        cmp #$E0
+        bne c989_rts
+        lda $0730
+        and #$03
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $010A
+        iny
+        iny
+        lda ($D4),y
+        sta $0730
+c989_rts:
+        rts
+; --- Hand asm: $C9A5 spawn routine + $C9ED tail.
+        ldx #$05
+spawn_scan:
+        lda $B6,x
+        beq spawn_found
+        dex
+        bpl spawn_scan
+        inx
+spawn_found:
+        stx $10
+        lda $0717
+        sta $3C,x
+        tax
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        beq spawn_done
+        ror $BC,x
+        lda $0730
+        pha
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc #$03
+        sta $4E,x
+        pla
+        and #$F0
+        clc
+        adc #$20
+        sta $2A,x
+        lda #$01
+        sta $1A,x
+        sta $B6,x
+        sta $A1,x
+        sta $057E,x
+        ldy $072F
+        lda ($D4),y
+        sta $AF,x
+spawn_done:
+        rts
+        .byte $12, $16, $2A
+; $C9ED:
+        asl $20,x
+        cmp $FF
+        lda #$0A
+        sta $80
+        jsr $EBF0
+        lda $12
+        and #$03
+        tax
+        lda $C9EA,x
+        sta $696F
+        lda $050E
+        bne c9ed_15
+        lda #$0F
+        sta $696F
+        lda #$10
+        jsr $FFB1
+        inc $0736
+c9ed_15:
+        lda #$04
+        sta $0725
+        rts
+; --- Hand asm: $CA1B stub + $CA24 reset routine + tails.
+        jsr $D382
+        rti
+        .byte $81, $24, $CA, $72, $CA
+; $CA24:
+        ldx #$01
+ca24_loop:
+        jsr $CB18
+        dex
+        bpl ca24_loop
+        lda #$00
+        sta $074C
+        sta $0524
+        sta $0525
+        sta $DE
+        sta $048D
+        ldy #$05
+ca24_loop2:
+        sta $05C3,y
+        dey
+        bpl ca24_loop2
+        dec $0700
+        bne ca6c
+        lda #$02
+        sta $E9
+        lda #$F0
+        sta $0501
+        inc $0726
+        inc $073D
+        lda #$09
+        jsr $CA17
+        lda #$00
+        sta $0775
+        sta $0776
+        sta $0756
+        sta $0755
+        rts
+ca6c:
+        lda #$06
+        sta $076C
+ca71:
+        rts
+; $CA72:
+        lda #$00
+        sta $0726
+        lda $F7
+        and #$10
+        bne ca82
+        lda $0501
+        bne ca71
+ca82:
+        jmp $CF05
+; --- Hand asm: $CA85 input-edge cluster + $CB18 helper.
+        lda $F7
+        and #$30
+        asl a
+        asl a
+        sta $00
+        lda $0744
+        and #$30
+        asl a
+        asl a
+        cmp $00
+        beq ca85_f6
+        bit $00
+        bvc ca85_f7
+        lda $079F
+        cmp #$FF
+        beq ca85_a6
+        inc $079F
+ca85_a6:
+        ldx #$0F
+        lda #$00
+ca85_aa:
+        sta $E0,x
+        dex
+        bpl ca85_aa
+        ldy #$C0
+ca85_b1:
+        sta $0700,y
+        iny
+        bne ca85_b1
+        lda $0488
+        beq ca85_c4
+        lda #$40
+        sta $07B0
+        jmp $CF05
+ca85_c4:
+        sta $0775
+        sta $0776
+        sta $0756
+        sta $0755
+        jsr $CF30
+        cmp #$0F
+        beq ca85_de
+        lda #$00
+        ldy #$01
+        jmp $CAF0
+ca85_de:
+        jsr $C358
+        lda #$00
+        sta $0561
+        sta $0701
+        sta $075C
+        lda #$01
+        ldy #$02
+ca85_f0:
+        sta $076C
+        sty $075F
+ca85_f6:
+        rts
+ca85_f7:
+        bpl ca85_f6
+        lda #$10
+        sta $EF
+        ldy #$06
+ca85_ff:
+        lda $6974,y
+        sta $0302,y
+        dey
+        bpl ca85_ff
+        lda $0488
+        eor #$01
+        sta $0488
+        asl a
+        tay
+        lda #$FA
+        sta $0305,y
+        rts
+; $CB18:
+        lda $0783,x
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sec
+        sbc #$01
+        sta $0773,x
+        rts
+; $CB27:
+        lda #$0E
+        sta $076E
+        jsr $C388
+        jmp $C360
+; --- Hand asm: $CB32 screen-link cluster ($CB32-$CC0E).
+        .byte $3C, $4B
+        jmp $C920
+        .byte $FF
+; $CB38:
+        ldy $0748
+        cpy #$FF
+        bne cb38_42
+        jmp $CC0F
+cb38_42:
+        lda $0706
+        bne cb38_4b
+        cpy #$00
+        beq cb38_59
+cb38_4b:
+        lda $07AC
+        ora $07AA
+        ora $07AD
+        bne cb38_59
+        jsr $D03D
+cb38_59:
+        lda $6A3F,y
+        and #$C0
+        asl a
+        rol a
+        rol a
+        sta $00
+        tya
+        sec
+        sbc $00
+        sta $0748
+        lda $6A00,y
+        asl a
+        bcc cb38_b8
+        lda #$00
+        sta $07DB
+        jsr $CC97
+        lda $0748
+        sec
+        sbc #$2C
+        lsr a
+        sta $056B
+        lda $0748
+        sec
+        sbc #$34
+        sta $056C
+        lda $0706
+        sta $070A
+        lda $6ABD,y
+        pha
+        and #$03
+        sta $0706
+        beq cb38_a5
+        lda $056B
+        clc
+        adc #$04
+        sta $056B
+cb38_a5:
+        pla
+        lsr a
+        lsr a
+        and #$07
+        sta $0707
+        bne cb38_b2
+        inc $0709
+cb38_b2:
+        lda #$00
+        sta $0736
+        rts
+cb38_b8:
+        lda $0706
+        ora $0707
+        ora $0748
+        beq cb38_cd
+        lda $07AC
+        bne cb38_cd
+        lda #$04
+        sta $075F
+cb38_cd:
+        jsr $CC97
+        lda $6ABD,y
+        and #$60
+        beq cb38_f2
+        and #$20
+        bne cb38_f8
+        lda $0562
+        cmp #$04
+        bcc cb38_e4
+        lsr a
+        lsr a
+cb38_e4:
+        and #$01
+        eor #$01
+        sta $0701
+        beq cb38_ef
+        lda #$03
+cb38_ef:
+        sta $075C
+cb38_f2:
+        inc $0736
+        jmp $CC40
+cb38_f8:
+        lda #$01
+        sta $0701
+        lda $075F
+        cmp #$01
+        bne cb38_f2
+        sta $075C
+        jsr $CC50
+        lda #$11
+        jmp $CC85
+; --- Hand asm: $CC0F link routine + $CC97 helper.
+        ldy $0706
+        lda $73
+        cmp $CB32,y
+        lda #$00
+        rol a
+        sta $00
+        lda $0563
+        sec
+        sbc #$04
+        asl a
+        adc $00
+        tay
+        lda $8409,y
+        ldy #$3E
+        sta $6A7E,y
+        lda $73
+        sta $6A00,y
+        lda $74
+        sta $6A3F,y
+        jsr $CB59
+        lda #$00
+        sta $075F
+        lda $6ABD,y
+        and #$20
+        bne cc0f_89
+        lda $075C
+        beq cc0f_89
+        cmp #$03
+        beq cc0f_89
+cc0f_50:
+        and #$01
+        sta $0701
+        lda #$70
+        sta $4D
+        ldx #$0B
+        stx $0734
+        ldx #$06
+        stx $0735
+        ldx #$00
+        stx $FD
+        stx $072C
+        ldx $075C
+        stx $3B
+        stx $072A
+        dex
+        stx $0732
+        inx
+        inx
+        stx $0733
+        lda $6ABD,y
+        asl a
+        lda #$12
+        bcc cc0f_85
+        lda #$0C
+cc0f_85:
+        sta $0736
+cc0f_88:
+        rts
+cc0f_89:
+        lda $6ABD,y
+        asl a
+        bcc cc0f_88
+        lda #$01
+        sta $075C
+        jmp $CC50
+; $CC97:
+        lda $6A7E,y
+        pha
+        and #$3F
+        sta $0561
+        pla
+        asl a
+        rol a
+        rol a
+        and #$03
+        sta $075C
+        and #$01
+        sta $0701
+        rts
+; --- Hand asm: $CCAF link cluster + $CD1F stub.
+ccaf_af:
+        lda #$66
+        bne ccaf_cc
+        lda #$00
+        sta $0709
+        sta $075B
+        ldy $0748
+        lda $6A00,y
+        bne ccaf_cc
+        lda #$3D
+        cmp $6A3F,y
+        bne ccaf_af
+        lda #$51
+ccaf_cc:
+        and #$7F
+        sta $73
+        lda $6A3F,y
+        and #$3F
+        sta $74
+        lda $6ABD,y
+        and #$40
+        beq ccaf_f9
+        ldx $0562
+        cpx #$04
+        bcs ccaf_ff
+        inc $74
+        ldx $5F
+        lda $6A00,y
+        asl a
+        bcc ccaf_f2
+        ldx $0562
+ccaf_f2:
+        dex
+        beq ccaf_f9
+        dec $74
+        dec $74
+ccaf_f9:
+        jsr $FFC5
+        jmp $CF05
+ccaf_ff:
+        inc $73
+        ldx $5F
+        lda $6A00,y
+        asl a
+        bcc cd0f
+        lda $0562
+        lsr a
+        lsr a
+        tax
+cd0f:
+        dex
+        beq ccaf_f9
+        dec $73
+        dec $73
+        jmp $CCF9
+; $CD1F:
+        jsr $D15C
+        jsr $D385
+        .byte $21, $CF, $05, $CF, $1F, $86
+        .byte $FC, $A0, $00, $02, $00, $04, $05, $09
+        .byte $09, $0A, $0A, $0A, $0A, $0B, $0C, $06
+        .byte $00, $10, $20, $20, $30, $30, $30, $30
+        .byte $40, $50, $60
+; --- Hand asm: $CD40 boot-copy head + palette variant.
+        ldy $0707
+        lda $C4B7,y
+        cmp #$01
+        bne cd40_59
+        ldy $0706
+        beq cd40_59
+        dey
+        bne cd40_57
+        ldy $070A
+        beq cd40_59
+cd40_57:
+        lda #$02
+cd40_59:
+        sta $0769
+        jsr $FFCC
+        lda $0769
+        ldy $0707
+        cpy #$03
+        bcc cd40_78
+        lda $0706
+        asl a
+        asl a
+        adc $056C
+        tay
+        lda $CD2A,y
+        sta $070B
+cd40_78:
+        asl a
+        sta $076E
+        ldy $0707
+        bne cd40_8a
+        lda $0706
+        cmp #$01
+        bne cd40_8a
+        ldy #$04
+cd40_8a:
+        lda $C4BD,y
+        tay
+        lda $CD23,y
+        sta $00
+        lda $CD24,y
+        sta $01
+        ldy #$00
+cd40_9a:
+        lda $88A0,y
+        sta $7000,y
+        iny
+        bne cd40_9a
+cd40_a3:
+        lda $89A0,y
+        sta $7100,y
+        iny
+        bne cd40_a3
+cd40_ac:
+        lda $8AA0,y
+        sta $7200,y
+        iny
+        bne cd40_ac
+cd40_b5:
+        lda $8BA0,y
+        sta $7300,y
+        iny
+        bne cd40_b5
+        ldx $0706
+        lda $CD27,x
+        tax
+        lda $8508,x
+        sta $02
+        lda $8509,x
+        sta $03
+cd40_cf:
+        lda ($02),y
+        sta $7C00,y
+        iny
+        bne cd40_cf
+        inc $03
+cd40_d9:
+        lda ($02),y
+        sta $7D00,y
+        iny
+        bne cd40_d9
+        inc $03
+cd40_e3:
+        lda ($02),y
+        sta $7E00,y
+        iny
+        bne cd40_e3
+        inc $03
+cd40_ed:
+        lda ($02),y
+        sta $7F00,y
+        iny
+        bpl cd40_ed
+        ldy #$00
+cd40_f7:
+        lda ($00),y
+        sta $6A00,y
+        iny
+        bne cd40_f7
+        inc $01
+cd40_e01:
+        lda ($00),y
+        sta $6B00,y
+        iny
+        bne cd40_e01
+        inc $01
+cd40_e0b:
+        lda ($00),y
+        sta $6C00,y
+        iny
+        cpy #$58
+        bne cd40_e0b
+        ldy #$00
+cd40_e17:
+        lda $800E,y
+        sta $7919,y
+        iny
+        cpy #$E0
+        bcc cd40_e17
+        lda $0707
+        cmp #$03
+        bcc cd40_end
+        lda $0706
+        asl a
+        asl a
+        adc $056C
+        tay
+        lda $CD35,y
+        tay
+        cmp #$60
+        beq cd40_e63
+        pha
+        pha
+        ldx #$00
+cd40_e3e:
+        lda $8470,y
+        sta $7919,x
+        iny
+        inx
+        cpx #$10
+        bcc cd40_e3e
+        pla
+        tay
+cd40_e4c:
+        lda $BF00,y
+        sta $7919,x
+        iny
+        inx
+        tya
+        and #$0F
+        bne cd40_e4c
+        tya
+        sec
+        sbc #$10
+        tay
+        cpx #$80
+        bcc cd40_e4c
+        pla
+cd40_e63:
+        lsr a
+        lsr a
+        tay
+        ldx #$00
+cd40_e68:
+        lda $84D8,y
+        sta $79C5,x
+        sta $79D5,x
+        iny
+        inx
+        cpx #$04
+        bcc cd40_e68
+cd40_end:
+; --- Hand asm: $CE77 generic copy tail + stage tails.
+        lda #$00
+        sta $00
+        lda #$94
+        sta $01
+        lda $0707
+        cmp #$04
+        bne ce77_8e
+        lda #$00
+        sta $00
+        lda #$A9
+        sta $01
+ce77_8e:
+        lda #$00
+        sta $02
+        lda #$6D
+        sta $03
+        lda #$A1
+        sta $04
+        lda #$02
+        sta $05
+        ldy #$00
+ce77_a0:
+        lda ($00),y
+        sta ($02),y
+        lda $00
+        clc
+        adc #$01
+        sta $00
+        lda $01
+        adc #$00
+        sta $01
+        lda $02
+        clc
+        adc #$01
+        sta $02
+        lda $03
+        adc #$00
+        sta $03
+        lda $04
+        sec
+        sbc #$01
+        sta $04
+        lda $05
+        sbc #$00
+        sta $05
+        ora $04
+        bne ce77_a0
+        ldy $0707
+        dey
+        cpy #$02
+        bcs ce77_f6
+        ldy $056B
+        dey
+        cpy #$06
+        bcs ce77_f6
+        tya
+        asl a
+        tay
+        lda $9624,y
+        sta $00
+        lda $9625,y
+        sta $01
+        ldy #$13
+ce77_ee:
+        lda ($00),y
+        sta $6DE2,y
+        dey
+        bpl ce77_ee
+ce77_f6:
+        ldy $0707
+        bne ce77_f9
+        lda $0709
+        bne ce77_f5
+        lda #$06
+        jmp $CF0B
+ce77_f5:
+        inc $0736
+        rts
+ce77_f9:
+        lda #$07
+ce77_fb:
+        sta $0736
+        lda #$01
+        cpy #$02
+        bne ce77_1d
+        ldy $056B
+        cpy #$07
+        bne ce77_1d
+        lda #$08
+ce77_1d:
+        sta $075F
+        rts
+; --- Hand asm: $CF21 stubs + $CF52 screen-link routine.
+        lda #$05
+        jsr $FFCC
+        jsr $B9CA
+        jsr $FFC9
+        inc $0738
+        rts
+; $CF2F:
+        lda $0706
+        asl a
+        asl a
+        adc $0706
+        adc $0707
+        rts
+; $CF3B:
+        jsr $FFC9
+        jsr $D382
+        .byte $5E, $D2, $69, $D2, $5B, $D0, $FC, $D0
+        .byte $20, $D1
+; $CF4B:
+        jsr $D24C
+        jsr $FFC9
+; $CF52:
+        lda $0561
+        ldy $0707
+        bne cf52_60
+        cmp #$1D
+        bcc cf52_60
+        lda #$00
+cf52_60:
+        asl a
+        asl a
+        adc $3B
+        tay
+        lda $6AFC,y
+        pha
+        and #$FC
+        cmp #$FC
+        bne cf52_b2
+        pla
+        and #$03
+        clc
+        adc $0748
+        sta $0748
+        ldy #$00
+        sty $07FF
+        sty $05E9
+        ldy #$90
+        sty $4000
+        lda #$01
+        ldy $0707
+        beq cf52_9d
+        jsr $D03D
+        ldy #$00
+        sty $0707
+        inc $0709
+        lda #$00
+cf52_f8:
+        jmp $CFF8
+cf52_9d:
+        ldy #$04
+        sty $05E9
+        ldy $0706
+        bne cf52_f8
+        ldy $0561
+        bne cf52_f8
+        sty $05E9
+        jmp $CFF8
+cf52_b2:
+        lsr a
+        lsr a
+        sta $0561
+        pla
+        ldx $0704
+        bne cf52_c2
+        and #$03
+        sta $075C
+cf52_c2:
+        and #$01
+        sta $0701
+        lda $0561
+        cmp #$24
+        bcs cf52_ec
+        lda $075B
+        beq cf52_ec
+        clc
+        adc #$04
+        sta $075C
+        dec $075B
+        bne cf52_ec
+        lda $056B
+        cmp #$07
+        beq cf52_ec
+        jsr $D03D
+        lda #$02
+        bne cf52_f3
+cf52_ec:
+        ldx $0704
+        bne cf52_f6
+        lda #$00
+cf52_f3:
+        sta $075F
+cf52_f6:
+        lda #$07
+cf52_f8b:
+        sta $0736
+        rts
+; --- Hand asm: $CFFC link + $D04D palette builder.
+        jsr $FFC9
+        lda $0561
+        asl a
+        asl a
+        adc $3B
+        tay
+        lda $8817,y
+        and #$FC
+        lsr a
+        lsr a
+        sta $0561
+        lda $8817,y
+        and #$03
+        sta $075C
+        and #$01
+        sta $0701
+        lda $075B
+        clc
+        adc #$04
+        tax
+        jsr $C690
+        jsr $CFEC
+        ldx $075B
+        dex
+        bne cffc_41
+        lda $056B
+        cmp #$07
+        beq cffc_41
+        lda #$08
+        sta $075F
+        lda #$80
+        sta $EB
+cffc_41:
+        rts
+; $D042:
+        lda #$02
+        jsr $FFB1
+        jsr $D266
+        jmp $CF05
+; $D04D:
+        lda #$06
+        jsr $FFB1
+        jsr $D382
+        .byte $66, $D2, $B8, $D0, $50, $D1
+; $D05B:
+        ldy #$03
+        lda ($D4),y
+        lsr a
+        lsr a
+        and #$30
+        sta $00
+        lda ($D4),y
+        asl a
+        and #$70
+        cmp #$10
+        bne cd05_7d
+        ldx $0707
+        bne cd05_7d
+        ldx $0785
+        bne cd05_7d
+        lda #$40
+        sta $00
+        asl a
+cd05_7d:
+        tax
+        ldy #$00
+        lda #$3F
+        sta $0302
+        sty $0303
+cd05_88:
+        lda $7919,x
+        sta $0305,y
+        inx
+        iny
+        cpy #$10
+        bcc cd05_88
+        ldx $00
+cd05_96:
+        lda $79A9,x
+        cmp #$FF
+        bne cd05_a3
+        lda $0305
+        sta $0751
+cd05_a3:
+        sta $0305,y
+        inx
+        iny
+        cpy #$20
+        bcc cd05_96
+        sty $0304
+        lda #$FF
+        sta $0305,y
+        inc $073D
+        rts
+; --- Hand asm: $D0B8 stub + stream + $D0FB/$D120 + helpers.
+        lda #$03
+        jmp $D11A
+; $D0BD: fixed $0302 stream data + trailing bytes.
+        .byte $3F, $00, $10, $0F, $30, $12, $16, $0F
+        .byte $30, $30, $30, $0F, $30, $30, $30, $0F
+        .byte $26, $0F, $0F, $FF, $20, $44, $06, $E6
+        .byte $DA, $E0, $E2, $DC, $F6, $20, $4D, $05
+        .byte $E5, $E2, $DF, $DE, $F6, $20, $5A, $04
+        .byte $E7, $DE, $F1, $ED, $20, $61, $01, $C9
+        .byte $20, $6D, $01, $F7, $20, $7A, $05, $CE
+        .byte $D0, $D0, $D0, $D0, $4C, $02, $03
+; $D0FB:
+        jsr $FFC5
+        lda #$80
+        sta $074F
+        sta $0750
+        ldy $0301
+        jsr $96A8
+        lda #$40
+        sta $074F
+        ldy $0301
+        jsr $96A8
+        lda #$07
+d0fb_11a:
+        inc $073D
+        jmp $D158
+; $D120: stage-9 loop (spawn-check slots, $0740 exit test).
+d120_top:
+        jsr $FFC5
+        jsr $9A04
+        jsr $FFC9
+        ldx #$05
+d120_2b:
+        stx $10
+        lda $B6,x
+        bne d120_35
+        tax
+        jsr $D625
+d120_35:
+        dex
+        bpl d120_2b
+        lda $0740
+        beq d120_43
+        cmp #$05
+        beq d120_4b
+        bne d120_top
+d120_43:
+        dec $0722
+        bpl d120_4b
+        inc $0736
+d120_4b:
+        lda #$02
+        jmp $D158
+; $D152:
+        inc $0736
+        lda #$08
+        jmp $D158
+; $D158:
+        sta $0725
+        rts
+; $D15C:
+        lda $0738
+        cmp $0739
+        sta $0739
+        bne d15c_95
+        rts
+; $D168:
+        lda $0736
+        cmp $0737
+        sta $0737
+        bne d15c_8d
+        rts
+; $D174:
+        lda $076C
+        cmp $076D
+        sta $076D
+        beq d15c_9a
+        jsr $D24C
+        lda $076C
+        ldy #$00
+        sty $073C
+        sty $0736
+d15c_8d:
+        ldy #$00
+        sty $073B
+        sty $0738
+d15c_95:
+        ldy #$00
+        sty $073D
+d15c_9a:
+        rts
+; --- Hand asm: $D19B integrators + $D24C/$D266/$D280/$D2BE.
+        ldy #$00
+        lda $057D,x
+        bpl d19b_a3
+        dey
+d19b_a3:
+        sty $07
+        clc
+        adc $29,x
+        sta $29,x
+        lda $19,x
+        adc $07
+        sta $19,x
+        lda $03E6,x
+        clc
+        adc $00
+        sta $03E6,x
+        lda $057D,x
+        adc #$00
+        sta $057D,x
+        cmp $02
+        bne d19b_cd
+        sta $057D,x
+        lda #$00
+        sta $03E6,x
+d19b_cd:
+        rts
+; $D1CE: X integrator.
+        lda $70,x
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $01
+        lda $70,x
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp #$08
+        bcc d1ce_e2
+        ora #$F0
+d1ce_e2:
+        sta $00
+        ldy #$00
+        cmp #$00
+        bpl d1ce_eb
+        dey
+d1ce_eb:
+        sty $02
+        lda $03D6,x
+        clc
+        adc $01
+        sta $03D6,x
+        lda #$00
+        rol a
+        pha
+        ror a
+        lda $4D,x
+        adc $00
+        sta $4D,x
+        lda $3B,x
+        adc $02
+        sta $3B,x
+        jmp $D247
+; $D205: Y integrator.
+        lda $057D,x
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $01
+        lda $057D,x
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp #$08
+        bcc d205_20
+        ora #$F0
+d205_20:
+        sta $00
+        ldy #$00
+        cmp #$00
+        bpl d205_29
+        dey
+d205_29:
+        sty $02
+        lda $03E6,x
+        clc
+        adc $01
+        sta $03E6,x
+        lda #$00
+        rol a
+        pha
+        ror a
+        .byte $BD, $29, $00         ; lda $0029,x (absolute)
+        adc $00
+        .byte $9D, $29, $00         ; sta $0029,x (absolute)
+        lda $19,x
+        adc $02
+        sta $19,x
+d247:
+        pla
+        clc
+        adc $00
+        rts
+; $D24C:
+        ldy #$00
+        beq d24c_52
+        ldy #$04
+d24c_52:
+        lda #$F8
+d24c_54:
+        sta $0200,y
+        iny
+        iny
+        iny
+        iny
+        bne d24c_54
+        rts
+; $D25E:
+        jsr $D27D
+; $D261:
+        lda #$24
+; $D263:
+        jmp $D2BE
+; $D266:
+        jsr $D261
+        lda #$20
+        jsr $D263
+        lda #$00
+        sta $FC
+        sta $FD
+        sta $0746
+        sta $2005
+        sta $2005
+; $D27D:
+        inc $073D
+        rts
+; $D280:
+        ldx #$00
+        txa
+d280_84:
+        sta $0700,x
+        dex
+        bne d280_84
+        ldx #$00
+        txa
+d280_8d:
+        sta $0600,x
+        dex
+        bne d280_8d
+        ldx #$00
+        txa
+d280_96:
+        sta $0500,x
+        dex
+        bne d280_96
+        ldx #$00
+        txa
+d280_9f:
+        sta $0400,x
+        dex
+        bne d280_9f
+        ldx #$00
+        txa
+d280_a8:
+        sta $0300,x
+        dex
+        bne d280_a8
+        ldx #$DF
+d280_b0:
+        sta $00,x
+        dex
+        cpx #$FF
+        bne d280_b0
+        stx $0302
+        stx $0363
+        rts
+; $D2BE:
+        ldy $2002
+        ldy #$30
+        sty $2000
+        ldy #$00
+        sta $2006
+        sty $2006
+        ldx #$03
+        lda #$F4
+d2be_d2:
+        sta $2007
+        iny
+        bne d2be_d2
+        dex
+        bne d2be_d2
+d2be_db:
+        sta $2007
+        iny
+        cpy #$C0
+        bne d2be_db
+        lda #$00
+d2be_e5:
+        sta $2007
+        iny
+        bne d2be_e5
+        rts
+; --- Hand asm: $D2EC stream upload engine ($D2EC-$D345).
+d2ec_top:
+        ldy #$00
+        lda ($00),y
+        cmp #$FF
+        .byte $F0, $F7                ; beq $D2EB (shared rts tail)
+        cmp #$4C
+        bne d2ec_307
+        iny
+        lda ($00),y
+        tax
+        iny
+        lda ($00),y
+        sta $01
+        stx $00
+        ldy #$00
+        lda ($00),y
+d2ec_307:
+        ldx $2002
+        sta $2006
+        iny
+        lda ($00),y
+        sta $2006
+        iny
+        lda ($00),y
+        asl a
+        pha
+        lda $FF
+        ora #$04
+        bcs d2ec_320
+        and #$FB
+d2ec_320:
+        sta $2000
+        pla
+        asl a
+        bcc d2ec_32a
+        ora #$02
+        iny
+d2ec_32a:
+        lsr a
+        lsr a
+        tax
+d2ec_32d:
+        bcs d2ec_330
+        iny
+d2ec_330:
+        lda ($00),y
+        sta $2007
+        dex
+        bne d2ec_32d
+        iny
+        tya
+        clc
+        adc $00
+        sta $00
+        bcc d2ec_top
+        inc $01
+        jmp $D2EC
+; --- Hand asm: $D346 joypad debounce + $D382/$D385 dispatch.
+d346_top:
+        jsr $D367
+        lda $F5
+        sta $00
+        jsr $D367
+        lda $F5
+        cmp $00
+        bne d346_top
+        ldx #$01
+d346_58:
+        lda $F5,x
+        tay
+        eor $F7,x
+        and $F5,x
+        sta $F5,x
+        sty $F7,x
+        dex
+        bpl d346_58
+        rts
+; $D367:
+        ldx #$01
+        stx $4016
+        dex
+        stx $4016
+        ldx #$08
+d367_72:
+        lda $4016
+        lsr a
+        rol $F5
+        lda $4017
+        lsr a
+        rol $F6
+        dex
+        bne d367_72
+        rts
+; $D382 (entry) / $D385 (index in A):
+        lda $073D
+        asl a
+        tay
+        pla
+        sta $0C
+        pla
+        sta $0D
+        iny
+        lda ($0C),y
+        sta $0E
+        iny
+        lda ($0C),y
+        sta $0F
+        jmp ($000E)
+; --- Hand asm: $D39A padding + $D3CC death-check cluster.
+        .res $30, $FF
+        .byte $80
+        rti
+; $D3CC:
+        lda $0494
+        beq d3cc_e9
+        ldx $050C
+        bne d3cc_e9
+        stx $0494
+        inx
+        stx $EC
+        lda #$02
+        sta $076C
+        lda #$00
+        sta $2001
+        jmp $E18A
+d3cc_e9:
+        jsr $FFC5
+        jsr $8DC3
+        lda $12
+        and #$01
+        tax
+        lda $070C,x
+        beq d3cc_33
+        dec $070C,x
+        lda $0783,x
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sec
+        sbc #$01
+        sta $00
+        lda $0773,x
+        clc
+        adc #$02
+        bcs d3cc_15
+        cmp $00
+        bcc d3cc_1c
+d3cc_15:
+        lda #$00
+        sta $070C,x
+        lda $00
+d3cc_1c:
+        sta $0773,x
+        lda $074F
+        ora $D3CA,x
+        sta $074F
+        lda $07FB
+        cmp #$10
+        beq d3cc_33
+        lda #$10
+        sta $EF
+d3cc_33:
+        lda $0756
+        ora $0755
+        .byte $F0, $3C              ; beq $D477
+        ldy #$0A
+        lda $0756
+        ldx $0755
+        bne d3cc_4b
+        cmp #$0A
+        bcs d3cc_4b
+        ldy #$01
+d3cc_4b:
+        sty $00
+        sec
+        sbc $00
+        sta $0756
+        bcs d3cc_58
+        dec $0755
+d3cc_58:
+        lda $0776
+        clc
+        adc $00
+        sta $0776
+        lda $0775
+        adc #$00
+        sta $0775
+        lda $07FB
+        cmp #$10
+        beq d3cc_74
+        lda #$10
+        sta $EF
+d3cc_74:
+        jmp $D4A3
+; --- Hand asm: $D477 death/anim cluster + $D548 sprite writer.
+        lda $05E8
+        beq d477_ab
+        dec $05E8
+        lda $0776
+        ora $0775
+        beq d477_ab
+        lda $0776
+        sec
+        sbc #$01
+        sta $0776
+        lda $0775
+        sbc #$00
+        sta $0775
+        lda $07FB
+        cmp #$10
+        beq d477_a3
+        lda #$10
+        sta $EF
+d477_a3:
+        lda $074F
+        ora #$40
+        sta $074F
+d477_ab:
+        lda $074C
+        cmp #$02
+        bcs d477_ce
+d477_b2:
+        bit $2002
+        bvc d477_b2
+        lda $FF
+        ora $0746
+        sta $FF
+        ldx $FD
+        ldy #$10
+d477_c2:
+        dey
+        bne d477_c2
+        sta $2000
+        stx $2005
+        sty $2005
+d477_ce:
+        jsr $968D
+        lda $0565
+        cmp #$20
+        bcs d477_f3
+        lda $07FB
+        cmp #$10
+        bcs d477_f3
+        lda $07FC
+        cmp #$40
+        beq d477_f3
+        lda $07FE
+        cmp #$02
+        beq d477_f3
+        lda $EF
+        ora #$40
+        sta $EF
+d477_f3:
+        jsr $903A
+        lda #$00
+        sta $0754
+        sta $05E7
+        jsr $9925
+        jsr $FFC9
+        jsr $D5A7
+        jsr $FFC5
+        jsr $80E5
+        jsr $9847
+        jsr $A6D2
+        lda $0497
+        beq d477_1f
+        dec $0497
+        lda #$06
+        sta $80
+d477_1f:
+        lda $0518
+        beq d477_2d
+        cmp #$03
+        bcs d477_2d
+        lda $12
+        lsr a
+        bcs d477_38
+d477_2d:
+        jsr $EBF0
+        lda $0503
+        bne d477_38
+        jsr $E1DD
+d477_38:
+        lda $0736
+        cmp #$0B
+        bne d477_45
+        inc $0727
+        inc $0729
+d477_45:
+        jmp $99E6
+; $D548:
+        ldy $97,x
+        lda $CA
+        and #$08
+        bne d548_5a
+        lda $30,x
+        sta $0200,y
+        lda $CE
+        sta $0203,y
+d548_5a:
+        inc $87,x
+        lda $87,x
+        and #$08
+        lsr a
+        lsr a
+        adc #$78
+        sta $0201,y
+        lda #$01
+        sta $0202,y
+        rts
+; $D56D:
+        txa
+        clc
+        adc #$07
+        tax
+        ldy #$02
+        jsr $F27D
+        ldx $10
+        lda $87,x
+        .byte $F0, $EF              ; beq $D56C (shared rts)
+        .byte $30, $C9              ; bmi $D548
+        sec
+        sbc #$01
+        asl a
+        tay
+        lda $6D00,y
+        sta $0E
+        lda $6D01,y
+        jmp $D6D6
+; --- Hand asm: $D58F pattern tables + $D5A7 frame loop + $D603.
+        .byte $50, $68, $80, $98, $B0, $C8, $50, $68
+        .byte $80, $98, $B0, $C8, $20, $28, $30, $E0
+        .byte $E8, $F0, $20, $28, $30, $E0, $E8, $F0
+; $D5A7:
+        lda $B5
+        beq d5a7_da
+        inc $0485
+        ldx #$05
+d5a7_b0:
+        stx $10
+        lda $0485
+        cmp #$06
+        bcc d5a7_be
+        lda #$00
+        sta $0485
+d5a7_be:
+        clc
+        adc $10
+        tay
+d5a7_c2:
+        lda $D58F,y
+        sta $91,x
+        lda $D59B,y
+        sta $97,x
+        jsr $D5DA
+        ldx $10
+        jsr $D56D
+        ldx $10
+        dex
+        bpl d5a7_b0
+d5a7_da:
+        rts
+; $D5DA:
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $B6,x
+        asl a
+        tay
+        lda $D5F1,y
+        sta $0E
+        lda $D5F2,y
+        jmp $D6D6
+; $D5F1 table:
+        .byte $03, $D6, $CA, $D6, $AE, $DC, $6C, $DD
+; $D5F9:
+        php
+        sed
+        .byte $30, $50              ; bmi $D64D
+        rts
+        .byte $70, $80, $90
+        ldy #$B0
+; $D603:
+        lda $0759
+        bne d603_rts2
+        lda $071F
+        lsr a
+        eor #$01
+        tax
+        lda $0732
+        cmp $0733
+        .byte $90, $0E              ; bcc $D625
+        cmp #$02
+        beq d603_20
+        cpx #$01
+        .byte $F0, $06              ; beq $D625
+        rts
+d603_20:
+        cpx #$00
+        .byte $F0, $01              ; beq $D625
+d603_rts2:
+        rts
+; --- Hand asm: $D625 spawn check + $D6C1/$D6CA dispatch.
+        lda $0732,x
+        sta $00
+        lda $0734,x
+        sta $01
+        ldx $10
+        ldy #$01
+d625_33:
+        tya
+        ldy #$00
+        cmp ($D6),y
+        .byte $B0, $EA              ; bcs $D624 (shared rts)
+        tay
+        iny
+        lda ($D6),y
+        asl a
+        rol a
+        rol a
+        and #$03
+        cmp $00
+        beq d625_4b
+d625_47:
+        iny
+        jmp $D633
+d625_4b:
+        dey
+        lda ($D6),y
+        and #$0F
+        cmp $01
+        beq d625_58
+        iny
+        jmp $D647
+d625_58:
+        lda ($D6),y
+        asl a
+        bcs d625_c0
+        inc $B6,x
+        pha
+        sec
+        ror a
+        sta ($D6),y
+        sty $02
+        pla
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        and #$07
+        tay
+        lda $D5FB,y
+        sta $2A,x
+        ldy $02
+        sty $BC,x
+        lda $00
+        sta $3C,x
+        lda $01
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $4E,x
+        iny
+        lda ($D6),y
+        and #$3F
+        sta $A1,x
+        jsr $DC91
+        lda $D5F9,y
+        sta $71,x
+        lda #$01
+        sta $1A,x
+        lsr a
+        sta $040E,x
+        sta $AF,x
+        sta $81,x
+        sta $043E,x
+        sta $057E,x
+        sta $0444,x
+        sta $04A0,x
+        ldy $A1,x
+        lda $6D21,y
+        sta $C2,x
+        tya
+        asl a
+        tay
+        lda $6D45,y
+        sta $0E
+        lda $6D46,y
+        jmp $D6D6
+d625_c0:
+        rts
+; $D6C1:
+        lda $A8,x
+        and #$10
+        beq d625_c0
+        jmp $E2EF
+; $D6CA:
+        lda $A1,x
+        asl a
+        tay
+        lda $6D8D,y
+        sta $0E
+        lda $6D8E,y
+d6d6:
+        sta $0F
+        jmp ($000E)
+; --- Hand asm: $D6DB type-13 update body ($D6DB-$D78A).
+        jsr $08F0
+; $D6DD:
+        sed
+        jsr $DA02
+        jsr $D6C1
+        lda $AF,x
+        bpl d6db_ec
+        jmp $D750
+d6db_ec:
+        jsr $DC91
+        lda $AF,x
+        bne d6db_11
+        lda $0F
+        adc #$40
+        cmp #$80
+        bcc d6db_06
+d6db_fb:
+        lda $D6DD,y
+        sta $71,x
+        jsr $DEB8
+        jmp $D74D
+d6db_06:
+        lda $051B,x
+        and #$1F
+        ora $C9
+        bne d6db_fb
+d6db_0f:
+        inc $AF,x
+d6db_11:
+        lda $AF,x
+        lsr a
+        tay
+        lda $2A,x
+        cmp $05DC,y
+        bne d6db_28
+        lda $AF,x
+        cmp #$02
+        bne d6db_0f
+        lda #$00
+        sta $AF,x
+        beq d6db_4d
+d6db_28:
+        lda $A1,x
+        cmp #$0E
+        bne d6db_44
+        lda $2A,x
+        cmp #$8E
+        bcc d6db_44
+        ror $AF,x
+        lda #$00
+        sta $71,x
+        lda #$20
+        sta $057E,x
+        sta $0504,x
+        bne d6db_73
+d6db_44:
+        lda $D6DB,y
+        sta $057E,x
+        jsr $DEC8
+d6db_4d:
+        jmp $DE40
+; $D750:
+        lda $0504,x
+        bne d6db_73
+        lda $051B,x
+        and #$3F
+        ora #$40
+        sta $0504,x
+        jsr $DC91
+        lda $D6DD,y
+        asl a
+        asl a
+        sta $71,x
+        lda $051B,x
+        and #$07
+        ora #$E8
+        sta $057E,x
+d6db_73:
+        jsr $DEB8
+        jsr $DEC8
+        inc $057E,x
+        jsr $DE3D
+        lda $A8,x
+        and #$04
+        beq d6db_8a
+        jsr $DAC1
+        sta $71,x
+d6db_8a:
+        rts
+; --- Hand asm: $D78B type-15/16 cluster + $D8C0 tail.
+        .byte $10, $F0              ; bpl $D77D (prev tail)
+; $D78D:
+        jsr $A5E0
+        .byte $12
+        and #$7F
+        bne d78b_9e
+        ldx #$05
+d78b_97:
+        lda $B6,x
+        beq d78b_a1
+        dex
+        bpl d78b_97
+d78b_9e:
+        ldx $10
+        rts
+d78b_a1:
+        lda #$01
+        sta $B6,x
+        lda #$10
+        sta $A1,x
+        lda $051B,x
+        and #$01
+        tay
+        lda $072C
+        adc $D78B,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $D78D,y
+        sta $71,x
+        lda #$D0
+        sta $2A,x
+        sta $BC,x
+        lda #$C0
+        sta $057E,x
+        lda #$03
+        sta $C2,x
+        lsr a
+        sta $1A,x
+        lsr a
+        sta $040E,x
+        iny
+        sty $60,x
+        ldx $10
+        rts
+; $D7DF: (byte-encoded bpl)
+        .byte $10, $F0
+; $D7E1:
+        jsr $DA02
+        lda $C9
+        and #$0C
+        cmp #$0C
+        bne d7e1_f1
+        lda #$00
+        sta $B6,x
+        rts
+d7e1_f1:
+        jsr $D6C1
+        lda $AF,x
+        bne d838
+        lda $A8,x
+        and #$04
+        beq d812
+        lda $057E,x
+        bmi d812
+        inc $AF,x
+        jsr $DAC1
+        jsr $DC91
+        lda $D7DF,y
+        sta $71,x
+        bne d838
+d812:
+        inc $057E,x
+        jsr $DEC8
+d818:
+        lda $0504,x
+        bne d832
+        lda $2A,x
+        sbc $29
+        cmp #$11
+        bcs d832
+        lda #$70
+        sta $0504,x
+        lda $051B,x
+        bmi d832
+        jsr $D86C
+d832:
+        jsr $DEB8
+        jmp $DE3D
+d838:
+        lda $A8,x
+        and #$04
+        bne d840
+        sta $AF,x
+d840:
+        bpl d818
+        jsr $DA02
+        jsr $DC91
+d848:
+        inc $AF,x
+        lda $AF,x
+        and #$7F
+        bne d855
+        lda #$E0
+        sta $057E,x
+d855:
+        jsr $DEBE
+        jsr $DE3D
+        jsr $D6C1
+        lda $A8,x
+        and #$04
+        beq d867
+        jmp $DAC1
+d867:
+        lda $057E,x
+        bne d885
+d86c:
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        bne d885
+        jsr $DBCE
+        bcs d885
+        lda #$03
+        sta $87,y
+d885:
+        rts
+; $D886:
+        php
+        sed
+        jsr $DA02
+        jsr $D848
+        lda $A8,x
+        and #$03
+        beq d897
+        jsr $E8EB
+d897:
+        jsr $DEB8
+        lda $AF,x
+        asl a
+        cmp #$80
+        bne d8a9
+        jsr $DC91
+        lda $D886,y
+        sta $71,x
+d8a9:
+        lda $0504,x
+        bne d8be
+        lda $051B,x
+        and #$7F
+        ora #$80
+        sta $0504,x
+        lda $A8,x
+        and #$04
+        bne d86c
+d8be:
+        rts
+        .byte $00
+; $D8C0:
+        clc
+        inx
+        lda $A8,x
+        and #$10
+        beq d91b
+        sta $0754
+        lda #$00
+        sta $0479
+        sta $057D
+        lda $0743
+        lsr a
+        lsr a
+        tay
+        lda $D8BF,y
+        sta $057E,x
+        lda $0743
+        beq d8f4
+        lda $A7
+        and #$0C
+        eor $0743
+        beq d8fb
+        lda #$20
+        sta $EF
+        jsr $DEC8
+d8f4:
+        lda $2A,x
+        clc
+        adc #$08
+        sta $29
+d8fb:
+        lda $2A,x
+        cmp #$D8
+        bcc d91b
+        lda #$70
+        sta $4D
+        lda #$06
+        sta $0735
+        lda #$0B
+        sta $0734
+        lda #$00
+        sta $FD
+        sta $072C
+        lda #$13
+        jmp $E187
+d91b:
+        jmp $DE40
+; --- Hand asm: $D91E type-0 body + $DA02 cluster.
+        lda $C9
+        and #$08
+        bne d91e_31
+        lda $81,x
+        ora $07FE
+        bne d91e_31
+        lda #$C0
+        sta $EC
+        inc $81,x
+d91e_31:
+        jsr $DE40
+        ldy $AF,x
+        bne d91e_47
+        lda $A8,x
+        and #$10
+        beq d91e_46
+        inc $AF,x
+        inc $DE
+        dey
+        sty $070D
+d91e_46:
+        rts
+d91e_47:
+        lda $074B
+        ora #$10
+        sta $074B
+        lda $070D
+        bne d91e_46
+        sta $DE
+        jmp $DD47
+; $D95C:
+        jsr $DE3D
+        lda $A8,x
+        and #$04
+        beq d91e_8b
+        lda $2A,x
+        and #$F0
+        sta $2A,x
+        lda $AF,x
+        and #$7F
+        tay
+        lda #$FF
+        cpy #$0A
+        bcc d91e_77
+        cpy #$0E
+        bcc d91e_88
+d91e_77:
+        ldy $057E,x
+        cpy #$0E
+        bcc d91e_88
+        dec $2A,x
+        lda #$F7
+        cpy #$30
+        bcc d91e_88
+        lda #$F0
+d91e_88:
+        sta $057E,x
+d91e_8b:
+        inc $057E,x
+        jmp $DEC8
+; $D98E:
+        jsr $DE40
+        ldy $AF,x
+        beq d91e_ba
+        inc $AF,x
+        cpy #$11
+        bne d91e_fd
+        lda #$F0
+        sta $87
+        lda $4E,x
+        sta $54
+        lda $3C,x
+        sta $42
+        lda #$AC
+        sta $30
+        lda #$01
+        sta $20
+        sta $EF
+        lsr a
+        sta $DE
+        jmp $DD47
+d91e_ba:
+        lda $A8,x
+        and #$10
+        sta $05E7
+        beq d91e_fd
+        lda $13
+        bne d91e_d0
+        lda #$00
+        sta $05
+        sta $0B
+        jsr $E371
+d91e_d0:
+        jsr $DC91
+        iny
+        tya
+        eor #$03
+        sta $05E7
+        lda $078C
+        bne d91e_e8
+        lda $0793
+        beq d91e_fd
+        dec $0793
+d91e_e8:
+        lda $3C,x
+        tax
+        jsr $C295
+        ldx $10
+        lda #$80
+        sta $EC
+        sta $DE
+        asl a
+        sta $70
+        sta $057D
+        inc $AF,x
+d91e_fd:
+        rts
+; $D9FE:
+        .byte $10, $F0              ; bpl $D9F0 (lda #$80 loop)
+        cpy #$40
+; $DA02:
+        lda $040E,x
+        beq d91e_fd
+        pla
+        pla
+        jmp $DE40
+; $DA0C:
+        jsr $DA02
+        lda $A8,x
+        and #$04
+        beq da0c_28
+        lda $051B,x
+        asl a
+        bne da0c_28
+        lda #$E5
+        sta $057E,x
+        jsr $DC91
+        lda $D9FE,y
+        sta $71,x
+da0c_28:
+        jmp $DA47
+; $DA2B:
+        jsr $DA02
+        txa
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora $12
+        cmp #$C0
+        bcc da47
+        lda #$40
+        sta $05DA
+        lda #$C0
+        sta $05DB
+        jmp $DA54
+da47:
+        jsr $DA02
+        lda #$20
+        sta $05DA
+        lda #$E0
+        sta $05DB
+; --- Hand asm: $DA54 type-16/17 tails + $DBCE helper.
+        jsr $DEBE
+        jsr $DE3D
+        jsr $D6C1
+        lda $2A,x
+        cmp #$60
+        bcc da54_69
+        lda $A8,x
+        and #$04
+        bne da54_72
+da54_69:
+        lda $A8,x
+        and #$03
+        bne dac0
+        jmp $DEB8
+da54_72:
+        jsr $DAC1
+        lda $AF,x
+        beq da54_7d
+        sta $81,x
+        bne da54_a4
+da54_7d:
+        lda $0444,x
+        pha
+        and #$0C
+        sta $81,x
+        inc $0444,x
+        pla
+        and #$0F
+        cmp #$0F
+        beq da54_93
+        cmp #$03
+        bne da54_a4
+da54_93:
+        ldy $0401,x
+        lda $05DA,y
+        sta $71,x
+        lda $A8,x
+        and #$03
+        bne da54_a4
+        jsr $DEB8
+da54_a4:
+        lda $0504,x
+        bne dac0
+        lda $AF,x
+        eor #$01
+        sta $AF,x
+        tay
+        lda $051B,x
+        and #$3F
+        ora $DA00,y
+        sta $0504,x
+        and #$01
+        sta $0401,x
+dac0:
+        rts
+; $DAC1:
+        lda $2A,x
+        and #$F0
+        sta $2A,x
+        lda #$00
+        sta $057E,x
+        rts
+; $DACD:
+        php
+        sed
+        jsr $DA02
+        jsr $DE54
+        lda $0706
+        cmp #$02
+        bne dacd_e1
+        lda $078A
+        beq dacd_e4
+dacd_e1:
+        jsr $EF11
+dacd_e4:
+        jsr $D6C1
+        jsr $DC91
+        lda $71,x
+        pha
+        adc $70
+        adc $DACD,y
+        sta $71,x
+        jsr $DEB8
+        pla
+        sta $71,x
+        ldy #$02
+        asl a
+        bcs db00
+        dey
+db00:
+        sty $60,x
+        lda $AF,x
+        bne db2d
+        lda $0504,x
+        bne db2c
+        inc $AF,x
+        lda $051B,x
+        and #$01
+        tay
+        lda $2A,x
+        cmp #$40
+        bcs db1b
+        ldy #$00
+db1b:
+        cmp #$C0
+        bcc db21
+        ldy #$01
+db21:
+        lda $DACD,y
+        sta $057E,x
+        lda $60,x
+        sta $0401,x
+db2c:
+        rts
+db2d:
+        jsr $DEC8
+        ldy $0401,x
+        dey
+        beq db3f
+        inc $71,x
+        lda $71,x
+        cmp #$20
+        beq db47
+        rts
+db3f:
+        dec $71,x
+        lda $71,x
+        cmp #$E0
+        bne db4e
+db47:
+        dec $AF,x
+        lda #$20
+        sta $0504,x
+db4e:
+        rts
+; $DB4F:
+        sed
+        php
+        jsr $20E0
+        .byte $02, $DA, $B5, $A1, $C9, $0A, $D0, $1D
+        lda $AF,x
+        beq db79
+        dec $AF,x
+        cmp #$18
+        bne db73
+        jsr $DBCE
+        bcs db73
+        lda $30,y
+        adc #$02
+        sta $30,y
+db73:
+        jsr $DC91
+        jmp $DBC8
+db79:
+        lda $81,x
+        bne dba8
+        ldy $3C,x
+        dey
+        cpy #$02
+        bcc db8b
+        tya
+        and #$01
+        tay
+        jmp $DB9C
+db8b:
+        jsr $DC91
+        lda $0F
+        adc #$20
+        cmp #$40
+        bcs dbc8
+        lda $051B,x
+        and #$01
+        tay
+db9c:
+        lda $DB4F,y
+        sta $71,x
+        inc $81,x
+        lda #$40
+        sta $057E,x
+dba8:
+        jsr $DEB8
+        dec $057E,x
+        bne dbb4
+        lda #$30
+        sta $AF,x
+dbb4:
+        jsr $DEC8
+        lda $2A,x
+        cmp #$30
+        bcs dbc8
+        lda #$30
+        sta $2A,x
+        lda #$00
+        sta $057E,x
+        sta $81,x
+dbc8:
+        jsr $DE40
+        jmp $D6C1
+; $DBCE:
+        ldy #$05
+        jsr $DBFD
+        bcs dbf8
+        lda #$04
+        sta $0087,y
+        lda $4E,x
+        sta $0054,y
+        lda $3C,x
+        sta $0042,y
+        lda $2A,x
+        sta $0030,y
+        lda $60,x
+        sta $0066,y
+        tax
+        lda $DB50,x
+        sta $0077,y
+        ldx $10
+        clc
+dbf8:
+        rts
+; $DBF9:
+        .byte $10, $F0              ; bpl $DBEB
+        ldy #$03
+dbfd:
+        lda $0087,y
+        beq dbfd_08
+        dey
+        bpl dbfd
+        sec
+        rts
+dbfd_08:
+        lda #$01
+        sta $0020,y
+        sta $0066,y
+        lsr a
+        sta $0584,y
+        clc
+        rts
+; $DC15:
+        inc $AF,x
+        lda $AF,x
+        and #$1F
+        bne dc44
+        jsr $DBFB
+        bcs dc44
+        lda #$02
+        sta $0087,y
+        lda $072C
+        adc $051B,x
+        and #$F0
+        sta $0054,y
+        lda $072A
+        adc #$00
+        sta $0042,y
+        lda #$E0
+        sta $0030,y
+        lda #$E4
+        sta $0584,y
+dc44:
+        rts
+; --- Hand asm: $DC45 tables + $DC4F writer + $DC91 facing.
+        .byte $0C, $F4, $03, $13, $F3, $E3, $D3, $C3
+        .byte $03, $13
+; $DC4F:
+        lda $12
+        and #$1F
+        bne dc4f_90
+        jsr $DBFB
+        bcs dc4f_90
+        lda $051B,x
+        and #$07
+        tax
+        lda $29
+        adc $DC47,x
+        sta $30,y
+        txa
+        and #$01
+        sta $044C,y
+        tax
+        lda $072C
+        adc $DC45,x
+        sta $54,y
+        lda $072A
+        adc #$00
+        sta $42,y
+        lda $DBF9,x
+        sta $77,y
+        inx
+        stx $66,y
+        ldx $10
+        lda #$01
+        sta $87,y
+dc4f_90:
+        rts
+; $DC91:
+        ldy #$01
+        lda $4D
+        adc #$08
+        pha
+        lda $3B
+        adc #$00
+        sta $0E
+        pla
+        sbc $4E,x
+        sta $0F
+        lda $0E
+        sbc $3C,x
+        bpl dc91_aa
+        iny
+dc91_aa:
+        sty $60,x
+        dey
+        rts
+; $DCAE:
+        lda $0504,x
+        bne dc91_c2
+        lda #$20
+        ldy $0414,x
+        bpl dc91_bc
+        lda #$00
+dc91_bc:
+        sta $0504,x
+        inc $B6,x
+        rts
+dc91_c2:
+; --- Hand asm: $DCC2 death-advance + $DD34/$DD6C writers.
+        ldy $A1,x
+        lda $6E1D,y
+        ldy $0504,x
+        cmp #$FF
+        beq dcc2_db
+        jmp $EEB2
+; $DCD1:
+        php
+        sed
+        .byte $3F, $18, $04, $0F, $0F, $0F, $0F, $FF
+dcc2_db:
+        cpy #$68
+        bne dcc2_ed
+        lda #$E8
+        sta $074B
+        lda #$0F
+        sta $0725
+        lda #$80
+        sta $EC
+dcc2_ed:
+        bcc dcc2_f5
+        jsr $EF11
+        jmp $DD27
+dcc2_f5:
+        lda $29
+        sta $2A
+        jsr $DC91
+        lda $CC
+        adc $DCD1,y
+        sta $CD
+        lda $80
+        sta $81
+        lda $9F
+        sta $A0
+        lda #$50
+        sta $91
+        lda #$00
+        sta $C9
+        ldx #$01
+        stx $11
+        inx
+        stx $0753
+        jsr $EC02
+        ldx $10
+        lda $4E,x
+        sbc $072C
+        sta $CD
+dd27:
+        jsr $CF30
+        cmp #$0F
+        bne dd27_31
+        jmp $9764
+dd27_31:
+        jmp $9A46
+; $DD34:
+        ldy $A1,x
+        lda $6E41,y
+        and #$40
+        beq dd47
+        ldy $BC,x
+        bmi dd47
+        lda ($D6),y
+        and #$7F
+        sta ($D6),y
+dd47:
+        lda #$00
+        sta $B6,x
+        rts
+; $DD4C/$DD5C tables:
+        .byte $F5, $F5, $F5, $F5, $F5, $A4, $60, $A2
+        .byte $A6, $A0, $6C, $A4, $60, $A2, $A6, $A0
+        .byte $F5, $A4, $60, $A2, $A0, $9C, $9C, $9C
+        .byte $9C, $9C, $9C, $9E, $9E, $9E, $9E, $9E
+; $DD6B:
+        lda $0504,x
+        .byte $F0, $7B              ; beq $DDEC
+        ldy $91,x
+        lda $0414,x
+        and #$0F
+        tax
+        lda $DD4C,x
+        sta $0201,y
+        lda $DD5C,x
+        ldx $10
+        sta $0205,y
+        lda #$01
+        sta $0202,y
+        sta $0206,y
+        lda $12
+        lsr a
+        bcc dd6b_96
+        dec $2A,x
+dd6b_96:
+        lda $2A,x
+        sta $0200,y
+        sta $0204,y
+        lda $CD
+        sta $0203,y
+        clc
+        adc #$08
+        sta $0207,y
+        lda $C9
+        pha
+        and #$08
+        beq dd6b_b5
+        lda #$F8
+        sta $0200,y
+dd6b_b5:
+        pla
+        and #$04
+        beq dd6b_bf
+        lda #$F8
+        sta $0204,y
+dd6b_bf:
+        rts
+; --- Hand asm: $DDC0 tables + $DDEC/$DE20/$DE3D cluster.
+        .byte $00, $02, $03, $05, $0A, $14, $1E, $32
+        .byte $46, $64, $96, $C8, $2D, $F4, $BC, $E8
+        .byte $00, $01, $02, $05, $0A, $14, $32, $64
+        .byte $C8, $F4, $E8, $D0, $00, $00, $00, $00
+        .byte $00, $00, $00, $00, $00, $00, $00, $00
+        .byte $01, $01, $02, $03
+; $DDEC:
+        lda $0414,x
+        bmi de20
+        tay
+        lda $DDC0,y
+        clc
+        adc $0756
+        sta $0756
+        lda $DDDC,y
+        adc $0755
+        sta $0755
+        ldy $A1,x
+        lda $6E1D,y
+        cmp #$FF
+        bne de1d
+        lda #$80
+        sta $4E,x
+        lsr a
+        sta $2A,x
+        jsr $DE20
+        lda #$08
+        sta $AF,x
+        rts
+de1d:
+        jmp $DD34
+de20:
+        jsr $DD34
+        lda #$02
+        sta $EF
+        lda $048E,x
+        sta $AF,x
+        lda #$FF
+        sta $BC,x
+        lda #$01
+        sta $B6,x
+        sta $A1,x
+        lsr a
+        sta $057E,x
+        sta $C2,x
+        rts
+; $DE3D:
+        jsr $EA32
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $1A,x
+        cmp #$02
+        bcc de51
+        jmp $DD3D
+de51:
+        jsr $EF11
+        lda $C9
+        and #$FC
+        beq de63
+        lda $A8,x
+        and #$0F
+        sta $A8,x
+        jmp $DE6C
+de63:
+        jsr $E48B
+        jsr $E677
+        jmp $E4D9
+de6c:
+        lda $A1,x
+        cmp #$13
+        beq deb7
+        cmp #$03
+        bcc deb7
+        ldy #$01
+        sty $0F
+        lda $072C
+        sec
+        sbc #$60
+        sta $01
+        lda $072A
+        sbc $0F
+        sta $00
+        inc $00
+        lda $072D
+        clc
+        adc #$60
+        sta $03
+        lda $072B
+        adc $0F
+        sta $02
+        inc $02
+        lda $4E,x
+        cmp $01
+        ldy $3C,x
+        iny
+        tya
+        sbc $00
+        bmi deb4
+        lda $4E,x
+        cmp $03
+        ldy $3C,x
+        iny
+        tya
+        sbc $02
+        bmi deb7
+deb4:
+        jsr $DD3D
+deb7:
+        rts
+; $DEB8:
+        inx
+        jsr $D1CE
+        dex
+        rts
+; --- Hand asm: $DEBE integrator wrappers + $DF01 unpack.
+        jsr $DEC8
+        inc $057E,x
+        inc $057E,x
+        rts
+; $DEC8:
+        inx
+        jsr $D20A
+        dex
+        rts
+; $DECE:
+        inx
+        jsr $D19B
+        dex
+        rts
+; $DED4:
+        txa
+        clc
+        adc #$07
+        tax
+        jsr $D1CE
+        jsr $D20A
+        ldy #$02
+        jsr $F27D
+        ldx $10
+        rts
+; $DEE7:
+        sta ($0E),y
+        iny
+        tya
+        and #$0F
+        bne dee7_00
+        lda $0E
+        clc
+        adc #$D0
+        sta $0E
+        bcc dee7_fa
+        inc $0F
+dee7_fa:
+        lda $0730
+        and #$F0
+        tay
+dee7_00:
+        rts
+; $DF01:
+        lda $75
+        jsr $DF3F
+        sta $00
+        tya
+        asl a
+        asl a
+        asl a
+        asl a
+        ora $00
+        sta $0A
+        sta $77
+        lda #$08
+        sta $00
+        asl a
+        sta $7D
+        lda $0A
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        rol $00
+        asl a
+        rol $00
+        sta $01
+        lda $76
+        and #$0F
+        asl a
+        adc $01
+        sta $7A
+        lda $0A
+        and #$10
+        lsr a
+        ora $00
+        sta $79
+        lda #$00
+        sta $7E
+        rts
+; $DF3F:
+        ldy #$FF
+df3f_41:
+        iny
+        sec
+        sbc #$0F
+        bcs df3f_41
+        adc #$0F
+        rts
+; $DF4A:
+        sta ($0E),y
+        lda $0730
+        clc
+        adc #$10
+        sta $0730
+        rts
+; $DF56:
+        sta ($0E),y
+        tya
+        clc
+        adc #$10
+        tay
+        rts
+; --- Hand asm: $DF5E tables + $DF79 search + dispatch stubs.
+        .byte $0E, $0F, $04, $06, $04, $04, $02, $00
+        .byte $35, $31, $E6, $D1, $23, $1A, $02, $60
+        .byte $62, $23, $3A, $02, $61, $63, $23, $F6
+        .byte $01, $FB, $FF
+; $DF79:
+        jsr $83CF
+df79_7c:
+        lda ($0E),y
+        cmp $DF5E,x
+        beq df79_8b
+        dex
+        bpl df79_7c
+        inx
+        stx $0725
+        rts
+df79_8b:
+        txa
+        beq df79_bd
+        lda $0706
+        cmp #$02
+        bne df79_d1
+        cpx #$03
+        bne df79_b9
+        lda $04
+        cmp #$33
+        bne df79_d1
+        lda $00
+        cmp #$3E
+        bne df79_d1
+        lda #$5C
+        sta $0305
+        lda #$5D
+        sta $0306
+        lda #$5E
+        sta $030A
+        lda #$5F
+        sta $030B
+df79_b9:
+        lda #$10
+        sta $EB
+df79_bd:
+        lda $DF62,x
+        sta ($0E),y
+        cpx #$02
+        bcc df79_d1
+        dex
+        dex
+        ldy $DF66,x
+        lda $DF68,x
+        sta $6A00,y
+df79_d1:
+        rts
+; $DFD2:
+        jsr $FFC9
+        jsr $DF79
+        jmp $FFC5
+; $DFD8:
+        jsr $FFC9
+        jsr $DFE4
+        jmp $FFC5
+; $DFE4:
+        lda $8500,y
+        sta $0E
+        lda $8501,y
+        sta $0F
+        rts
+; $DFEF:
+        jsr $FFC9
+        jsr $83CF
+        jmp $FFC5
+; $DFF8:
+        jsr $FFC9
+        jsr $8368
+        jmp $FFC5
+; $E001:
+        jsr $FFC9
+        lda ($0E),y
+        and #$0F
+        sta $02
+        lda ($0E),y
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sec
+        adc $03
+        sta $03
+        pha
+        jsr $FFC5
+        pla
+        rts
+; $E01B:
+        jsr $FFC9
+        jsr $879B
+        jmp $FFC5
+; $E024:
+        jsr $FFC9
+        jsr $83A1
+        jmp $FFC5
+; --- Hand asm: $E030 anim-timer cluster ($E030-$E19D).
+        .byte $FF, $FF, $FF
+        lda #$AF
+e030_32:
+        sta $29
+        ldy #$00
+        ldx #$00
+        jsr $F27D
+        jsr $E070
+        lda $A7
+        beq e030_4b
+        lda $29
+        sec
+        sbc #$10
+        cmp #$10
+        bcs e030_32
+e030_4b:
+        inc $29
+        rts
+; $E04E table:
+        .byte $01, $02, $01, $02, $04, $04, $08, $08
+        .byte $01, $02, $01, $02, $04, $04, $08, $08
+        .byte $01, $02, $01, $02, $04, $08, $01, $02
+        .byte $01, $02, $04, $08, $01, $02, $01, $02, $04, $08
+; $E070:
+        jsr $FFC9
+        jsr $E079
+        jmp $FFC5
+e079:
+        ldx #$00
+        stx $A7
+        lda #$07
+        clc
+        adc $13
+        tay
+        jsr $E1B8
+        lda $03
+        sta $0D
+        lda #$05
+        clc
+        adc $13
+        tay
+        jsr $E1B8
+        ldy #$1D
+        jsr $EAE8
+        lda #$00
+        sta $0752
+        lda $03
+        cmp $8520
+        bne e079_b0
+        lda #$01
+        sta $E9
+        lda #$10
+        sta $050C
+        inc $B5
+        rts
+e079_b0:
+        cmp $8521
+        beq e079_ba
+        cmp $8522
+        bne e079_c5
+e079_ba:
+        ldy $29
+        cpy #$A5
+        bcc e079_c5
+        ldy #$20
+        sty $0752
+e079_c5:
+        cmp $851F
+        beq e079_fc
+        cmp $851A
+        beq e079_e6
+        cmp $851C
+        beq e079_e6
+        cmp $851B
+        beq e079_e6
+        cmp $851D
+        bne e079_f9
+        lda $17
+        bne e079_f9
+        inc $070E
+e079_e5:
+        rts
+e079_e6:
+        lda $F7
+        and #$08
+        beq e079_f9
+        lda $0479
+        bne e079_e5
+        inc $075B
+        lda #$16
+        jmp $E187
+e079_f9:
+        jmp $E12B
+e079_fc:
+        lda #$8F
+        ldy $02
+        sta ($0E),y
+        jsr $E292
+        lda #$81
+        sta $041A,x
+        lda #$02
+        sta $ED
+        lda $29
+        clc
+        adc #$20
+        and #$F0
+        sta $0429,x
+        lda $4D
+        clc
+        adc #$0F
+        and #$F0
+        sta $0424,x
+        lda $3B
+        adc #$00
+        sta $041F,x
+        ldx #$00
+        lda $5F
+        lsr a
+        clc
+        adc $13
+        sta $00
+        pha
+        lda #$00
+        sta $01
+        jsr $E1BE
+        pla
+        clc
+        adc #$02
+        adc $13
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        lda $B5
+        cmp #$01
+        bne e19d
+        lda $0503
+        bne e19e
+        lda $C8
+        ldy $0728
+        beq e16f
+        and #$09
+        beq e16e
+        lsr a
+        lsr a
+        lsr a
+        tay
+        iny
+        cpy $5F
+        bne e16e
+        tya
+        ora $A7
+        sta $A7
+e16e:
+        rts
+e16f:
+        and #$06
+        beq e19e
+        and #$04
+        beq e179
+        inc $3B
+e179:
+        lda #$00
+        sta $13
+        sta $0759
+        sta $075A
+        sta $70
+        lda #$10
+        sta $0736
+        inc $0726
+        ldx #$05
+e18f:
+        lda $B6,x
+        beq e198
+        jsr $DD3D
+        inc $B6,x
+e198:
+        dex
+        bpl e18f
+        ldx $10
+e19d:
+        rts
+e19e:
+; --- Hand asm: $E19E timer check + $E1B8 probe + $E1E6 clamp.
+        lda $13
+        beq e19e_a8
+        lda $29
+        cmp #$E4
+        bcs e19e_ae
+e19e_a8:
+        lda $19
+        cmp #$02
+        bcc e19d
+e19e_ae:
+        lda #$00
+        sta $13
+        inc $0736
+        jmp $E18A
+; $E1B8:
+        sty $00
+        lda #$01
+        sta $01
+e1be:
+        ldy $00
+        jsr $EAE8
+        jsr $850C
+        bcc e1be_d2
+        ldy $00
+        lda $A7,x
+        ora $E04E,y
+        sta $A7,x
+        rts
+e1be_d2:
+        dec $00
+        dec $01
+        bpl e1be
+        rts
+; $E1D9/$E1DB tables:
+        .byte $0C, $F4, $04, $FC
+; $E1DD:
+        jsr $FFC9
+        jsr $E1E6
+        jmp $FFC5
+; $E1E6:
+        lda $0480
+        cmp #$F8
+        bcs e1e6_34
+        ldy $80
+        cpy #$08
+        beq e1e6_f7
+        cpy #$09
+        beq e1e6_f7
+e1e6_f7:
+        clc
+        adc #$03
+        sta $39
+        lda $047E
+        cpy #$08
+        bne e1e6_14
+        dec $39
+        dec $39
+        dec $39
+        lda $CC
+        clc
+        adc #$0A
+        ldy $5F
+        dey
+        adc $E1DB,y
+e1e6_14:
+        clc
+        adc #$04
+        adc $072C
+        sta $5D
+        lda $072A
+        adc #$00
+        sta $4B
+        ldx #$10
+        ldy #$1C
+        jsr $EAE8
+        cmp $851E
+        beq e1e6_35
+        jsr $850C
+        bcs e1e6_6a
+e1e6_34:
+        rts
+e1e6_35:
+        lda $0786
+        beq e1e6_6a
+        lda #$42
+        ldy $02
+        sta ($0E),y
+        jsr $E292
+        lda #$01
+        sta $041A,x
+        lda #$04
+        sta $ED
+        lda $39
+        and #$F0
+        sta $0429,x
+        lda $5D
+        and #$F0
+        sta $0424,x
+        lda $4B
+        sta $041F,x
+        lda $80
+        sec
+        sbc #$08
+        cmp #$02
+        bcc e1e6_8c
+        bcs e1e6_77
+e1e6_6a:
+        lda $80
+        sec
+        sbc #$08
+        cmp #$02
+        bcc e1e6_8b
+        lda #$02
+        sta $EC
+e1e6_77:
+        lda #$18
+        sta $0502
+        ldy #$00
+        lda $047E
+        cmp $CC
+        bcc e1e6_86
+        iny
+e1e6_86:
+        lda $E1D9,y
+        sta $70
+e1e6_8b:
+        rts
+e1e6_8c:
+        lda #$00
+        sta $057D
+        rts
+; --- Hand asm: $E292 slot allocator + $E2F4 damage routine.
+        ldx #$04
+e292_94:
+        lda $041A,x
+        beq e292_9e
+        dex
+        bpl e292_94
+        ldx #$00
+e292_9e:
+        ldy $02
+        tya
+        sta $042E,x
+        lda $0E
+        sta $0433,x
+        lda $0F
+        sta $0438,x
+e292_ae:
+        rts
+; $E2AF damage/pattern tables (dmg table overlaps $E2AE rts):
+        .byte $10, $0C, $0C, $0C, $08, $04, $04, $04
+        .byte $20, $1C, $14, $10, $0C, $0C, $08, $08
+        .byte $30, $28, $24, $20, $18, $14, $10, $0C
+        .byte $60, $48, $38, $30, $28, $20, $1C, $18
+        .byte $90, $78, $60, $48, $38, $30, $28, $20
+        .byte $E0, $A0, $80, $70, $60, $50, $40, $30
+        .byte $E0, $C0, $A0, $90, $80, $70, $60, $50
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+; $E2F4:
+        ldy $A1,x
+        lda $0518
+        bne e2f4_08
+        lda $6DD5,y
+        and #$10
+        beq e2f4_05
+        lda #$0A
+        cpy #$06
+        bne e2f4_05
+        lda #$14
+e2f4_05:
+        sta $05E8
+e2f4_08:
+        lda $6DF9,y
+        and #$0F
+        sta $0C
+        lda $0518
+        bne e2f4_68
+        lda #$01
+        sta $E9
+        sta $00
+        jsr $E399
+        lda $0C
+        asl a
+        asl a
+        asl a
+        adc $0779
+        tay
+        lda $E2AE,y
+        ldy $070F
+        beq e2f4_2f
+        lsr a
+e2f4_2f:
+        sta $0C
+        lda $0774
+        sec
+        sbc $0C
+        sta $0774
+        lda $074F
+        ora #$40
+        sta $074F
+        bcs e2f4_4c
+        lda #$00
+        sta $0774
+        inc $0494
+e2f4_4c:
+        lda #$20
+        sta $050C
+        lda #$04
+        sta $0518
+        lda #$00
+        sta $0400
+        lda $A7
+        and #$FB
+        sta $A7
+        lda #$FE
+        sta $057D
+        sec
+        rts
+e2f4_68:
+        clc
+e2f4_69:
+        rts
+; --- Hand asm: $E36A knockback tables + $E371/$E3B9/$E442.
+        .byte $0C, $F4, $0C, $04, $FC, $0D, $F3
+; $E371:
+        lda #$00
+        sta $00
+        lda $0B
+        bne e371_81
+        lda #$18
+        sta $0502
+        jsr $E399
+e371_81:
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        iny
+        lda $E369,y
+        ldy $040E,x
+        beq e371_95
+        asl a
+e371_95:
+        sta $043E,x
+        rts
+; $E399:
+        lda $A7
+        and #$03
+        sta $0D
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        cpy $0D
+        beq e399_b8
+        lda $00
+        beq e399_b3
+        iny
+        iny
+e399_b3:
+        lda $E36C,y
+        sta $70
+e399_b8:
+        rts
+; $E3B9:
+        lda $12
+        lsr a
+        txa
+        and #$01
+        bne e3b9_c7
+        php
+        pla
+        eor #$01
+        pha
+        plp
+e3b9_c7:
+        bcs e399_b8
+        jsr $E469
+        ldy $87,x
+        lda $6D17,y
+        and #$C0
+        cmp #$80
+        bne e3b9_dd
+        ldy $0710
+        beq e442
+        asl a
+e3b9_dd:
+        sta $D9
+        ldy #$02
+        lda $77,x
+        beq e3b9_ed
+        bmi e3b9_e8
+        dey
+e3b9_e8:
+        tya
+        cmp $66,x
+        bne e441
+e3b9_ed:
+        lda $13
+        bne e442
+        jsr $E9D8
+        jsr $E9F9
+        bcc e442
+        lda $D9
+        beq e413
+        cmp #$40
+        beq e431
+        lda $0710
+        beq e413
+        lda #$00
+        sta $044C,x
+        jsr $E431
+        asl $77,x
+        asl $77,x
+        rts
+e413:
+        ldy $87,x
+        lda $6D17,y
+        ldy #$10
+        and #$10
+        beq e413_24
+        lda #$02
+        sta $EC
+        ldy #$00
+e413_24:
+        sty $EE
+        dec $30,x
+        dec $30,x
+        lda #$F2
+        sta $87,x
+e42e:
+        rts
+        .byte $F8, $08
+e431:
+        lda #$10
+        sta $EE
+        ldy $66,x
+        lda $E42E,y
+        sta $77,x
+        lda #$F8
+        sta $0584,x
+e441:
+        rts
+e442:
+        jsr $E975
+        jsr $E9F9
+        bcc e441
+        ldy $87,x
+        lda $6D17,y
+        and #$20
+        bne e457
+        lda #$00
+        sta $87,x
+e457:
+        lda $0518
+        bne e441
+        lda $6D17,y
+        and #$07
+        jsr $E30D
+        ldy $66,x
+        jmp $E3B1
+; --- Hand asm: $E469 box setup + $E490 scan + $E4D9 dispatch.
+        ldy $87,x
+        lda $6D17,y
+        ldy #$03
+        and #$08
+        beq e476
+        ldy #$0A
+e476:
+        sty $06
+        lda $30,x
+        clc
+        adc #$07
+        sta $05
+        lda #$02
+        sta $07
+        lda $CE
+        clc
+        adc #$03
+        sta $04
+        rts
+; $E48A:
+        lda $B6,x
+        cmp #$01
+        bne e4bb
+        lda $040E,x
+        bne e4bb
+        ldy #$01
+e498:
+        sty $11
+        lda $8D,y
+        beq e4b8
+        bmi e4b8
+        jsr $E4BC
+        lda #$01
+        sta $0B
+        jsr $E694
+        ldy $11
+        bcc e4b8
+        lda $6D,y
+        tay
+        jmp $E38C
+        ldy $11
+e4b8:
+        dey
+        bpl e498
+e4bb:
+        rts
+e4bc:
+        lda $5A,y
+        sec
+        sbc $072C
+        clc
+        adc #$02
+        sta $00
+        lda #$04
+        sta $02
+        lda $36,y
+        clc
+        adc #$04
+        sta $01
+        lda #$06
+        sta $03
+        rts
+; $E4D9:
+        lda $A1,x
+        cmp #$13
+        beq e4f7
+        ldy $0707
+        dey
+        cpy #$02
+        bcc e4f7
+        lda $12
+        lsr a
+        txa
+        and #$01
+        bne e4f5
+        php
+        pla
+        eor #$01
+        pha
+        plp
+e4f5:
+        bcs e54f
+e4f7:
+        lda $B6,x
+        cmp #$01
+        bne e54f
+        lda $040E,x
+        bne e54f
+        lda $C8
+        and #$06
+        asl a
+        ora $C9
+        and #$FC
+        bne e54f
+        jsr $E942
+        jsr $E975
+        jsr $E9F9
+        bcc e54f
+        lda $A8,x
+        ora #$10
+        sta $A8,x
+        lda $A1,x
+        cmp #$01
+        bne e555
+        lda $AF,x
+        and #$7F
+        cmp #$08
+        bcc e538
+        cmp #$0E
+        bcc e555
+        cmp #$10
+        beq e555
+        cmp #$11
+        beq e555
+e538:
+        jsr $E771
+        lda #$70
+        sta $049C
+        lda #$00
+        sta $057D
+        sta $70
+        lda $AF,x
+        and #$7F
+        sta $049D
+        rts
+e54f:
+        lda $A8,x
+        and #$EF
+        sta $A8,x
+e555:
+        rts
+; --- Hand asm: $E556 dispatch + $E5BA box builder + $E617 scan.
+        clc
+        inx
+        lda $0710
+        bne e563
+        lda $A1,x
+        cmp #$17
+        bcs e579
+e563:
+        jsr $E5F3
+        jsr $E9D8
+        jsr $E9F9
+        bcc e579
+        lda #$02
+        sta $EC
+        lda #$00
+        sta $0B
+        jmp $E371
+e579:
+        jsr $E5F3
+        jsr $E975
+        jsr $E9F9
+        bcc e5f2
+        jsr $E2EF
+        bcc e59b
+        lda $0444,x
+        cmp #$02
+        bcc e59b
+        asl $057D
+        jsr $DC91
+        lda $E556,y
+        sta $70
+e59b:
+        rts
+; $E59C tables:
+        .byte $12, $00, $05, $10, $05, $02, $02, $08
+        .byte $0D, $20, $10, $20, $0D, $10, $00, $00
+        .byte $00, $FC, $00, $FF, $02, $02, $02, $10
+        .byte $18, $0F, $12, $14, $F0, $00
+; $E5BA:
+        lda $2A,x
+        ldy $0444,x
+        clc
+        adc $E59C,y
+        sta $05
+        lda $E5A3,y
+        sta $07
+        lda $CD
+        adc $E5AA,y
+        sta $04
+        lda $E5B1,y
+        sta $06
+        cpy #$02
+        bcs e5e5
+        lda $60,x
+        lsr a
+        bcc e5e5
+        lda $04
+        adc #$0D
+        sta $04
+e5e5:
+        cpy #$04
+        bne e5f2
+        ldy $60,x
+        lda $04
+        adc $E5B7,y
+        sta $04
+e5f2:
+        rts
+; $E5F3:
+        ldy $91,x
+        lda $0210,y
+        clc
+        adc #$09
+        sta $05
+        lda #$01
+        sta $07
+        lda $0213,y
+        sta $04
+        lda #$0E
+        sta $06
+        lda $04
+        adc $06
+        bcc e616
+        lda $04
+        eor #$FF
+        sta $06
+e616:
+        rts
+; $E617:
+        lda $C8
+        asl a
+        and #$0C
+        ora $C9
+        and #$FC
+        bne e616
+        lda $2A,x
+        adc #$10
+        cmp #$30
+        bcc e616
+        jsr $E5BA
+        ldy #$01
+e62f:
+        sty $11
+        lda $8D,y
+        beq e649
+        bmi e649
+        jsr $E4BC
+        jsr $E9F9
+        ldy $11
+        bcc e649
+        lda #$02
+        sta $EC
+        jsr $E6E8
+e649:
+        dey
+        bpl e62f
+        jsr $E9A2
+        jsr $E9F9
+        bcc e616
+        lda #$02
+        sta $EC
+        lda #$00
+        sta $0B
+        pla
+        pla
+        lda $80
+        cmp #$09
+        bne e66a
+        lda #$FE
+        sta $057D
+        rts
+e66a:
+        jmp $E371
+; --- Hand asm: $E66D table + $E677 dispatcher ($E66D-$E770).
+        .byte $02, $03, $04, $06, $09, $0C, $12, $18
+        .byte $32, $E0
+; $E677:
+        lda $0480
+        cmp #$F8
+        beq e6a6
+        ldy $A1,x
+        lda $6E41,y
+        and #$10
+        bne e6a6
+        lda $B6,x
+        cmp #$01
+        bne e6a6
+        jsr $E9A2
+        lda #$00
+        sta $0B
+        ldy $A1,x
+        cpy #$13
+        beq e6ac
+        cpy #$02
+        beq e6ac
+        jsr $E942
+        jsr $E9F9
+        bcs e6ae
+e6a6:
+        lda $A8,x
+        and #$DF
+        sta $A8,x
+e6ac:
+        clc
+e6ad:
+        rts
+e6ae:
+        ldy $A1,x
+        lda $0B
+        bne e6be
+        lda $6DD5,y
+        and #$20
+        beq e6be
+        jmp $E654
+e6be:
+        lda $0B
+        bne e6cb
+        cpy #$01
+        bne e6cb
+        lda $040E,x
+        bne e6ac
+e6cb:
+        lda $0B
+        beq e6f3
+        lda $6DD5,y
+        and #$20
+        beq e6dd
+        ldy $11
+        lda $05CA,y
+        bne e6e6
+e6dd:
+        ldy $A1,x
+        lda $6DF9,y
+        and #$20
+        beq e6f3
+e6e6:
+        ldy $11
+        lda #$00
+        sta $7D,y
+        lda #$F2
+        sta $8D,y
+        rts
+e6f3:
+        lda $80
+        cmp #$08
+        bne e708
+        lda $0B
+        bne e708
+        lda $29
+        cmp $2A,x
+        bcc e6a6
+        lda #$00
+        sta $057D
+e708:
+        lda $A8,x
+        and #$20
+        bne e6ad
+        lda $A8,x
+        ora #$20
+        sta $A8,x
+        lda $80
+        cmp #$09
+        bne e723
+        lda $0B
+        bne e723
+        lda #$FE
+        sta $057D
+e723:
+        ldy $0777
+        lda #$30
+        sta $040E,x
+        lda #$10
+        sta $ED
+        lda $C2,x
+        sec
+        sbc $E66C,y
+        sta $C2,x
+        beq e74c
+        bcc e74c
+        lda $A1,x
+        cmp #$01
+        beq e755
+        lda $80
+        cmp #$09
+        beq e74a
+        jsr $E371
+e74a:
+        sec
+        rts
+e74c:
+        ldy $A1,x
+        cpy #$01
+        beq e755
+        jmp $E880
+e755:
+        lda $AF,x
+        and #$7F
+        cmp #$08
+        bcc e769
+        cmp #$0E
+        .byte $90, $10
+        cmp #$10
+        .byte $F0, $0C
+        cmp #$11
+        .byte $F0, $08
+e769:
+        lda #$00
+        sta $040E,x
+        sta $ED
+        rts
+; --- Hand asm: $E771 pickup subroutine ($E771-$E86F).
+        lda $AF,x
+        bmi e77d
+        lda $3C,x
+        tax
+        jsr $C295
+        ldx $10
+e77d:
+        lda $AF,x
+        and #$7F
+        tay
+        cpy #$08
+        bcs e79a
+        lda #$A0
+        sta $074B
+        lda #$10
+        sta $EB
+        lda $0785,y
+        ora #$01
+        sta $0785,y
+e797:
+        jmp $DD47
+e79a:
+        lda #$08
+        sta $EF
+        cpy #$08
+        bne e7bb
+        lda $0728
+        beq e7b5
+        lda #$00
+        sta $0728
+        lda $07FB
+        bne e7b5
+        lda #$02
+        sta $EB
+e7b5:
+        inc $0793
+        jmp $E797
+e7bb:
+        cpy #$0E
+        bcc e7f4
+        cpy #$10
+        bcs e80c
+        lda #$10
+        sta $EB
+        lda #$00
+        sta $EF
+        tya
+        tax
+        inc $0775,x
+        cpx #$0E
+        bne e7e3
+        ldy $0775,x
+        cpy #$07
+        bcc e7e3
+        lda $079D
+        ora #$08
+        sta $079D
+e7e3:
+        tya
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $06FE,x
+        ldx $10
+        jmp $DD47
+        .byte $07, $09, $0B, $0D
+e7f4:
+        jsr $E880
+        lda $AF,x
+        and #$7F
+        tay
+        lda $E7E6,y
+        sta $0414,x
+        lda #$08
+        sta $EF
+        lda #$00
+        sta $0504,x
+        rts
+e80c:
+        lda #$10
+        sta $EB
+        lda #$00
+        sta $EF
+        cpy #$12
+        bne e81d
+        inc $0700
+        bne e86d
+e81d:
+        cpy #$13
+        bne e82b
+        lda $079C
+        ora #$20
+        sta $079C
+        bne e86d
+e82b:
+        cpy #$14
+        bne e839
+        lda $0798
+        ora #$10
+        sta $0798
+        bne e86d
+e839:
+        cpy #$15
+        bne e847
+        lda $079A
+        ora #$40
+        sta $079A
+        bne e86d
+e847:
+        lda #$08
+        sta $EF
+        lda #$00
+        sta $EB
+        lda #$10
+        sta $05E2
+        lda $0783
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $05E3
+        tya
+        sec
+        sbc #$10
+        tay
+        lda $070C
+        clc
+        adc $05E2,y
+        sta $070C
+e86d:
+        jmp $DD47
+; --- Hand asm: $E870 table + $E880/$E8D5/$E8EC routines.
+        .byte $90, $90, $8A, $90, $90, $90, $90, $90
+        .byte $91, $8C, $91, $8C, $8C, $91, $8C, $91
+; $E880:
+        ldy $A1,x
+        lda $6DD5,y
+        and #$0F
+        sta $0414,x
+        lda $6DF9,y
+        and #$C0
+        beq e8bf
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        tay
+        inc $05DE,x
+        lda $05DE,x
+        cmp #$06
+        bne e8bf
+        lda #$00
+        sta $05DE,x
+        ldx $10
+        ror $0414,x
+        lda $051B,x
+        and #$07
+        cpy #$02
+        bne e8b8
+        adc #$07
+e8b8:
+        tay
+        lda $E870,y
+        sta $048E,x
+e8bf:
+        ldx $10
+        lda #$25
+        sta $0504,x
+        lda #$00
+        sta $043E,x
+        lda #$02
+        sta $B6,x
+        lda #$04
+        sta $EF
+        sec
+        rts
+; $E8D5:
+        lda $2A,x
+        sta $05
+        lda #$08
+        sta $07
+        lda $CD
+        sta $04
+        lda #$08
+        sta $06
+        jsr $E9A2
+        jmp $E6A1
+; $E8E7:
+        lda $60,x
+        eor #$03
+        sta $60,x
+        lda $71,x
+        eor #$FF
+        tay
+        iny
+        sty $71,x
+        rts
+; --- Hand asm: $E8FA tables + $E942 box builder ($E8FA-$E970).
+        .byte $02, $0C, $03, $17, $02, $0C, $03, $0A
+        .byte $04, $08, $0B, $03, $00, $18, $22, $08
+        .byte $FE, $0C, $00, $30, $00, $08, $00, $08
+        .byte $03, $02, $03, $70, $00, $08, $F6, $20
+        .byte $0E, $04, $00, $10, $FC, $18, $10, $10
+        .byte $00, $10, $00, $18, $08, $10, $00, $30
+        .byte $F4, $28, $00, $20, $00, $60, $00, $80
+        .byte $0E, $04, $10, $0E, $01, $06, $08, $03
+        .byte $00, $20, $08, $18, $04, $10, $18, $18
+; $E942:
+        ldy $A1,x
+        lda $6E1D,y
+        asl a
+        asl a
+        tay
+        lda $CD
+        clc
+        adc $E8FA,y
+        sta $04
+        lda $E8FB,y
+        sta $06
+        lda $2A,x
+        clc
+        adc $E8FC,y
+        sta $05
+        lda $E8FD,y
+        sta $07
+        lda $04
+        adc $06
+        bcc e970
+        lda $04
+        eor #$FF
+        sta $06
+e970:
+        rts
+; --- Hand asm: $E971 table + $E975/$E9A2/$E9D8 box builders.
+        .byte $04, $00, $19, $1D
+; $E975:
+        lda $CC
+        clc
+        adc #$09
+        sta $00
+        lda #$0D
+        sta $02
+        ldy $17
+        lda $29
+        clc
+        adc $E971,y
+        sta $01
+        lda $E973,y
+        sta $03
+        lda $00
+        adc $02
+        bcc e99b
+        lda $00
+        eor #$FF
+        sta $02
+e99b:
+        rts
+        .byte $F8, $02, $07, $00, $03, $03
+; $E9A2:
+        ldy #$00
+        lda $047E
+        pha
+        cmp $CC
+        bcs e9ad
+        iny
+e9ad:
+        pla
+        clc
+        adc $E99C,y
+        sta $00
+        lda #$0E
+        sta $02
+        ldy #$00
+        lda $80
+        cmp #$08
+        beq e9c4
+        cmp #$09
+        bne e9c5
+e9c4:
+        iny
+e9c5:
+        lda $0480
+        clc
+        adc $E99E,y
+        sta $01
+        lda $E9A0,y
+        sta $03
+        rts
+        .byte $0E, $FF, $11, $02
+; $E9D8:
+        ldy $9F
+        dey
+        lda $CC
+        clc
+        adc #$08
+        clc
+        adc $E9D4,y
+        sta $00
+        lda #$05
+        sta $02
+        ldy $17
+        lda $29
+        clc
+        adc $E9D6,y
+        sta $01
+        lda #$0C
+        sta $03
+        rts
+; $E9F9:
+        ldx #$01
+e9fb:
+        lda $04,x
+        sec
+        sbc $00,x
+        clc
+        adc $06,x
+        sta $0F
+        lda $02,x
+        clc
+        adc $06,x
+        cmp $0F
+        bcc ea11
+        dex
+        bpl e9fb
+ea11:
+        ldx $10
+        rts
+; $EA14:
+        ldy #$1E
+        bne ea1e
+        ldy #$1E
+        bne ea24
+        ldy #$1F
+ea1e:
+        lda $30,x
+        cmp #$90
+        bcc ea31
+ea24:
+        txa
+        clc
+        adc #$07
+        tax
+        jsr $EAE8
+        jsr $850C
+        ldx $10
+ea31:
+        rts
+; --- Hand asm: $EA32 routine + $EAA0 tables + $EAE8 ($EA32-$EB24).
+        ldy $A1,x
+        lda $6E41,y
+        and #$0F
+        sta $09
+        inx
+        lda $A7,x
+        and #$F0
+        sta $A7,x
+        lda #$15
+        clc
+        adc $09
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        lda #$14
+        clc
+        adc $09
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        lda $02
+        sec
+        sbc #$10
+        sta $044B
+        lda $0E
+        sta $DA
+        lda $0F
+        sta $DB
+        lda #$01
+        ldy $70,x
+        bmi ea75
+        lsr a
+ea75:
+        clc
+        adc #$10
+        clc
+        adc $09
+        sta $00
+        pha
+        lda #$00
+        sta $01
+        jsr $E1BE
+        pla
+        clc
+        adc #$02
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        dex
+        lda $0E
+        sta $DC
+        lda $0F
+        sta $DD
+        lda $03
+        sta $D9
+        rts
+; $EAA0 tables:
+        .byte $17, $09, $17, $09, $14, $0C, $14, $0C
+        .byte $15, $0B, $15, $0B, $12, $0E, $12, $0E
+        .byte $0E, $02, $0E, $02, $08, $08, $0E, $02
+        .byte $0E, $02, $08, $08, $00, $0F, $04, $04
+        .byte $E6, $E6, $FA, $FA, $00, $00, $E0, $E0
+        .byte $EC, $EC, $F0, $F0, $FA, $FA, $E8, $E8
+        .byte $E7, $E7, $F8, $F8, $00, $EA, $E5, $E5
+        .byte $EB, $EB, $F0, $E1, $E0, $00, $F0, $E8
+        .byte $00, $D0, $A0, $70, $60, $60, $61, $62
+; $EAE8:
+        sty $0C
+        lda $4D,x
+        clc
+        adc $EAA0,y
+        sta $0E
+        lda $3B,x
+        adc #$00
+        cmp #$04
+        bcs eb1d
+        tay
+        lda $0E
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc $EAE0,y
+        sta $0E
+        lda $EAE4,y
+        sta $0F
+        ldy $0C
+        lda $29,x
+        clc
+        adc $EAC0,y
+        and #$F0
+        sta $02
+        tay
+        cpy #$D0
+        bcc eb20
+eb1d:
+        lda #$40
+        .byte $2C
+eb20:
+        lda ($0E),y
+        sta $03
+        rts
+; --- Hand asm: $EB25 tables + $EBB8 OAM writer ($EB25-$EBEF).
+        .byte $F5, $00, $02, $F5, $04, $06, $F5, $08
+        .byte $0A, $F5, $0C, $0E, $F5, $00, $02, $F5
+        .byte $10, $12, $F5, $46, $48, $F5, $4A, $4C
+        .byte $F5, $00, $02, $F5, $26, $06, $28, $2A
+        .byte $30, $2C, $2E, $F5, $34, $36, $38, $F5
+        .byte $3A, $3C, $F5, $46, $48, $4E, $50, $52
+        .byte $56, $58, $F5, $5A, $5C, $5E, $F5, $1C
+        .byte $1E, $F5, $20, $22, $F5, $08, $0A, $F5
+        .byte $0C, $24, $28, $2A, $2C, $F5, $2E, $60
+        .byte $34, $36, $38, $F5, $3A, $62, $F5, $14
+        .byte $16, $F5, $18, $1A, $F5, $3E, $40, $F5
+        .byte $42, $44, $F5, $01, $01, $F5, $03, $03
+        .byte $F5, $71, $73, $F5, $75, $77, $F5, $21
+        .byte $23, $F5, $25, $27, $F5, $81, $83, $F5
+        .byte $AD, $AF, $00, $06, $0C, $18, $1E, $24
+        .byte $12, $30, $36, $54, $4E, $5A, $60, $66
+        .byte $6C, $10, $0C, $00, $04, $04, $00, $14
+        .byte $EC, $0C, $08, $01, $02, $03, $04, $03
+        .byte $02, $01, $00
+; $EBB8:
+ebb8:
+        lda $C8
+        and #$06
+        bne ebef
+        lda $12
+        and #$38
+        lsr a
+        lsr a
+        lsr a
+        tay
+        lda $29
+        adc #$08
+        adc $EBB0,y
+        sta $0208
+        lda $CC
+        adc #$0C
+        sta $020B
+        lda $12
+        and #$04
+        lsr a
+        adc #$68
+        sta $0209
+        ldy #$01
+        lda $050C
+        beq ebec
+        lsr a
+        and #$03
+        tay
+ebec:
+        sty $020A
+ebef:
+        rts
+; --- Hand asm: $EBF0 OAM/sprite updater ($EBF0-$ED76).
+        lda $048D
+        bne ebef
+        ldx #$00
+        stx $11
+        lda #$08
+        sta $90
+        ldy #$00
+        jsr $F27D
+        ldx $11
+        lda $29,x
+        cpx #$00
+        bne ec17
+        ldy $0479
+        beq ec17
+        ldy $80,x
+        cpy #$06
+        bne ec17
+        sbc #$04
+ec17:
+        sta $00
+        lda #$F8
+        sta $0480,x
+        lda $13
+        bne ebb8
+        lda $0752
+        beq ec40
+        lda $29
+        bpl ec40
+        lda $70
+        beq ec40
+        lda $12
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        and #$07
+        tay
+        lda $00
+        sec
+        sbc $EBB0,y
+        sta $00
+ec40:
+        ldy $90,x
+        lda $80,x
+        tax
+        lda $EB97,x
+        tax
+        lda $C8
+        and #$C0
+        bne ec62
+        lda $0752
+        pha
+        lda $070E
+        bne ec5b
+        sta $0752
+ec5b:
+        jsr $ED7A
+        pla
+        sta $0752
+ec62:
+        lda $C8
+        and #$30
+        bne ec6b
+        jsr $ED7A
+ec6b:
+        ldy #$14
+ec6d:
+        lda $0209,y
+        cmp #$F5
+        bne ec79
+        lda #$F8
+        sta $0208,y
+ec79:
+        dey
+        dey
+        dey
+        dey
+        bpl ec6d
+        ldx $11
+        ldy $90,x
+        lda $0203,y
+        sta $15,x
+        lda $80,x
+        cmp #$0B
+        bne ec96
+        lda #$40
+        sta $020A,y
+        sta $0216,y
+ec96:
+        pha
+        lda $9F,x
+        tax
+        dex
+        pla
+        cmp #$05
+        bne ecd0
+        lda #$32
+        sta $0219,y
+        ldx $11
+        lda $29,x
+        sta $0218,y
+ecac:
+        lda $CC,x
+        pha
+        lda $9F,x
+        tax
+        pla
+        clc
+        adc #$0C
+        clc
+        adc $EBAB,x
+        sta $021B,y
+        php
+        dex
+        beq ecc5
+        pla
+        eor #$01
+        pha
+ecc5:
+        plp
+        bcc eccd
+        lda #$F8
+        sta $0218,y
+eccd:
+        jmp $ED67
+ecd0:
+        cmp #$07
+        bne ece6
+        lda #$54
+        sta $0219,y
+        ldx $11
+        lda $29,x
+        clc
+        adc #$10
+        sta $0218,y
+        jmp $ECAC
+ece6:
+        cmp #$08
+        bne ed02
+; $ECEA:
+        ldx $11
+        lda $15,x
+        ldy $9F,x
+        clc
+        adc $EBAD,y
+        sta $047E,x
+        ldy $90,x
+        lda $29,x
+        sec
+        sbc #$04
+        sta $0480,x
+        rts
+ed02:
+        ldx $11
+        lda $80,x
+        cmp #$09
+        bne ed1b
+        jsr $ECEA
+        clc
+        adc #$25
+        sta $0480,x
+        lda $CC,x
+        clc
+        adc #$10
+        sta $047E,x
+ed1b:
+        lda $80
+        cmp #$0C
+        bcc ed66
+        lda $049D
+        asl a
+        tay
+        lda $EE7F,y
+        sta $0221
+        lda $EE80,y
+        sta $0225
+        lda $29
+        sec
+        sbc #$10
+        sta $0220
+        sta $0224
+        lda $CC
+        clc
+        adc #$08
+        sta $0223
+        adc #$08
+        sta $0227
+        lda #$01
+        sta $0222
+        lda #$41
+        sta $0226
+        ldy $049D
+        cpy #$10
+        bcc ed66
+        lda $F0FC,y
+        sta $0222
+        ora #$40
+        sta $0226
+ed66:
+        rts
+ed67:
+        ldx $11
+        lda $0218,y
+        sta $0480,x
+        lda $021B,y
+        sta $047E,x
+        jmp $ED02
+; --- Hand asm: $ED78 table tail + $ED7A OAM builder ($ED78-$EE50).
+        .byte $F8, $08
+; $ED7A:
+        sty $08
+        stx $09
+        lda $EB25,x
+        sta $0201,y
+        lda $EB26,x
+        sta $0205,y
+        lda $EB27,x
+        sta $0209,y
+        lda #$00
+        sta $01
+        ldx $11
+        lda $C8,x
+        sta $0B
+        lda $CC,x
+        pha
+        lda $9F,x
+        ldy $80,x
+        tax
+        pla
+        cpy #$04
+        bne edc1
+        clc
+        adc $ED77,x
+        pha
+        stx $D9
+        ldx #$00
+        ldy #$00
+        jsr $F2D3
+        lsr a
+        lsr a
+        lsr a
+        dec $D9
+        bne edbe
+        lsr a
+        lsr a
+edbe:
+        sta $0B
+        pla
+edc1:
+        sta $02
+        ldx $11
+        lda $9F,x
+        ldx $09
+        ldy $08
+        lsr a
+        bne ede7
+        asl $0B
+        lda $EB25,x
+        sta $0209,y
+        lda $EB27,x
+        sta $0201,y
+        lda $02
+        clc
+        adc #$08
+        sta $02
+        lda #$40
+        sta $01
+ede7:
+        ldx $11
+        lda $050C,x
+        beq edf1
+        lsr a
+        and #$03
+edf1:
+        ora $01
+        ora $0752,x
+        ldx $B5
+        dex
+        beq edfd
+        ora #$20
+edfd:
+        sta $0202,y
+        sta $0206,y
+        sta $020A,y
+        sta $020E,y
+        lda $00
+        sta $0200,y
+        sta $0204,y
+        sta $0208,y
+        clc
+        adc #$10
+        sta $00
+        lda #$08
+        sta $0A
+        ldx #$03
+ee1f:
+        lda $0A
+        and $0B
+        beq ee2a
+        lda #$F8
+        sta $0200,y
+ee2a:
+        iny
+        iny
+        iny
+        iny
+        lsr $0A
+        dex
+        bne ee1f
+        ldy $08
+        ldx $09
+        lda $02
+        sta $0203,y
+        clc
+        adc #$08
+        sta $0207,y
+        clc
+        adc #$08
+        sta $020B,y
+        inx
+        inx
+        inx
+        tya
+        clc
+        adc #$0C
+        tay
+        rts
+; --- Hand asm: $EE51 tables + $EEB2 sprite head ($EE51-$EF10).
+        .byte $86, $86, $88, $88, $DC, $DE, $AC, $AC
+        .byte $E4, $E6, $E8, $EA, $C0, $C2, $C0, $C4
+        .byte $BA, $BC, $C6, $C8, $CA, $CC, $50, $50
+        .byte $4E, $4E, $7C, $7E, $80, $82, $B6, $B8
+        .byte $BB, $BD, $BF, $C1, $C3, $C3, $B2, $B2
+        .byte $B4, $B4, $24, $24, $B0, $B0, $8C, $F5
+        .byte $8E, $F5, $90, $F5, $92, $F5, $94, $F5
+        .byte $96, $F5, $98, $F5, $9A, $F5, $66, $F5
+        .byte $00, $F5, $72, $F5, $72, $F5, $72, $F5
+        .byte $72, $F5, $83, $83, $81, $81, $8A, $F5
+        .byte $8A, $F5, $A8, $F5, $31, $31, $2F, $2F
+        .byte $31, $31, $67, $67, $00, $02, $02, $00
+        .byte $00
+; $EEB2:
+        cpy #$18
+        bcc eec7
+        tya
+        sta $040E,x
+        lda $91,x
+        pha
+        adc #$0F
+        sta $91,x
+        jsr $EF11
+        pla
+        sta $91,x
+eec7:
+        lda #$00
+        sta $040E,x
+        ldy $A1,x
+        lda $6E1D,y
+        pha
+        lda $2A,x
+        sta $00
+        lda $CD
+        sta $01
+        lda #$02
+        sta $02
+        lda $12
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        and #$80
+        ora #$01
+        sta $03
+        ldy $91,x
+        lda $0504,x
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda $EEAD,x
+        tax
+        jsr $F216
+        jsr $EF08
+        pla
+        bpl ef06
+        dex
+        dex
+        jsr $F216
+ef06:
+        ldx $10
+ef08:
+        lda $01FE,y
+        ora #$40
+        sta $01FE,y
+        rts
+; --- Hand asm: $EF11 builder dispatch + tails ($EF11-$F026).
+        lda $040E,x
+        beq ef19
+        dec $040E,x
+ef19:
+        lda $2A,x
+        sta $00
+        lda $CD
+        sta $01
+        lda $60,x
+        sta $02
+        lda #$00
+        sta $03
+        lda $A1,x
+        tay
+        lda $6DD5,y
+        asl a
+        rol $03
+        asl a
+        rol $03
+        tya
+        asl a
+        tay
+        lda $6E65,y
+        sta $0E
+        lda $6E66,y
+        sta $0F
+        ldy $91,x
+        jmp ($000E)
+; $EF4C:
+        ldx #$06
+        jsr $F216
+        dex
+        dex
+        iny
+        iny
+        iny
+        iny
+        lda $00
+        clc
+        adc #$18
+        sta $00
+        jsr $F216
+        lda $00
+        sec
+        sbc #$10
+        sta $0200,y
+        sec
+        sbc #$28
+        sta $01F4,y
+        lda $01
+        clc
+        adc #$10
+        sta $01F7,y
+        sta $0203,y
+        ldx #$AC
+        lda $C9
+        and #$02
+        beq ef7f
+        ldx #$F5
+ef7f:
+        txa
+        sta $01F5,y
+        sta $0201,y
+        lda #$01
+        sta $01F6,y
+        sta $0202,y
+        ldx $10
+        rts
+; $EF90:
+        lda #$02
+        sta $02
+        lda $81,x
+        ldx #$26
+        cmp #$00
+        beq ef9f
+        inx
+        inx
+ef9f:
+        jsr $F216
+        tya
+        tax
+        ldy $10
+        lda $AF,y
+        beq efb7
+        lda $12
+        and #$04
+        bne efb7
+        inc $01FB,x
+        dec $01FF,x
+efb7:
+        lda $01FA,x
+        ora #$40
+        sta $01FE,x
+        ldx $10
+        rts
+; $EFC4:
+        lda #$02
+        sta $02
+        lda $81,x
+        ldx #$2A
+        asl a
+        beq efcf
+        inx
+        inx
+efcf:
+        jmp $EF03
+; $EFD2:
+        lda #$02
+        sta $02
+        lda $AF,x
+        ldx #$20
+        cmp #$00
+        beq efe6
+        ldx #$22
+        cmp #$08
+        bcc efe6
+        ldx #$24
+efe6:
+        jmp $F0C6
+        .byte $03, $03, $02, $02, $01, $01, $00, $00, $00
+; $EFF2:
+        lda #$01
+        sta $02
+        lda $71,x
+        bpl effc
+        inc $02
+effc:
+        ldx #$1E
+        lda $12
+        and #$10
+        bne f00a
+        lda $03
+        ora #$80
+        sta $03
+f00a:
+        jsr $F216
+        ldx $10
+        ldy $91,x
+        lda $71,x
+        bpl f017
+        eor #$FF
+f017:
+        lsr a
+        lsr a
+        tax
+        lda $0207,y
+        sec
+        sbc $EFE9,x
+        sta $0207,y
+        ldx $10
+        rts
+; --- Hand asm: $F027 builder tails ($F027-$F10B).
+        lda $03
+        ldy $AF,x
+        bne f02f
+        ora #$80
+f02f:
+        cpy #$00
+        bpl f037
+        inc $00
+        inc $00
+f037:
+        sta $03
+        ldy $91,x
+        lda $12
+        lsr a
+        lsr a
+        lsr a
+        and #$01
+        tax
+        inx
+        stx $02
+        ldx #$10
+        jsr $F0C6
+        lda $C9
+        and #$0C
+        bne f0a7
+        lda $AF,x
+        bmi f0a7
+        ldy $91,x
+        lda $2A,x
+        sec
+        sbc $05DD
+        beq f0a7
+        ldy #$FF
+f061:
+        iny
+        sec
+        sbc #$03
+        bpl f061
+        sty $00
+        ldy $91,x
+        lda $12
+        lsr a
+        lda $00
+        bcc f074
+        lda #$00
+f074:
+        lsr a
+        clc
+        adc $05DD
+        sta $0208,y
+        adc $00
+        sta $020C,y
+        adc $00
+        sta $0210,y
+        lda $CD
+        sta $020B,y
+        sta $020F,y
+        sta $0213,y
+        lda #$01
+        sta $020A,y
+        sta $020E,y
+        sta $0212,y
+        lda #$BE
+        sta $0209,y
+        sta $020D,y
+        sta $0211,y
+f0a7:
+        rts
+; $F0A8:
+        lda $00
+        cmp #$B5
+        bcc f0b5
+        lda $03
+        ora $0753
+        sta $03
+f0b5:
+        lda #$12
+        bne f0bb
+        lda #$0C
+f0bb:
+        sta $05
+        lda $12
+        and #$08
+        lsr a
+        lsr a
+        adc $05
+        tax
+f0c6:
+        jsr $F216
+        ldx $10
+        rts
+; $F0CC:
+        sta $05
+        lda $12
+        and #$08
+        lsr a
+        lsr a
+        adc $05
+        tax
+        jsr $F1F4
+        ldx $10
+        rts
+; $F0E0:
+        lda $C9
+        and #$08
+        bne f10b
+        lda $12
+        and #$38
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda $00
+        adc #$08
+        adc $EBB0,x
+        sta $0200,y
+        ldx $10
+        lda $01
+        sta $0203,y
+f0fc:
+        lda #$01
+        sta $0202,y
+        lda $12
+        and #$04
+        lsr a
+        adc #$68
+        sta $0201,y
+f10b:
+        rts
+; --- Hand asm: $F10C table + $F113/$F13C/$F17E tails ($F10C-$F1B4).
+        .byte $03, $02, $00, $01, $01, $01
+; $F113:
+        lda #$02
+        sta $02
+        lda $AF,x
+        and #$7F
+        tax
+        pha
+        cpx #$10
+        bcc f125
+        lda $F0FC,x
+        sta $03
+f125:
+        pla
+        asl a
+        adc #$2E
+        tax
+        jsr $F0C6
+        lda $01FD,y
+        cmp #$F5
+        bne f137
+        sta $01FC,y
+f137:
+        jmp $EF08
+; $F13C:
+        lda $C9
+        and #$08
+        bne f17d
+        dec $00
+        lda $00
+        clc
+        adc #$10
+        sta $0200,y
+        adc #$10
+        sec
+        sbc $AF,x
+        sta $0204,y
+        lda $00
+        clc
+        adc $AF,x
+        sta $0208,y
+        lda $01
+        sta $0203,y
+        sta $0207,y
+        sta $020B,y
+        lda #$76
+        sta $0201,y
+        lda #$74
+        sta $0205,y
+        sta $0209,y
+        lda #$01
+        sta $0202,y
+        sta $0206,y
+        sta $020A,y
+f17d:
+        rts
+; $F17E:
+        lda $A1,x
+        cmp #$0A
+        bne f188
+        lda $AF,x
+        bne f1ad
+f188:
+        lda $03
+        ora #$80
+        sta $03
+        lda #$02
+        sta $02
+        lda $81,x
+        ldx #$16
+        asl a
+        beq f1a7
+        lda $03
+        and #$0F
+        sta $03
+        lda #$16
+        jsr $F0BB
+        jmp $EF08
+f1a7:
+        jsr $F0C6
+        jmp $EF08
+f1ad:
+        ldx #$1A
+        jsr $F216
+        jmp $F0C6
+; --- Hand asm: $F1B5 attr helper + $F1D7 cull + $F1F4 builder ($F1B5-$F26B).
+        ora $03
+        sty $09
+        stx $08
+        ldx $10
+        ldy $040E,x
+        beq f1cc
+        and #$FC
+        sta $04
+        tya
+        lsr a
+        and #$03
+        ora $04
+f1cc:
+        ldy $09
+        sta $0202,y
+        sta $0206,y
+        ldx $08
+        rts
+; $F1D7:
+        lda #$08
+        sta $0A
+f1db:
+        lda $0A
+        and $C9
+        beq f1e6
+        lda #$F8
+        sta $0200,y
+f1e6:
+        iny
+        iny
+        iny
+        iny
+        lsr $0A
+        dex
+        bne f1db
+        ldx $08
+        ldy $09
+        rts
+; $F1F4:
+        lda $02
+        lsr a
+        lda $6ED4,x
+        bcc f209
+        sta $0205,y
+        lda $6ED5,x
+        sta $0201,y
+        lda #$40
+        bne f214
+f209:
+        sta $0201,y
+        lda $6ED5,x
+        sta $0205,y
+        lda #$00
+f214:
+        bpl f236
+        lda $02
+        lsr a
+        lda $EE51,x
+        bcc f22b
+        sta $0205,y
+        lda $EE52,x
+        sta $0201,y
+        lda #$40
+        bne f236
+f22b:
+        sta $0201,y
+        lda $EE52,x
+        sta $0205,y
+        lda #$00
+f236:
+        pha
+        lda #$01
+        sta $0F
+        pla
+        jsr $F1B5
+        lda $C9
+        and #$F0
+        bne f25d
+        lda $00
+        sta $0200,y
+        sta $0204,y
+        ldx #$02
+        jsr $F1D7
+        lda $01
+        sta $0203,y
+        clc
+        adc #$08
+        sta $0207,y
+f25d:
+        lda $00
+        clc
+        adc #$10
+        sta $00
+        tya
+        clc
+        adc #$08
+        tay
+        inx
+        inx
+        rts
+; --- Hand asm: $F26C tables + $F27D/$F2D3 routines ($F26C-$F2FF).
+        .byte $80, $40, $20, $10, $08, $04, $02, $01
+        .byte $00, $08, $10, $18, $20, $28, $30, $38, $40
+; $F27D:
+        sty $00
+        lda #$00
+        sta $C8,y
+        ldy #$03
+f286:
+        lda $4D,x
+        clc
+        adc $F274,y
+        sta $0E
+        lda $3B,x
+f290:
+        adc #$00
+        sta $0F
+        lda $0E
+        cmp $072C
+        lda $0F
+        sbc $072A
+        beq f2af
+        sty $01
+        lda $F270,y
+        ldy $00
+        ora $C8,y
+        sta $C8,y
+        ldy $01
+f2af:
+        dey
+        bpl f286
+        ldy $00
+        lda $29,x
+        clc
+        adc #$10
+        lda $19,x
+        adc #$00
+        cmp #$01
+        beq f2c9
+        lda #$F0
+        ora $C8,y
+        sta $C8,y
+f2c9:
+        lda $4D,x
+        sec
+        sbc $072C
+        sta $CC,y
+        rts
+; $F2D3:
+        lda #$00
+        sta $02
+        ldy #$07
+f2d9:
+        lda $4D,x
+        clc
+        adc $F274,y
+        sta $0E
+        lda $3B,x
+        adc #$00
+        sta $0F
+        lda $0E
+        cmp $072C
+        lda $0F
+        sbc $072A
+        beq f2fa
+        lda $02
+        ora $F26C,y
+        sta $02
+f2fa:
+        dey
+        bpl f2d9
+        lda $02
+        rts
+; --- Hand asm: $F300 sprite data ($F300-$F3FF).
+        .byte $55, $AB, $D5, $AA, $5A, $4B, $95, $4A, $55, $A9, $54, $D5, $D6, $AA, $A4, $35
+        .byte $4B, $89, $52, $55, $D9, $5B, $5F, $57, $75, $2A, $49, $42, $92, $22, $4D, $D5
+        .byte $76, $DB, $D7, $2A, $A5, $24, $92, $28, $52, $A9, $7F, $DF, $DB, $6D, $4F, $89
+        .byte $20, $24, $82, $88, $D2, $7B, $77, $AD, $AA, $54, $8A, $41, $48, $FF, $7F, $57
+        .byte $7B, $5F, $12, $02, $92, $22, $02, $6A, $7B, $57, $AA, $6A, $A5, $48, $10, $FF
+        .byte $FF, $77, $73, $7F, $45, $20, $40, $89, $08, $2A, $B5, $53, $95, $AA, $AA, $24
+        .byte $6A, $FF, $FF, $BF, $D6, $57, $82, $00, $28, $49, $88, $A8, $D6, $AC, $A4, $D2
+        .byte $8C, $DA, $FF, $FF, $BF, $D6, $B5, $08, $08, $20, $29, $82, $90, $D6, $56, $25
+        .byte $A9, $A6, $DD, $FF, $FF, $AF, $DA, $35, $22, $80, $A0, $A2, $80, $A0, $5A, $A7
+        .byte $94, $4A, $5B, $FD, $FF, $FF, $CD, $7A, $8B, $02, $01, $8A, $04, $22, $88, $76
+        .byte $55, $52, $4A, $DB, $FF, $FF, $D7, $76, $3F, $2A, $20, $48, $49, $20, $08, $75
+        .byte $97, $8A, $AC, $56, $FA, $CA, $8A, $A8, $A5, $4A, $01, $02, $95, $22, $08, $A0
+        .byte $4A, $52, $55, $B5, $55, $33, $95, $4A, $55, $AB, $55, $A9, $2A, $55, $55, $DD
+        .byte $37, $2A, $09, $4A, $AB, $6D, $57, $4A, $29, $AA, $B5, $D5, $9A, $4A, $A5, $54
+        .byte $AB, $5A, $A5, $52, $55, $AA, $FD, $17, $A5, $00, $69, $6B, $7B, $93, $A2, $92
+        .byte $74, $5B, $6D, $8D, $A2, $92, $5A, $5B, $AA, $2A, $4A, $DD, $FF, $98, $04, $20
+; --- Hand asm: $F400 sprite data slice 2 ($F400-$F4FF).
+        .byte $B7, $76, $AF, $48, $89, $64, $77, $75, $AD, $88, $94, $B2, $B6, $4A, $8B, $A2
+        .byte $FF, $8F, $29, $00, $74, $CB, $FF, $08, $2A, $22, $FD, $AD, $5D, $09, $64, $49
+        .byte $DD, $2A, $25, $EA, $FF, $D3, $08, $00, $7E, $F6, $3D, $02, $25, $52, $FF, $D3
+        .byte $2D, $00, $35, $5A, $9F, $88, $D6, $FF, $B3, $00, $80, $7D, $FE, $0F, $80, $0A
+        .byte $ED, $DF, $BA, $02, $90, $A6, $ED, $0A, $F2, $FF, $D3, $20, $00, $FD, $FC, $2F
+        .byte $00, $0C, $DE, $7F, $D3, $02, $C0, $9A, $BE, $08, $FD, $BF, $0E, $01, $F0, $4F
+        .byte $FF, $02, $40, $D2, $FF, $1D, $0D, $00, $EE, $D1, $23, $F8, $FF, $1C, $08, $E0
+        .byte $3F, $FF, $03, $00, $C3, $FF, $37, $20, $00, $FD, $C3, $42, $FF, $3F, $03, $00
+        .byte $FC, $DF, $F3, $00, $C0, $F5, $FF, $09, $00, $E0, $7F, $20, $F4, $FF, $37, $00
+        .byte $C0, $FF, $3F, $03, $00, $D7, $FF, $13, $00, $50, $7F, $03, $F8, $FF, $3B, $00
+        .byte $C0, $FF, $3F, $01, $C0, $E7, $FF, $03, $00, $B0, $BF, $00, $FD, $FF, $0E, $00
+        .byte $F8, $FF, $8B, $00, $F0, $F7, $3F, $00, $00, $F7, $07, $E0, $FF, $F3, $00, $C0
+        .byte $FF, $3F, $08, $C0, $EF, $FF, $02, $00, $F0, $3F, $00, $FF, $CF, $03, $80, $FF
+        .byte $F7, $00, $00, $FF, $FF, $03, $00, $D0, $BF, $00, $FF, $3F, $0F, $00, $FD, $EF
+        .byte $03, $00, $FC, $FD, $0F, $00, $C0, $FF, $00, $FC, $3F, $0F, $00, $FE, $DF, $03
+        .byte $00, $FC, $FF, $0F, $00, $40, $FF, $02, $FC, $3F, $0F, $00, $FC, $FF, $03, $00
+; --- Hand asm: $F500 sprite data slice 3 ($F500-$F5FF).
+        .byte $FC, $FF, $0F, $00, $40, $FF, $01, $FC, $3F, $0F, $00, $FC, $FF, $03, $00, $FC
+        .byte $FF, $2F, $00, $00, $FF, $03, $F8, $BF, $2E, $00, $FC, $DF, $0F, $00, $F0, $F7
+        .byte $3F, $00, $00, $FF, $03, $F0, $FF, $BC, $00, $F0, $FF, $3E, $00, $C0, $DF, $FF
+        .byte $00, $00, $FC, $3F, $00, $FF, $CF, $03, $00, $FF, $FF, $02, $00, $7E, $FF, $07
+        .byte $00, $C0, $FF, $02, $F0, $FF, $BB, $00, $C0, $FF, $3F, $00, $80, $FF, $FF, $00
+        .byte $00, $FD, $0F, $08, $C1, $FF, $BF, $00, $C0, $FF, $3F, $00, $C0, $FF, $5F, $00
+        .byte $D0, $DD, $9D, $08, $A2, $FF, $FF, $00, $00, $FC, $FF, $08, $00, $FF, $77, $09
+        .byte $A0, $D6, $B7, $89, $A4, $62, $FF, $3F, $00, $A0, $FD, $55, $0A, $62, $DD, $55
+        .byte $75, $FF, $07, $00, $C0, $FF, $0F, $40, $D0, $FF, $0F, $02, $E8, $DF, $A8, $20
+        .byte $C8, $FF, $FF, $04, $00, $FC, $FF, $03, $00, $FC, $FF, $0F, $00, $D0, $FF, $03
+        .byte $00, $D0, $FF, $FF, $00, $00, $FF, $FF, $00, $00, $FF, $FF, $03, $00, $FC, $BF
+        .byte $00, $F0, $FF, $3F, $00, $C0, $FF, $BF, $00, $00, $FD, $FF, $00, $00, $F0, $0F
+        .byte $FC, $FF, $3C, $00, $F0, $FF, $3F, $00, $F0, $FF, $3F, $00, $00, $C0, $F2, $FF
+        .byte $DF, $00, $00, $FF, $FF, $00, $00, $FF, $FF, $01, $00, $00, $FC, $FF, $FF, $00
+        .byte $C0, $FF, $7F, $00, $80, $FF, $FF, $00, $00, $00, $FF, $FF, $0F, $30, $FC, $FF
+        .byte $0F, $00, $F0, $FF, $0F, $00, $00, $F0, $FF, $3F, $F0, $C3, $FF, $3F, $F0, $80
+; --- Hand asm: $F600 sprite data slice 4 ($F600-$F6FF).
+        .byte $FF, $0F, $00, $00, $F0, $FF, $0F, $F0, $C3, $FF, $2F, $FC, $03, $FC, $03, $F0
+        .byte $0F, $FC, $FF, $00, $FF, $C0, $FF, $00, $3F, $00, $2C, $00, $FF, $C0, $FF, $0F
+        .byte $FC, $03, $FC, $2F, $00, $00, $F0, $03, $FC, $C0, $FF, $2F, $FC, $00, $F0, $3F
+        .byte $00, $00, $C0, $0B, $3C, $FC, $FF, $0F, $3F, $00, $FC, $0F, $00, $00, $FE, $03
+        .byte $0F, $FF, $FF, $03, $3F, $70, $FF, $0F, $00, $00, $F8, $C0, $0F, $FF, $FF, $C3
+        .byte $0F, $10, $FF, $03, $00, $00, $FF, $C0, $C3, $FF, $FF, $C2, $0F, $C0, $FF, $03
+        .byte $00, $00, $3F, $C0, $C3, $FF, $FF, $C0, $03, $CC, $FF, $03, $00, $00, $BF, $C0
+        .byte $C3, $FF, $FF, $C3, $03, $CC, $FF, $03, $00, $00, $FD, $00, $03, $FF, $FF, $07
+        .byte $0F, $F0, $FF, $0F, $00, $00, $FC, $03, $00, $FC, $FF, $3F, $3C, $C0, $FF, $3F
+        .byte $00, $00, $F0, $2F, $00, $00, $FF, $FF, $0F, $3F, $F0, $FF, $0F, $00, $00, $FE
+        .byte $0F, $00, $00, $FF, $FF, $0F, $00, $F0, $FF, $2F, $00, $00, $FF, $0F, $00, $00
+        .byte $FE, $FF, $FF, $03, $00, $FF, $0F, $00, $00, $FD, $FF, $03, $40, $B6, $FF, $F7
+        .byte $FF, $47, $09, $00, $01, $F0, $2D, $94, $22, $77, $6B, $57, $A0, $FD, $DB, $FF
+        .byte $21, $29, $CA, $26, $80, $02, $ED, $A9, $56, $52, $B7, $DA, $2A, $D6, $AD, $FD
+        .byte $09, $D9, $52, $B7, $08, $88, $A9, $4A, $73, $29, $AA, $B6, $55, $A9, $AA, $55
+        .byte $5B, $CB, $54, $6D, $55, $AD, $4A, $35, $55, $93, $2A, $55, $55, $95, $4A, $55
+; --- Hand asm: $F700 sprite data slice 5 ($F700-$F7FF).
+        .byte $36, $89, $52, $D5, $AD, $8A, $4A, $D5, $75, $95, $48, $5A, $5B, $55, $4A, $55
+        .byte $6A, $F7, $1F, $00, $88, $FD, $3F, $24, $80, $F7, $AF, $09, $82, $FD, $AD, $88
+        .byte $50, $AB, $5A, $23, $FB, $FF, $00, $00, $FC, $FF, $14, $00, $FC, $3F, $8F, $00
+        .byte $FD, $CA, $2A, $80, $2D, $D9, $FF, $BF, $00, $00, $FC, $FF, $0A, $00, $FC, $FF
+        .byte $03, $40, $BD, $3E, $0A, $40, $D1, $FF, $FF, $00, $00, $FC, $FF, $0F, $00, $F8
+        .byte $FF, $07, $00, $3D, $BD, $02, $80, $F6, $FF, $5F, $00, $C0, $FF, $7F, $00, $00
+        .byte $FF, $FF, $03, $00, $F8, $9F, $00, $F0, $FF, $FF, $00, $00, $FF, $FF, $00, $00
+        .byte $FF, $FF, $03, $00, $E0, $3F, $00, $FE, $FF, $1D, $00, $F0, $FF, $0F, $00, $F0
+        .byte $FF, $3F, $00, $00, $FC, $0F, $C0, $FF, $7F, $03, $00, $FD, $FF, $00, $00, $FE
+        .byte $FF, $0F, $00, $80, $FF, $00, $F8, $FF, $3F, $00, $C0, $FF, $3F, $00, $C0, $FF
+        .byte $FF, $00, $00, $F0, $3F, $00, $FD, $FF, $0F, $00, $F8, $FF, $03, $00, $F8, $FF
+        .byte $3F, $00, $00, $FC, $07, $C0, $FF, $FF, $03, $00, $FC, $FF, $01, $00, $FC, $FF
+        .byte $0F, $00, $C0, $FF, $02, $80, $FF, $FF, $03, $00, $FE, $FF, $02, $00, $FC, $FF
+        .byte $0F, $00, $C0, $FF, $21, $00, $FC, $FF, $2F, $00, $F0, $FF, $0F, $00, $F0, $FF
+        .byte $3F, $00, $80, $FF, $0F, $00, $60, $FF, $FF, $00, $00, $FE, $FF, $03, $00, $FC
+        .byte $FF, $07, $00, $FE, $DD, $22, $40, $AD, $FD, $FF, $0B, $00, $D8, $DD, $22, $24
+; --- Hand asm: $F800 sprite data slice 6 ($F800-$F8FF).
+        .byte $D5, $6D, $55, $4A, $55, $6B, $A5, $B2, $54, $D5, $B5, $6C, $AB, $A9, $24, $55
+        .byte $95, $54, $4B, $AD, $4A, $55, $55, $AB, $56, $A9, $B2, $6A, $AD, $4A, $AD, $AA
+        .byte $56, $49, $A9, $6A, $2B, $4A, $55, $B5, $A6, $A5, $52, $75, $AD, $4A, $CA, $5A
+        .byte $AB, $2A, $69, $55, $B5, $2A, $A9, $AA, $56, $55, $2A, $55, $AD, $55, $A5, $AA
+        .byte $59, $95, $65, $95, $A9, $9A, $AA, $AA, $AA, $69, $AA, $A6, $AA, $6A, $D5, $2D
+        .byte $89, $52, $55, $B7, $2A, $A9, $94, $75, $6D, $A5, $48, $6A, $AD, $55, $A5, $54
+        .byte $A5, $DA, $FD, $17, $00, $88, $FE, $BF, $50, $20, $F0, $7F, $AB, $09, $82, $F5
+        .byte $B7, $8A, $40, $D5, $AA, $56, $49, $FB, $FF, $02, $00, $E0, $FF, $0F, $0B, $00
+        .byte $F7, $5F, $2F, $02, $D8, $2F, $B5, $0A, $60, $4B, $DA, $FF, $FF, $00, $00, $D0
+        .byte $FF, $AF, $02, $00, $FD, $FF, $07, $00, $D6, $E7, $95, $00, $52, $E1, $FF, $FF
+        .byte $03, $00, $C0, $FF, $FF, $01, $00, $FC, $FF, $0F, $00, $F0, $E3, $AB, $00, $A0
+        .byte $F6, $FF, $3F, $01, $00, $FC, $FF, $3F, $00, $00, $FF, $FF, $07, $00, $A0, $7F
+        .byte $07, $00, $FC, $FF, $FF, $00, $00, $FC, $FF, $0F, $00, $C0, $FF, $FF, $03, $00
+        .byte $00, $FF, $07, $C0, $FF, $FF, $0E, $00, $C0, $FF, $FF, $00, $00, $FC, $FF, $3F
+        .byte $00, $00, $F8, $3F, $00, $FC, $FF, $F7, $00, $00, $FF, $FF, $03, $00, $E0, $FF
+        .byte $FF, $02, $00, $C0, $FF, $02, $C0, $FF, $FF, $03, $00, $F0, $FF, $3F, $00, $00
+; --- Hand asm: $F900 sprite data slice 7 ($F900-$F9FF).
+        .byte $FF, $FF, $0F, $00, $00, $FD, $0F, $00, $FF, $FF, $3D, $00, $C0, $FF, $FF, $00
+        .byte $00, $FC, $FF, $3F, $00, $00, $F0, $BF, $00, $F0, $FF, $FF, $01, $00, $F8, $FF
+        .byte $0F, $00, $C0, $FF, $FF, $07, $00, $00, $FF, $07, $02, $F0, $FF, $FF, $00, $00
+        .byte $FF, $FF, $03, $00, $E0, $FF, $FF, $03, $00, $C0, $FF, $83, $00, $E0, $FF, $FF
+        .byte $03, $00, $F0, $FF, $3F, $00, $00, $FF, $FF, $2F, $00, $80, $FF, $8F, $00, $00
+        .byte $F7, $FF, $3F, $00, $00, $FE, $FF, $0B, $00, $E0, $FF, $FF, $00, $00, $7F, $77
+        .byte $0B, $40, $55, $DB, $FF, $BF, $02, $00, $74, $77, $8D, $82, $52, $6D, $5B, $95
+        .byte $52, $55, $AD, $55, $2A, $53, $55, $6D, $2D, $6D, $AB, $A9, $A2, $A8, $55, $4A
+        .byte $55, $55, $D5, $52, $55, $55, $AD, $6A, $96, $2A, $AB, $56, $AB, $4A, $B5, $AA
+        .byte $56, $25, $95, $AA, $D6, $8A, $52, $55, $B5, $A6, $AA, $8A, $6A, $5B, $AB, $A2
+        .byte $D2, $5A, $AD, $2A, $A5, $66, $55, $AB, $52, $AA, $AA, $56, $55, $A9, $54, $B5
+        .byte $5A, $55, $A9, $B4, $6A, $55, $65, $AA, $55, $55, $55, $55, $AA, $56, $55, $55
+        .byte $D7, $56, $A5, $48, $6A, $AD, $55, $55, $4A, $55, $A5, $DA, $FF, $95, $80, $80
+        .byte $E8, $FF, $2D, $92, $20, $F0, $FD, $AD, $16, $22, $68, $F7, $AD, $8A, $08, $55
+        .byte $AB, $6A, $55, $D2, $FE, $FF, $00, $00, $40, $FF, $FF, $70, $80, $80, $FF, $37
+        .byte $BD, $08, $C0, $FD, $4A, $AD, $02, $62, $4B, $A9, $FF, $FF, $2F, $00, $00, $F0
+; --- Hand asm: $FA00 sprite data slice 8 ($FA00-$FAFF).
+        .byte $FF, $2F, $0A, $00, $F0, $FF, $DF, $01, $00, $DB, $A7, $37, $0A, $A0, $34, $F4
+        .byte $FF, $FF, $03, $00, $00, $FE, $FF, $3F, $00, $00, $FC, $FF, $3F, $00, $40, $5F
+        .byte $F9, $2A, $00, $A1, $DA, $FF, $FF, $12, $00, $00, $FF, $FF, $3F, $00, $00, $FC
+        .byte $FF, $7F, $02, $00, $A8, $FD, $1D, $00, $D0, $FF, $FF, $3F, $00, $00, $FC, $FF
+        .byte $3F, $00, $00, $F8, $FF, $FF, $01, $00, $00, $FD, $3F, $20, $F0, $FF, $FF, $2C
+        .byte $00, $00, $FF, $FF, $0F, $00, $00, $FD, $FF, $DF, $00, $00, $40, $FF, $1D, $00
+        .byte $FD, $FF, $3F, $03, $00, $E0, $FF, $FF, $03, $00, $C0, $FF, $FF, $3B, $00, $00
+        .byte $C0, $FF, $0B, $00, $FF, $FF, $CF, $02, $00, $F0, $FF, $FF, $00, $00, $E0, $FF
+        .byte $FF, $2F, $00, $00, $E0, $FF, $02, $40, $FF, $FF, $F3, $00, $00, $FC, $FF, $3F
+        .byte $00, $00, $F4, $FF, $FF, $03, $00, $00, $F6, $BF, $00, $D0, $FF, $FF, $37, $00
+        .byte $00, $FC, $FF, $1F, $00, $00, $FC, $FF, $FF, $03, $00, $00, $FD, $3F, $00, $40
+        .byte $D7, $56, $A5, $48, $6A, $AD, $55, $55, $4A, $55, $A5, $DA, $FF, $95, $80, $80
+        .byte $E8, $FF, $2D, $92, $20, $F0, $FD, $AD, $16, $22, $68, $F7, $AD, $8A, $08, $55
+        .byte $AB, $6A, $55, $D2, $FE, $FF, $00, $00, $40, $FF, $FF, $70, $80, $80, $FF, $37
+        .byte $BD, $08, $C0, $FD, $4A, $AD, $02, $62, $4B, $A9, $FF, $FF, $2F, $00, $00, $F0
+        .byte $FF, $2F, $0A, $00, $F0, $FF, $DF, $01, $00, $DB, $A7, $37, $0A, $A0, $34, $F4
+; --- Hand asm: $FB00 sprite data slice 9 ($FB00-$FBFF).
+        .byte $FF, $FF, $03, $00, $00, $FE, $FF, $3F, $00, $00, $FC, $FF, $3F, $00, $40, $5F
+        .byte $F9, $2A, $00, $A1, $DA, $FF, $FF, $12, $00, $00, $FF, $FF, $3F, $00, $00, $FC
+        .byte $FF, $7F, $02, $00, $A8, $FD, $1D, $00, $D0, $FF, $FF, $3F, $00, $00, $FC, $FF
+        .byte $3F, $00, $00, $F8, $FF, $FF, $01, $00, $00, $FD, $3F, $20, $F0, $FF, $FF, $2C
+        .byte $00, $00, $FF, $FF, $0F, $00, $00, $FD, $FF, $DF, $00, $00, $40, $FF, $1D, $00
+        .byte $FD, $FF, $3F, $03, $00, $E0, $FF, $FF, $03, $00, $C0, $FF, $FF, $3B, $00, $00
+        .byte $C0, $FF, $0B, $00, $FF, $FF, $CF, $02, $00, $F0, $FF, $FF, $00, $00, $E0, $FF
+        .byte $FF, $2F, $00, $00, $E0, $FF, $02, $40, $FF, $FF, $F3, $00, $00, $FC, $FF, $3F
+        .byte $00, $00, $F4, $FF, $FF, $03, $00, $00, $F6, $BF, $00, $D0, $FF, $FF, $37, $00
+        .byte $00, $FC, $FF, $1F, $00, $00, $FC, $FF, $FF, $03, $00, $00, $FD, $3F, $00, $40
+        .byte $D7, $56, $A5, $48, $6A, $AD, $55, $55, $4A, $55, $A5, $DA, $FF, $95, $80, $80
+        .byte $E8, $FF, $2D, $92, $20, $F0, $FD, $AD, $16, $22, $68, $F7, $AD, $8A, $08, $55
+        .byte $AB, $6A, $55, $D2, $FE, $FF, $00, $00, $40, $FF, $FF, $70, $80, $80, $FF, $37
+        .byte $BD, $08, $C0, $FD, $4A, $AD, $02, $62, $4B, $A9, $FF, $FF, $2F, $00, $00, $F0
+        .byte $FF, $2F, $0A, $00, $F0, $FF, $DF, $01, $00, $DB, $A7, $37, $0A, $A0, $34, $F4
+        .byte $FF, $FF, $03, $00, $00, $FE, $FF, $3F, $00, $00, $FC, $FF, $3F, $00, $40, $5F
+; --- Hand asm: $FC00 sprite data slice 10 ($FC00-$FCFF).
+        .byte $F9, $2A, $00, $A1, $DA, $FF, $FF, $12, $00, $00, $FF, $FF, $3F, $00, $00, $FC
+        .byte $FF, $7F, $02, $00, $A8, $FD, $1D, $00, $D0, $FF, $FF, $3F, $00, $00, $FC, $FF
+        .byte $3F, $00, $00, $F8, $FF, $FF, $01, $00, $00, $FD, $3F, $20, $F0, $FF, $FF, $2C
+        .byte $00, $00, $FF, $FF, $0F, $00, $00, $FD, $FF, $DF, $00, $00, $40, $FF, $1D, $00
+        .byte $FD, $FF, $3F, $03, $00, $E0, $FF, $FF, $03, $00, $C0, $FF, $FF, $3B, $00, $00
+        .byte $C0, $FF, $0B, $00, $FF, $FF, $CF, $02, $00, $F0, $FF, $FF, $00, $00, $E0, $FF
+        .byte $FF, $2F, $00, $00, $E0, $FF, $02, $40, $FF, $FF, $F3, $00, $00, $FC, $FF, $3F
+        .byte $00, $00, $F4, $FF, $FF, $03, $00, $00, $F6, $BF, $00, $D0, $FF, $FF, $37, $00
+        .byte $00, $FC, $FF, $1F, $00, $00, $FC, $FF, $FF, $03, $00, $00, $FD, $3F, $00, $40
+        .byte $D7, $56, $A5, $48, $6A, $AD, $55, $55, $4A, $55, $A5, $DA, $FF, $95, $80, $80
+        .byte $E8, $FF, $2D, $92, $20, $F0, $FD, $AD, $16, $22, $68, $F7, $AD, $8A, $08, $55
+        .byte $AB, $6A, $55, $D2, $FE, $FF, $00, $00, $40, $FF, $FF, $70, $80, $80, $FF, $37
+        .byte $BD, $08, $C0, $FD, $4A, $AD, $02, $62, $4B, $A9, $FF, $FF, $2F, $00, $00, $F0
+        .byte $FF, $2F, $0A, $00, $F0, $FF, $DF, $01, $00, $DB, $A7, $37, $0A, $A0, $34, $F4
+        .byte $FF, $FF, $03, $00, $00, $FE, $FF, $3F, $00, $00, $FC, $FF, $3F, $00, $40, $5F
+        .byte $F9, $2A, $00, $A1, $DA, $FF, $FF, $12, $00, $00, $FF, $FF, $3F, $00, $00, $FC
+; --- Hand asm: $FD00 sprite data slice 11 ($FD00-$FDFF).
+        .byte $FF, $7F, $02, $00, $A8, $FD, $1D, $00, $D0, $FF, $FF, $3F, $00, $00, $FC, $FF
+        .byte $3F, $00, $00, $F8, $FF, $FF, $01, $00, $00, $FD, $3F, $20, $F0, $FF, $FF, $2C
+        .byte $00, $00, $FF, $FF, $0F, $00, $00, $FD, $FF, $DF, $00, $00, $40, $FF, $1D, $00
+        .byte $FD, $FF, $3F, $03, $00, $E0, $FF, $FF, $03, $00, $C0, $FF, $FF, $3B, $00, $00
+        .byte $C0, $FF, $0B, $00, $FF, $FF, $CF, $02, $00, $F0, $FF, $FF, $00, $00, $E0, $FF
+        .byte $FF, $2F, $00, $00, $E0, $FF, $02, $40, $FF, $FF, $F3, $00, $00, $FC, $FF, $3F
+        .byte $00, $00, $F4, $FF, $FF, $03, $00, $00, $F6, $BF, $00, $D0, $FF, $FF, $37, $00
+        .byte $00, $FC, $FF, $1F, $00, $00, $FC, $FF, $FF, $03, $00, $00, $FD, $3F, $00, $40
+        .byte $03, $01, $AD, $20, $07, $4A, $AA, $AD, $1E, $07, $29, $1F, $38, $FD, $80, $FD
+        .byte $4A, $4A, $18, $69, $C0, $85, $01, $AD, $1D, $07, $09, $03, $85, $00, $A2, $00
+        .byte $8E, $AE, $07, $AD, $02, $20, $A5, $00, $8D, $06, $20, $A5, $01, $18, $69, $08
+        .byte $8D, $06, $20, $85, $01, $BD, $71, $04, $8D, $07, $20, $A9, $00, $9D, $71, $04
+        .byte $E8, $E0, $07, $90, $DE, $A9, $FF, $8C, $A3, $03, $60, $23, $D8, $7F, $FF, $23
+        .byte $F7, $01, $FF, $20, $CA, $0A, $FA, $F4, $DC, $E8, $E7, $ED, $E2, $E7, $EE, $DE
+        .byte $21, $0C, $04, $EC, $DA, $EF, $DE, $21, $83, $5A, $CB, $23, $03, $5A, $CB, $21
+        .byte $A3, $CB, $CC, $21, $BC, $CB, $CC, $21, $83, $01, $CA, $21, $9C, $01, $CA, $23
+; --- Hand asm: $FE00 final bank7 tail ($FE00-$FF6F).
+        .byte $03, $01, $CA, $23, $1C, $01, $CA, $21, $CC, $07, $DC, $DA, $EE, $ED, $E2, $E8
+        .byte $E7, $22, $05, $16, $ED, $E8, $F4, $DA, $EF, $E8, $E2, $DD, $F4, $DD, $DA, $E6
+        .byte $DA, $E0, $E2, $E7, $E0, $F4, $E0, $DA, $E6, $DE, $22, $45, $16, $E2, $E7, $DF
+        .byte $E8, $F4, $F4, $EC, $DA, $EF, $DE, $DD, $9C, $F4, $F4, $E1, $E8, $E5, $DD, $F4
+        .byte $F4, $E2, $E7, $22, $85, $16, $EB, $DE, $EC, $DE, $ED, $F4, $F4, $DB, $EE, $ED
+        .byte $ED, $E8, $E7, $F4, $F4, $DA, $EC, $F4, $F4, $F2, $E8, $EE, $22, $C5, $16, $ED
+        .byte $EE, $EB, $E7, $F4, $E9, $E8, $F0, $DE, $EB, $F4, $E8, $DF, $DF, $CF, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $FF, $20, $5C, $D1, $20, $85, $D3, $87, $FE, $21, $CF
+        .byte $05, $CF, $23, $D3, $01, $00, $FF
+; $FE87:
+        lda $07B0
+        beq fea6
+        dec $07B0
+        pha
+        ldx #$04
+fe92:
+        lda $FE82,x
+        sta $0302,x
+        dex
+        bpl fe92
+        pla
+        and #$04
+        beq fea5
+        lda #$FF
+        sta $0305
+fea5:
+        rts
+fea6:
+        inc $0738
+        rts
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF
+; $FED0:
+        jsr $FFC9
+fed3:
+        stx $01
+        lda $0464,x
+        and #$C0
+        sta $03
+        asl a
+        rol a
+        rol a
+        asl a
+        tay
+        lda $8500,y
+        sta $0E
+        lda $8501,y
+        sta $0F
+        lda $0464,x
+        and #$3F
+        asl a
+        asl a
+        sta $02
+        lda $0740
+        and #$01
+        eor #$01
+        asl a
+        adc $02
+        tay
+        ldx $00
+        lda ($0E),y
+        sta $03A7,x
+        iny
+        lda ($0E),y
+        sta $03A8,x
+        ldy $04
+        lda $05
+        bne ff20
+        lda $01
+        lsr a
+        bcs ff30
+        rol $03
+        rol $03
+        rol $03
+        jmp $FF36
+ff20:
+        lda $01
+        lsr a
+        bcs ff34
+        lsr $03
+        lsr $03
+        lsr $03
+        lsr $03
+        jmp $FF36
+ff30:
+        lsr $03
+        lsr $03
+ff34:
+        inc $04
+ff36:
+        lda $0471,y
+        ora $03
+        sta $0471,y
+        inc $00
+        inc $00
+        ldx $01
+        inx
+        cpx #$0D
+        bcc fed3
+        jmp $FFC5
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF
+; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
+; Absolute jsr/jmp operands are literals (segments are file-offset
+; based in the cfg); labels are used only for relative branches.
+reset:
+        sei
+        cld
+        ldx #$00
+        stx $2000
+        inx
+reset_wait:
+        lda $2002
+        bpl reset_wait
+        dex
+        beq reset_wait
+        txs
+        stx $8000
+        stx $A000
+        stx $C000
+        stx $E000
+        lda #$0F
+        jsr $FF9D
+        jsr $FFB1
+        lda #$07
+        jsr $FFCC
+        jmp $C000
+; $FF9D: MMC1 serial write (5 bits, LSB first) to $8000.
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        rts
+; $FFB1: MMC1 serial write to $A000.
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        rts
+; $FFC5: serial-write 0 to $E000 (entry used for bank-0 select).
+        lda #$00
+        beq serial_e000
+; $FFC9: serial-write $0769 (current bank latch) to $E000.
+        lda $0769
+serial_e000:
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+.incbin "build/rom.nes", $1C010 + $3FE0, $20
+
