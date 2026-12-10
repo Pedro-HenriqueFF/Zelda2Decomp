@@ -6165,7 +6165,102 @@ b992a:
         ldx $10
 b994e:
         rts
-.incbin "build/rom.nes", $595F, $26B1
+; --- Hand asm: bank1 $994F routines + $9A03 table ($994F-$9A12).
+; $994F:
+        lda #$08
+        sta $0504,x
+        jsr $DA02
+        jsr $DE3D
+        jsr $E563
+        jsr $D6C1
+        jsr $9B22
+        jsr $DEBE
+        lda $A8,x
+        and #$04
+        beq b996f
+        jmp $DAC1
+b996f:
+        rts
+; $9970 (bpl +0 overlap entry to $9972):
+        bpl b9972
+b9972:
+        lda $81,x
+        beq b99eb
+        and #$01
+        bne b9980
+        jsr $EF11
+        jsr $E558
+b9980:
+        lda $0504,x
+        bne b99eb
+        lda $A1,x
+        cmp #$19
+        bcc b99c9
+        jsr $DBCE
+        bcs b99c6
+        txa
+        sta $045E,y
+        lda $66,y
+        sta $0452,y
+        lda $81,x
+        lsr a
+        sta $0458,y
+        tax
+        lda $9970,x
+        ldx $10
+        adc $2A,x
+        sta $30,y
+        lda $051B,x
+        and #$10
+        ldx $0458,y
+        beq b99b7
+        lda #$F0
+b99b7:
+        sta $0584,y
+        ldx $10
+        lda #$20
+        sta $044C,y
+        lda #$06
+        sta $87,y
+b99c6:
+        jmp $99EE
+b99c9:
+        inc $81,x
+        lda $81,x
+        cmp #$03
+        beq b99ee
+        cmp #$05
+        bcs b99ee
+        cmp #$04
+        bne b99e6
+        lda $A1,x
+        cmp #$15
+        beq b99e6
+        jsr $97F2
+        lda #$05
+        sta $81,x
+b99e6:
+        lda #$10
+        sta $0504,x
+b99eb:
+        jmp $99F2
+b99ee:
+        lda #$00
+        sta $81,x
+b99f2:
+        lda #$16
+        ldy $A1,x
+        cpy #$14
+        beq b99fe
+        cpy #$19
+        bcc b9a00
+b99fe:
+        lda #$60
+b9a00:
+        jmp $9A22
+; $9A03 table:
+        .byte $03, $01, $01, $03, $07, $0F, $07, $03, $3F, $3F, $1F, $3F, $3F, $7F, $3F, $3F
+.incbin "build/rom.nes", $5A23, $25ED
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
