@@ -654,7 +654,173 @@ b85fb:
         sta $074C
 b8600:
         rts
-.incbin "build/rom.nes", $611, $39FF
+; --- Hand asm: bank0 $8601 directional probe ($8601-$8725).
+        lda $F7
+        and #$0F
+        beq b8600
+        sta $70
+        lsr a
+        bcc b863a
+        lda #$01
+        sta $0562
+        inc $74
+        jsr $870F
+        bcc b861b
+        dec $74
+        rts
+b861b:
+        lda $74
+        adc #$07
+        sta $76
+        lda $73
+        sec
+        sbc #$0B
+        sta $75
+        jsr $DF01
+        lda $77
+        lsr a
+        bcc b8637
+        dec $75
+        lda $75
+        jsr $DF01
+b8637:
+        jmp $86AF
+b863a:
+        lsr a
+        bcc b866b
+        lda #$02
+        sta $0562
+        dec $74
+        jsr $870F
+        bcc b864c
+        inc $74
+        rts
+b864c:
+        lda $74
+        sbc #$07
+        sta $76
+        lda $73
+        sec
+        sbc #$0B
+        sta $75
+        jsr $DF01
+        lda $77
+        lsr a
+        bcc b8668
+        dec $75
+        lda $75
+        jsr $DF01
+b8668:
+        jmp $86AF
+b866b:
+        lsr a
+        bcc b8690
+        lda #$04
+        sta $0562
+        inc $73
+        jsr $870F
+        bcc b867d
+        dec $73
+        rts
+b867d:
+        lda $74
+        sbc #$07
+        sta $76
+        lda $73
+        clc
+        adc #$0B
+        sta $75
+        jsr $DF01
+        jmp $86AF
+b8690:
+        lda #$08
+        sta $0562
+        dec $73
+        jsr $870F
+        bcc b869f
+        inc $73
+b869e:
+        rts
+b869f:
+        lda $74
+        sbc #$07
+        sta $76
+        lda $73
+        sec
+        sbc #$0B
+        sta $75
+        jsr $DF01
+b86af:
+        lda $0563
+        cmp #$07
+        bne b86bb
+        lda $12
+        lsr a
+        bcc b869e
+b86bb:
+        dec $7D
+        inc $26
+        lda $0562
+        and #$03
+        beq b86d6
+        dec $FD
+        lsr a
+        bcc b86cf
+        inc $FD
+        inc $FD
+b86cf:
+        lda $75
+        sta $01
+        jmp $88C7
+b86d6:
+        lda $0562
+        lsr a
+        lsr a
+        lsr a
+        bcc b86ee
+        inc $FC
+        inc $7F
+        lda $FC
+        cmp #$F0
+        bne b8704
+        lda #$00
+        sta $FC
+        beq b86fc
+b86ee:
+        dec $FC
+        dec $7F
+        lda $FC
+        cmp #$FF
+        bne b8704
+        lda #$EF
+        sta $FC
+b86fc:
+        lda $0747
+        eor #$02
+        sta $0747
+b8704:
+        lda $76
+        sta $00
+        lda $75
+        sta $01
+        jmp $88B3
+b870f:
+        jsr $8A07
+        cmp #$0D
+        bne b871b
+        ldy $0788
+        bne b871f
+b871b:
+        cmp #$0B
+        bcs b8721
+b871f:
+        clc
+        rts
+b8721:
+        lda #$00
+        sta $70
+        rts
+.incbin "build/rom.nes", $736, $38DA
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
