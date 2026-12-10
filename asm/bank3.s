@@ -920,5 +920,61 @@ h9921:  rts
         .byte $49, $FF, $FF, $FF, $FF, $47, $49, $FF, $FF, $FF, $FF, $47, $49, $40, $40, $41
         .byte $40, $47, $4A, $40, $40, $41, $40, $48, $4A, $FF, $FF, $FF, $FF, $48, $4A, $40
         .byte $40, $40, $40, $48
-.incbin "build/rom.nes", $D956, $26BA
+; --- Hand asm: bank3 $9946 death-stream writer ($9946-$99AF).
+; Entry $9946 (ldx #$00)/ $994A (ldx #$06)/ $994E (ldx #$0C) select $9922/$9934 stream
+; offset; $C9&$0C==$0C forces $0C. $995A loop x6 copies $9922,x/$9934,x -> $0305/$030E,y
+; (y=$0301), then $0599,x>>3<<1+$80 -> $0303/$030C,y (+1), $059F,x&1<<2|$22 -> $0302/$030B,y,
+; $86 -> $0304/$030D,y, $FF -> $0314,y, $0301 += $12+y. Ends rts $99AF.
+        ldx #$00
+        beq h9950
+        ldx #$06
+        bne h9950
+        ldx #$0C
+h9950:  lda $C9
+        and #$0C
+        cmp #$0C
+        bne h995a
+        ldx #$0C
+h995a:  lda #$05
+        sta $00
+        ldy $0301
+h9961:  lda $9922,x
+        sta $0305,y
+        lda $9934,x
+        sta $030E,y
+        inx
+        iny
+        dec $00
+        bpl h9961
+        ldx $10
+        ldy $0301
+        lda $0599,x
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        asl a
+        adc #$80
+        sta $0303,y
+        adc #$01
+        sta $030C,y
+        lda $059F,x
+        and #$01
+        asl a
+        asl a
+        ora #$22
+        sta $0302,y
+        sta $030B,y
+        lda #$86
+        sta $0304,y
+        sta $030D,y
+        lda #$FF
+        sta $0314,y
+        tya
+        clc
+        adc #$12
+        sta $0301
+        ldx $10
+        rts
+.incbin "build/rom.nes", $D9C0, $2650
 
