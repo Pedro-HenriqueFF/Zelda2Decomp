@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 24787 / 131072 bytes (18.91%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$AC3F in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 25043 / 131072 bytes (19.11%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$AD3F in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -123,6 +123,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank0 $A89E padding + $A980 data ($A89E-$AA07) | done | Hand ca65 asm (362 bytes): $FF padding run $A89E-$A97F (226B) + pattern/table data $A980-$AA07 (136B), .byte rows generated from ROM dump. Code resumes $AA08. Gate A PASS |
 | Asm: bank0 $AA08 routine + $AA40 FF slice ($AA08-$AB3F) | done | Hand ca65 asm (312 bytes): $AA08 (flag clears $0738-$0701 via sta chain, $CB18 loop x2, $A057 call, $A97F,y copy -> $6957,y), $AA40-$AB3F $FF padding slice (.byte rows). FF run continues to $BF6F (5424B total, code at $BF70). Gate A PASS |
 | Asm: bank0 $AB40 FF padding slice 2 ($AB40-$AC3F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows generated; run continues to $BF6F). Gate A PASS |
+| Asm: bank0 $AC40 FF padding slice 3 ($AC40-$AD3F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
