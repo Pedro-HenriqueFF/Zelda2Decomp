@@ -7095,7 +7095,9 @@ b9eaf:
         .res $200, $FF
 ; --- Hand asm: bank1 $AF33 FF padding ($AF33-$B132).
         .res $200, $FF
-.incbin "build/rom.nes", $7143, $ECD
+; --- Hand asm: bank1 $B133 FF padding ($B133-$B332).
+        .res $200, $FF
+.incbin "build/rom.nes", $7343, $CCD
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
