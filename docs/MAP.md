@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$8B3A` build loop | Build loop (HAND ASM, $8B3A-$8C47): $8B42 row loop, $8B76 header, $8BA8 stream pack, $8BEF shift helpers, $8BFE fill/scan. Gate A PASS. |
 | bank0 `$8A07` routines | Probe/copy/stream routines (HAND ASM, $8A07-$8B39): $8A1A gates, $8A4B/$8A57 copies, $8A79 $87E3 stream build, $8B02 adjust/copy. Gate A PASS. |
 | bank0 `$88B3`/`$88E8` | Data + routines (HAND ASM, $88B3-$8A06): overlapping data, $88E8 fill/scan via $8C48/$E001, $894B stream build, $89C8 advance/exit. Gate A PASS. |
 | bank0 `$87A3`/`$87F3` | Tables + routine (HAND ASM, $87A3-$88B2): 80B tables, $87F3 ptr build/SRAM loop, $882C upload/countdown loop, tail clears. Gate A PASS. |

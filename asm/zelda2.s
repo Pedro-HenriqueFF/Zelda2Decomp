@@ -1334,7 +1334,162 @@ b8b2e:
         adc $8B2C,y
         sta $76
         jmp $8B1A
-.incbin "build/rom.nes", $B4A, $34C6
+; --- Hand asm: bank0 $8B3A build loop ($8B3A-$8C47).
+        lda #$0B
+        sta $0B
+        ldx #$00
+        stx $72
+b8b42:
+        jsr $8B76
+        lda $77
+        and #$0F
+        cmp #$0E
+        beq b8b51
+        inc $75
+        inc $72
+b8b51:
+        inc $75
+        inc $72
+        lda $75
+        jsr $DF3F
+        sta $00
+        tya
+        asl a
+        asl a
+        asl a
+        asl a
+        ora $00
+        sta $77
+        lda $72
+        cmp $0B
+        bcc b8b42
+        inc $7E
+        rts
+; $8B6E:
+        lda #$18
+        sta $0B
+        ldx #$00
+        beq b8b42
+b8b76:
+        stx $0E
+        lda $77
+        and #$10
+        lsr a
+        ora #$23
+        sta $0302,x
+        lda $77
+        and #$0E
+        asl a
+        asl a
+        ora #$C0
+        sta $00
+        lda $76
+        lsr a
+        and #$07
+        ora $00
+        sta $0303,x
+        lda #$01
+        sta $0304,x
+        jsr $8BA8
+        lda #$FF
+        sta $0306,x
+        inx
+        inx
+        inx
+        inx
+        rts
+; $8BA8:
+        lda #$00
+        sta $0305,x
+        .byte $AC, $72, $00
+        ldx $04D0,y
+        lda $87E3,x
+        jsr $8BF5
+        ldx $04E8,y
+        lda $87E3,x
+        jsr $8BF3
+        iny
+        ldx $04D0,y
+        lda $87E3,x
+        jsr $8BF1
+        ldx $04E8,y
+        lda $87E3,x
+        jsr $8BEF
+        lda $76
+        lsr a
+        bcs b8bee
+        lda $0305,x
+        pha
+        lsr a
+        lsr a
+        and #$33
+        sta $00
+        pla
+        asl a
+        asl a
+        and #$CC
+        ora $00
+        sta $0305,x
+b8bee:
+        rts
+; $8BEF:
+        asl a
+        asl a
+b8bf1:
+        asl a
+        asl a
+b8bf3:
+        asl a
+        asl a
+b8bf5:
+        ldx $0E
+        ora $0305,x
+        sta $0305,x
+        rts
+; $8BFE:
+        ldx #$3E
+        lda #$0C
+b8c02:
+        sta $048B,x
+        dex
+        bpl b8c02
+        ldx #$14
+        ldy $0706
+        cpy #$02
+        bcs b8c13
+        lda #$0B
+b8c13:
+        sta $0477,x
+        dex
+        bpl b8c13
+        ldx #$00
+        stx $03
+        lda $00
+        clc
+        adc #$10
+        sta $00
+        lda $01
+        sec
+        sbc #$1E
+        cmp #$4B
+        bcs b8c45
+        jsr $8C48
+b8c30:
+        jsr $E001
+        cmp #$41
+        bpl b8c45
+        lda $02
+b8c39:
+        sta $0480,x
+        inx
+        cpx $03
+        bne b8c39
+        iny
+        jmp $8C30
+b8c45:
+        inc $7E
+        rts
+.incbin "build/rom.nes", $C58, $33B8
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
