@@ -186,7 +186,119 @@ b8221:
         and #$0F
         bne b8221
         rts
-.incbin "build/rom.nes", $239, $3DD7
+; --- Hand asm: bank0 $8229 tables + $8284 tile spawn ($8229-$8331).
+        .byte $58, $76, $98, $7A, $38, $74, $B8, $7C, $00, $05, $04, $06, $07, $08, $0A, $00
+        .byte $01, $01, $00, $01, $00, $00, $00, $20, $18, $18, $20, $09, $03, $00, $0A, $0A
+        .byte $18, $18, $30, $30, $00, $60, $B0, $D0, $00, $60, $D0, $F0, $00, $60, $C0, $E0
+        .byte $00, $50, $BB, $F0, $00, $57, $D7, $F8, $00, $57, $D7, $FF, $01, $02, $01, $01
+        .byte $01, $01, $01, $02, $02, $01, $02, $01, $01, $03, $01, $03, $4D, $4F, $51, $53
+        .byte $49, $4B, $4B, $49, $81, $83, $85, $87, $02, $02, $03
+; $8284:
+        lda $0706
+        bne b828f
+        lda $73
+        cmp #$3C
+        bcc b8293
+b828f:
+        lda $26
+        beq b8298
+b8293:
+        lda $0516
+        bne b82af
+b8298:
+        lda $73
+        sta $01
+        lda $74
+        sta $00
+        jsr $DFEF
+        lda $02
+        ldy #$06
+b82a7:
+        cmp $8231,y
+        beq b82b0
+        dey
+        bne b82a7
+b82af:
+        rts
+b82b0:
+        lda $26
+        beq b82ba
+        lda $823F,y
+        sta $0516
+b82ba:
+        lda $051C
+        and #$03
+        sta $00
+        sty $0B
+        lda $8238,y
+        asl a
+        asl a
+        ora #$03
+        sta $09
+        ldx #$07
+        stx $80
+        lda #$03
+        sta $0A
+        tya
+        asl a
+        asl a
+        tay
+        dey
+b82d9:
+        lda $051B
+        cmp $824D,y
+        bcs b82e4
+        dey
+        bne b82d9
+b82e4:
+        tya
+        and #$03
+        asl a
+        asl a
+        ora #$03
+        sta $08
+b82ed:
+        lda $82,x
+        beq b82f7
+        dec $80
+        dex
+        bpl b82ed
+        rts
+b82f7:
+        lda $00
+        cmp $0A
+        beq b8324
+        ldy $09
+        lda $8229,y
+        and #$F0
+        clc
+        adc $7F
+        sta $2A,x
+        lda $8229,y
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc $FD
+        sta $4E,x
+        ldy $0B
+        lda $8246,y
+        sta $050E,x
+        ldy $08
+        lda $8265,y
+        sta $82,x
+b8324:
+        dec $08
+        dec $09
+        dec $0A
+        bmi b8331
+        dex
+        stx $80
+        bpl b82ed
+b8331:
+        rts
+.incbin "build/rom.nes", $342, $3CCE
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
