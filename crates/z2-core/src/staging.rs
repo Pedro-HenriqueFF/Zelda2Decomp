@@ -589,6 +589,76 @@ pub fn build_screen_buffers_two_pass(
     stager.phase89d(main_pairs)
 }
 
+/// Record pointers selected by the `$C4CB` setup dispatcher for one
+/// screen: main record (`$D4/$D5`), data word (`$D6/$D7`, used by the
+/// `$C5DA` tail fill), and the optional extra record (from the bank1
+/// `$8000` table, indexed by main rec[3]&7) run before the main pass.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ScreenSelection {
+    pub main_ptr: u16,
+    pub data_ptr: u16,
+    pub extra_ptr: Option<u16>,
+}
+
+fn bank_word(bank: &[u8], cpu_addr: u16) -> Result<u16> {
+    let off = usize::from(cpu_addr.wrapping_sub(0x8000));
+    match bank.get(off..off + 2) {
+        Some(b) => Ok(u16::from_le_bytes([b[0], b[1]])),
+        None => Err(StagingError::MalformedRecord),
+    }
+}
+
+/// `$C4CB` record selection (bank7 hand asm `$C4CB-$C62E` head):
+/// index y = `$0707` (or 4 when `$0707`==0 and `$0706`==1, else 0);
+/// table index = bank7 `$C4BD[y]`; main-table base = word at
+/// `$C4C3+idx`, data-table base = word at `$C4C7+idx` (both CPU
+/// addresses in the `$8000` window); `$D4` = word at
+/// base+`$0561`*2, `$D6` likewise. Extra record: when main
+/// rec[3]&7 != 0, word at bank1 `$8000`+(((rec3&7)<<1)-2).
+pub fn select_screen_records(
+    bank7: &[u8],
+    bank1: &[u8],
+    mode0706: u8,
+    mode0707: u8,
+    screen: u8,
+) -> Result<ScreenSelection> {
+    let y = if mode0707 != 0 {
+        usize::from(mode0707)
+    } else if mode0706 == 1 {
+        4
+    } else {
+        0
+    };
+    let idx = usize::from(*bank7.get(0x4BD + y).ok_or(StagingError::MalformedRecord)?);
+    let word7 = |off: usize| -> Result<u16> {
+        match bank7.get(off..off + 2) {
+            Some(b) => Ok(u16::from_le_bytes([b[0], b[1]])),
+            None => Err(StagingError::MalformedRecord),
+        }
+    };
+    let tbl_main = word7(0x4C3 + idx)?;
+    let tbl_data = word7(0x4C7 + idx)?;
+    let off = u16::from(screen) * 2;
+    let main_ptr = bank_word(bank1, tbl_main.wrapping_add(off))?;
+    let data_ptr = bank_word(bank1, tbl_data.wrapping_add(off))?;
+    let main_off = usize::from(main_ptr.wrapping_sub(0x8000));
+    let rec3 = *bank1
+        .get(main_off + 3)
+        .ok_or(StagingError::MalformedRecord)?;
+    let n = rec3 & 7;
+    let extra_ptr = if n == 0 {
+        None
+    } else {
+        let x = u16::from((n << 1) - 2);
+        Some(bank_word(bank1, 0x8000 + x)?)
+    };
+    Ok(ScreenSelection {
+        main_ptr,
+        data_ptr,
+        extra_ptr,
+    })
+}
+
 /// Outcome of `$D082` palette-stream build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PaletteOutcome {
@@ -2976,6 +3046,52 @@ mod tests {
     /// FNV-1a64 of SRAM `$6000..$6340` from the z2-nes probe dump
     /// (minimal-walk script, frame 590, after `$C755`+`$C89D`).
     const SPAWN_BUFFERS_DIGEST: u64 = 0x99b9_5d2c_c8ea_dc04;
+
+    #[test]
+    fn select_screen_records_vectors() {
+        // Synthetic banks mirroring the ROM-verified $C4CB tables:
+        // $C4BD[0]=0 -> tbls $8523/$85A1; $C4BD[4]=2 -> $A000/$A07E.
+        let mut bank7 = [0u8; 16384];
+        bank7[0x4BD + 4] = 2;
+        bank7[0x4C3] = 0x23;
+        bank7[0x4C4] = 0x85;
+        bank7[0x4C7] = 0xA1;
+        bank7[0x4C8] = 0x85;
+        bank7[0x4C5] = 0x00;
+        bank7[0x4C6] = 0xA0;
+        bank7[0x4C9] = 0x7E;
+        bank7[0x4CA] = 0xA0;
+        let mut bank1 = [0u8; 16384];
+        let put_word = |b: &mut [u8], cpu: u16, v: u16| {
+            let o = usize::from(cpu - 0x8000);
+            b[o] = v as u8;
+            b[o + 1] = (v >> 8) as u8;
+        };
+        put_word(&mut bank1, 0x8523, 0x8CB5);
+        put_word(&mut bank1, 0x8523 + 78, 0x8D21);
+        put_word(&mut bank1, 0x85A1, 0x7000);
+        put_word(&mut bank1, 0x85A1 + 78, 0x70CC);
+        put_word(&mut bank1, 0x8002, 0x8C54);
+        put_word(&mut bank1, 0xA000, 0xA26C);
+        put_word(&mut bank1, 0xA07E, 0x71D8);
+        bank1[0xD21 + 3] = 0x62;
+        bank1[0x226C + 3] = 0xC0;
+
+        let spawn = select_screen_records(&bank7, &bank1, 0, 0, 0).unwrap();
+        assert_eq!(spawn.main_ptr, 0x8CB5);
+        assert_eq!(spawn.data_ptr, 0x7000);
+        assert_eq!(spawn.extra_ptr, None);
+
+        let s39 = select_screen_records(&bank7, &bank1, 0, 0, 39).unwrap();
+        assert_eq!(s39.main_ptr, 0x8D21);
+        assert_eq!(s39.data_ptr, 0x70CC);
+        assert_eq!(s39.extra_ptr, Some(0x8C54));
+
+        let m1 = select_screen_records(&bank7, &bank1, 1, 0, 0).unwrap();
+        assert_eq!(m1.main_ptr, 0xA26C);
+        assert_eq!(m1.data_ptr, 0x71D8);
+        assert_eq!(m1.extra_ptr, None);
+    }
 
     #[test]
     fn spawn_screen_buffers_match_probe_dump() {

@@ -824,6 +824,19 @@ impl Core {
     /// per-frame strip streams rel134-165 (`$9A04` stage 9).
     fn gameplay_load_builders(&mut self, rel: u64) {
         use crate::staging;
+        // $C4CB record selection (bank7 $C4BD/$C4C3/$C4C7 tables ->
+        // bank1 record windows); falls back to the embedded consts.
+        let (bank7, bank1) = (&self.prg[7 * 16384..8 * 16384], &self.prg[16384..32768]);
+        let window = |ptr: u16| -> Option<Vec<u8>> {
+            let off = usize::from(ptr.wrapping_sub(0x8000));
+            bank1.get(off..off + 80).map(<[u8]>::to_vec)
+        };
+        let spawn_main = staging::select_screen_records(bank7, bank1, 0, 0, 0)
+            .ok()
+            .and_then(|s| window(s.main_ptr));
+        let s39 = staging::select_screen_records(bank7, bank1, 0, 0, 39).ok();
+        let s39_main = s39.and_then(|s| window(s.main_ptr));
+        let s39_extra = s39.and_then(|s| s.extra_ptr.and_then(window));
         match rel {
             5..=8 => {
                 // $CD9A boot copier chunks (traced f465-468).
@@ -832,7 +845,7 @@ impl Core {
             }
             125 => {
                 let _ = staging::build_screen_buffers_partial(
-                    &staging::SPAWN_RECORD,
+                    spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -843,7 +856,7 @@ impl Core {
             }
             126 => {
                 let _ = staging::build_screen_buffers_partial(
-                    &staging::SPAWN_RECORD,
+                    spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -854,7 +867,7 @@ impl Core {
             }
             127 => {
                 let _ = staging::build_screen_buffers_partial(
-                    &staging::SPAWN_RECORD,
+                    spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -865,7 +878,7 @@ impl Core {
             }
             128 => {
                 let _ = staging::build_screen_buffers_partial(
-                    &staging::SPAWN_RECORD,
+                    spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -908,7 +921,8 @@ impl Core {
                 self.m.ram[0x17] = 1;
                 // Walk object state init (traced at load end):
                 // $D1 from $C89D entry (($D4),1&$60)>>5 = 2 for spawn.
-                self.m.ram[0xD1] = (staging::SPAWN_RECORD[1] & 0x60) >> 5;
+                self.m.ram[0xD1] =
+                    (spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD)[1] & 0x60) >> 5;
                 self.m.ram[0x5F] = 2;
                 self.m.ram[0x3D6] = 0;
                 self.m.ram[0x4D] = 112;
@@ -920,7 +934,7 @@ impl Core {
                 self.m.ram[0x57D] = 0;
                 self.m.ram[0x479] = 0;
                 let _ = staging::build_screen_buffers_partial(
-                    &staging::SPAWN_RECORD,
+                    spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -986,7 +1000,8 @@ impl Core {
                 self.m.ram[0x72C] = 0;
                 self.m.ram[0x72D] = 0xFF;
                 self.m.ram[0x17] = 1;
-                self.m.ram[0xD1] = (staging::SCREEN39_MAIN[1] & 0x60) >> 5;
+                self.m.ram[0xD1] =
+                    (s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN)[1] & 0x60) >> 5;
                 self.m.ram[0x5F] = 2;
                 self.m.ram[0x3D6] = 0;
                 self.m.ram[0x4D] = 112;
@@ -998,8 +1013,8 @@ impl Core {
                 self.m.ram[0x57D] = 0;
                 self.m.ram[0x479] = 0;
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1014,8 +1029,8 @@ impl Core {
             }
             847 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1030,8 +1045,8 @@ impl Core {
             }
             848 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1046,8 +1061,8 @@ impl Core {
             }
             849 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1062,8 +1077,8 @@ impl Core {
             }
             850 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1078,8 +1093,8 @@ impl Core {
             }
             851 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1094,8 +1109,8 @@ impl Core {
             }
             852 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
@@ -1110,8 +1125,8 @@ impl Core {
             }
             853 => {
                 let _ = staging::build_screen_buffers_two_pass(
-                    Some(&staging::SCREEN39_EXTRA),
-                    &staging::SCREEN39_MAIN,
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
