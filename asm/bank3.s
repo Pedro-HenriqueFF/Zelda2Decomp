@@ -1266,5 +1266,48 @@ h9c41:  lda $9C28,x
         tay
         jmp $9C41
 h9c55:  rts
-.incbin "build/rom.nes", $DC66, $23AA
+; --- Hand asm: bank3 $9C56 routines ($9C56-$9CA0).
+; $9C56 (ldx #$00/beq $9C5E variant), $9C5A-$9C5B table head (lda $9C5A,x), $9C5C entry
+; (ldx #$01, jsr $C944, lda $9C5A,x jsr $DEE7, lda $9C5A,x sta ($0E),y) rts $9C6C;
+; $9C6D ($0731&$0F tax, ldy $0730, jsr $C944, #$94 sta ($0E),y loop with #$93 fill,
+; tya+$10 loop) rts $9C8B; $9C8C twin (lda #$98 jsr $DEE7 loop) rts $9CA0.
+        ldx #$00
+        beq h9c5e
+; $9C5A table head bytes:
+        .byte $59, $5A
+        ldx #$01
+h9c5e:  jsr $C944
+        lda $9C5A,x
+        jsr $DEE7
+        lda $9C5A,x
+        sta ($0E),y
+        rts
+        lda $0731
+        and #$0F
+        tax
+        ldy $0730
+        jsr $C944
+        lda #$94
+        sta ($0E),y
+        bne h9c83
+h9c7f:  lda #$93
+        sta ($0E),y
+h9c83:  tya
+        clc
+        adc #$10
+        tay
+        dex
+        bpl h9c7f
+        rts
+        lda $0731
+        and #$0F
+        tax
+        ldy $0730
+        jsr $C944
+h9c99:  lda #$98
+        jsr $DEE7
+        dex
+        bpl h9c99
+        rts
+.incbin "build/rom.nes", $DCB1, $235F
 
