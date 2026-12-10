@@ -42,6 +42,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
 | bank0 `$A0F1` routines | Gate/init routines (HAND ASM, $A0F1-$A26A): $0487/$0525 gates, $A144 writes, $A19B init, $A1DD scan/writes. Gate A PASS. |
 | bank0 `$A26B` routines | Tile-pack routines (HAND ASM, $A26B-$A328): $9AA8 ptr loops via $A2D4, $A301 call chain, $A31B/$A325 tails. Gate A PASS. |
+| bank0 `$AF40` FF padding | FF slice 6 (HAND ASM, $AF40-$B03F): 256B .byte $FF rows; run continues to $BF6F. Gate A PASS. |
 | bank0 `$AE40` FF padding | FF slice 5 (HAND ASM, $AE40-$AF3F): 256B .byte $FF rows; run continues to $BF6F. Gate A PASS. |
 | bank0 `$AD40` FF padding | FF slice 4 (HAND ASM, $AD40-$AE3F): 256B .byte $FF rows; run continues to $BF6F. Gate A PASS. |
 | bank0 `$AC40` FF padding | FF slice 3 (HAND ASM, $AC40-$AD3F): 256B .byte $FF rows; run continues to $BF6F. Gate A PASS. |
