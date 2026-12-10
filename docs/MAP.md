@@ -109,6 +109,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank1 `$838F` routines | $838F wrapper, $83A1 copy routine + $8395 table, $83CF ($0E),y loop, $8409 table (HAND ASM, $838F-$84FF). Gate A PASS. |
 | bank1 `$8500` pointers/table | $8500 pointer words, $850D tail routine, $8523 record-pointer table (HAND ASM, $8500-$85A0). Gate A PASS. |
 | bank1 `$85A1` pointer table | 63-word $70xx/$71xx extra-record pointer table, parallel to $8523 (HAND ASM, $85A1-$861E). Gate A PASS. |
+| bank1 `$861F` data + `$879B` | $861F-$879A data blob (incl. $878F/$8797 sub-tables), $879B table-walk routine ending rts $87C5 (HAND ASM, $861F-$87C5). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
