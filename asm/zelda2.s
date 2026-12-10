@@ -4790,7 +4790,76 @@ ba726:
         sta $0725
         ldx $10
         rts
-.incbin "build/rom.nes", $27B1, $185F
+; --- Hand asm: bank0 $A7A1 routine ($A7A1-$A829).
+        .byte $27, $2F, $82, $7C, $7D, $27, $F0, $44, $55, $FF
+; $A7AB:
+        ldy #$F0
+ba7ad:
+        nop
+        dey
+        bne ba7ad
+ba7b1:
+        bit $2002
+        bvc ba7b1
+        lda $FF
+        ora $0746
+        sta $FF
+        ldx $FD
+        ldy #$10
+ba7c1:
+        dey
+        bne ba7c1
+        sta $2000
+        stx $2005
+        sty $2005
+        .byte $EE, $12, $00
+        .byte $AD, $12, $00
+        and #$07
+        bne ba829
+        ldy #$09
+ba7d9:
+        lda $A7A1,y
+        sta $0302,y
+        dey
+        bpl ba7d9
+        lda $0303
+        sec
+        sbc $0762
+        sta $0303
+        lda #$02
+        sta $ED
+        inc $0762
+        lda $0762
+        and #$0F
+        bne ba829
+        sta $0762
+        lda #$10
+        sta $00
+        lda #$63
+        sta $01
+        ldx #$51
+ba807:
+        ldy #$07
+ba809:
+        txa
+        sta ($00),y
+        dey
+        bpl ba809
+        ldx #$56
+        lda $00
+        clc
+        adc #$10
+        sta $00
+        cmp #$30
+        bne ba807
+        lda #$00
+        sta $0524
+        lda $0796
+        and #$FE
+        sta $0796
+ba829:
+        rts
+.incbin "build/rom.nes", $283A, $17D6
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
