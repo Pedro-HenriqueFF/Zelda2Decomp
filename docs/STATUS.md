@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 1573 / 131072 bytes (1.20%) | bank7 $FF70 reset + $C07B NMI + $C1B6/$C1CD + $C245/$C258 + $C2CA/$C2E6/$C31E/$C34F/$C38D/$C3B5/$C449/$C4CB hand-written in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 5045 / 131072 bytes (3.85%) | bank7 contiguous hand region $C07B-$DDBF + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -39,6 +39,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Gate A skeleton (header + 8 PRG banks + CHR via `.incbin`) | done | `make -C asm check` PASS |
 | Asm: bank7 $FF70 reset block ($FF70-$FFDF) | done | Hand ca65 asm in asm/zelda2.s (reset wait loop + MMC1 serial helpers $FF9D/$FFB1/$FFC5/$FFC9/$FFCC); rebuilt ROM byte-identical (SHA256 == original); 112 PRG bytes replaced. Absolute jsr/jmp operands are literals (file-offset segments in cfg); labels only for relative branches. Next: NMI $C07B |
 | Asm: bank7 $C07B NMI handler ($C07B-$C1B5) | done | Hand ca65 asm: php/bit $0100 re-entry guard (outward branches byte-encoded to $C060/$C077 tails), PPU ctrl/mask update, $4014 DMA, $FD82 attr upload, stream dispatch via $C03D[$0725] -> $D2EC, scroll latch, $0725 dec + $0301/$0302 stream reset, $C1C1/$D346/$C1CD calls, $074C-gated counters, RTI. 315 more PRG bytes; Gate A PASS. Absolute /bin/bash012 inc encoded (EE 12 00). Next: $C1B6 helper + $C1CD walk check, $C245, $D2EC engine |
+| Asm: bank7 $C1B6-$DCC1 sequential units | done | Hand ca65 asm per-unit under Gate A (see git log 86aca19..938a55f): $C1B6/$C1CD, $C245/$C258, $C2CA/$C2E6/$C31E/$C34F/$C38D stubs, $C3B5, $C449 streams, $C4CB dispatcher, $C62F/$C722, $C755 interpreter, $C819/$C82B, $C89D pairs, $C941 cluster, $C9A5 spawn, $CA1B/$CA85, $CB32, $CC0F/$CCAF, $CD40/$CE77 boot copy, $CF21/$CFFC, $D0B8/$D120, $D19B integrators, $D2EC engine, $D346 joypad, $D382 dispatchers, $D39A/$D477 clusters, $D58F frame loop, $D625 spawn check, $D6DB type-13, $D78B type-15/16, $D91E type-0, $DA54 tails, $DC45 tables+$DC91 facing (contiguous $C07B-$DCC1) |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |

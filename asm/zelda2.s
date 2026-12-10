@@ -3620,7 +3620,123 @@ dc91_bc:
         inc $B6,x
         rts
 dc91_c2:
-.incbin "build/rom.nes", $1C010 + $1CC2, $22AE
+; --- Hand asm: $DCC2 death-advance + $DD34/$DD6C writers.
+        ldy $A1,x
+        lda $6E1D,y
+        ldy $0504,x
+        cmp #$FF
+        beq dcc2_db
+        jmp $EEB2
+; $DCD1:
+        php
+        sed
+        .byte $3F, $18, $04, $0F, $0F, $0F, $0F, $FF
+dcc2_db:
+        cpy #$68
+        bne dcc2_ed
+        lda #$E8
+        sta $074B
+        lda #$0F
+        sta $0725
+        lda #$80
+        sta $EC
+dcc2_ed:
+        bcc dcc2_f5
+        jsr $EF11
+        jmp $DD27
+dcc2_f5:
+        lda $29
+        sta $2A
+        jsr $DC91
+        lda $CC
+        adc $DCD1,y
+        sta $CD
+        lda $80
+        sta $81
+        lda $9F
+        sta $A0
+        lda #$50
+        sta $91
+        lda #$00
+        sta $C9
+        ldx #$01
+        stx $11
+        inx
+        stx $0753
+        jsr $EC02
+        ldx $10
+        lda $4E,x
+        sbc $072C
+        sta $CD
+dd27:
+        jsr $CF30
+        cmp #$0F
+        bne dd27_31
+        jmp $9764
+dd27_31:
+        jmp $9A46
+; $DD34:
+        ldy $A1,x
+        lda $6E41,y
+        and #$40
+        beq dd47
+        ldy $BC,x
+        bmi dd47
+        lda ($D6),y
+        and #$7F
+        sta ($D6),y
+dd47:
+        lda #$00
+        sta $B6,x
+        rts
+; $DD4C/$DD5C tables:
+        .byte $F5, $F5, $F5, $F5, $F5, $A4, $60, $A2
+        .byte $A6, $A0, $6C, $A4, $60, $A2, $A6, $A0
+        .byte $F5, $A4, $60, $A2, $A0, $9C, $9C, $9C
+        .byte $9C, $9C, $9C, $9E, $9E, $9E, $9E, $9E
+; $DD6B:
+        lda $0504,x
+        .byte $F0, $7B              ; beq $DDEC
+        ldy $91,x
+        lda $0414,x
+        and #$0F
+        tax
+        lda $DD4C,x
+        sta $0201,y
+        lda $DD5C,x
+        ldx $10
+        sta $0205,y
+        lda #$01
+        sta $0202,y
+        sta $0206,y
+        lda $12
+        lsr a
+        bcc dd6b_96
+        dec $2A,x
+dd6b_96:
+        lda $2A,x
+        sta $0200,y
+        sta $0204,y
+        lda $CD
+        sta $0203,y
+        clc
+        adc #$08
+        sta $0207,y
+        lda $C9
+        pha
+        and #$08
+        beq dd6b_b5
+        lda #$F8
+        sta $0200,y
+dd6b_b5:
+        pla
+        and #$04
+        beq dd6b_bf
+        lda #$F8
+        sta $0204,y
+dd6b_bf:
+        rts
+.incbin "build/rom.nes", $1C010 + $1DC0, $21B0
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
