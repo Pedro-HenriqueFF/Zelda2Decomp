@@ -1115,5 +1115,76 @@ h9ab8:  pla
         sta $05BD,x
         jsr $99B9
         jmp $DE6C
-.incbin "build/rom.nes", $DAD8, $2538
+; --- Hand asm: bank3 $9AC8 sprite builder gate ($9AC8-$9B47).
+; $9AC8 ($049E countdown: dec x4 $00, $03=1, ldy $91,x, ldx #$4C, jmp $9B3F; else $9AE8 main:
+; lda $71,x -> $09, pha $AF,x, lda $05C3,x -> $05, $6DF9,y/$6DD5,y (y=$A1,x) -> $03/tax,
+; asl $03 bands: bcc $9B0A cmp #$40 bcs $9B45; asl $05 bne $9B3B; cmp #$00/#$40/#$20 gates
+; -> $9B20 ($09 sign negate+1, $08/$10<<1 & $12 gate), inx x4, lsr $03, ldy $0F,
+; $9B3F jsr $F1F4, jmp $F0D7; $9B45 ldx $10, rts $9B47.
+        lda $049E
+        beq h9ae8
+        dec $049E
+        lda #$00
+        sta $05C3,x
+        dec $00
+        dec $00
+        dec $00
+        dec $00
+        lda #$01
+        sta $03
+        ldy $91,x
+        ldx #$4C
+        jmp $9B3F
+h9ae8:  lda $71,x
+        sta $09
+        lda $AF,x
+        pha
+        lda $05C3,x
+        sta $05
+        ldy $A1,x
+        lda $6DF9,y
+        sta $03
+        lda $6DD5,y
+        ldy $91,x
+        sty $0F
+        tax
+        pla
+        asl $03
+        bcc h9b0a
+        bcs h9b3b
+h9b0a:  cmp #$40
+        bcs h9b45
+        asl $05
+        bne h9b3b
+        cmp #$00
+        beq h9b20
+        cmp #$40
+        bcc h9b1c
+        bcs h9b45
+h9b1c:  cmp #$20
+        bcc h9b37
+h9b20:  lda $09
+        beq h9b3b
+        bpl h9b2b
+        eor #$FF
+        clc
+        adc #$01
+h9b2b:  tay
+        lda #$08
+        cpy #$10
+        bcs h9b33
+        asl a
+h9b33:  and $12
+        bne h9b3b
+h9b37:  inx
+        inx
+        inx
+        inx
+h9b3b:  lsr $03
+        ldy $0F
+h9b3f:  jsr $F1F4
+        jmp $F0D7
+h9b45:  ldx $10
+        rts
+.incbin "build/rom.nes", $DB58, $24B8
 
