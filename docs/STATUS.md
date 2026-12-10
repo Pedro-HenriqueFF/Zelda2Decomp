@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 10787 / 131072 bytes (8.23%) | bank7 contiguous hand region $C07B-$F4FF + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 11043 / 131072 bytes (8.43%) | bank7 contiguous hand region $C07B-$F5FF + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -66,6 +66,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $F26C tables + $F27D/$F2D3 routines ($F26C-$F2FF) | done | Hand ca65 asm (148 bytes): $F26C/$F270/$F274 overlapping tables (.byte data), $F27D ($4D,x+$F274,y 16-bit vs $072C/$072A loop -> $F270,y bits into $C8,y, $29,x+$10/$19,x cmp #$01 -> $F0 or into $C8,y, $4D,x-$072C -> $CC,y), $F2D3 ($02 bit accumulator over 8 probes via $F26C,y). Gate A PASS |
 | Asm: bank7 $F300 sprite data slice 1 ($F300-$F3FF) | done | Hand ca65 asm (256 bytes): $F300-$F3FF sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact vs original). Data region continues past $F400 (scanned to $FD50+, repeating/patterned tile data). Gate A PASS |
 | Asm: bank7 $F400 sprite data slice 2 ($F400-$F4FF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). Region continues past $F500. Gate A PASS |
+| Asm: bank7 $F500 sprite data slice 3 ($F500-$F5FF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). Region continues past $F600. Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
