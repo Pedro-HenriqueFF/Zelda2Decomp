@@ -267,6 +267,13 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
   work-RAM is not part of the port observable digest until then.
+- **Town-entry golden spike (blocked):** blind Right-hold from spawn
+  (minimal-walk script extended, z2-nes `trace_stream` 20000f) transitions
+  only spawn(0)->screen39 at f1306 and remains on screen39 at f20000
+  (stage $0736=9) — no town entry. A town golden needs scripted
+  navigation (direction changes/obstacle avoidance per screen), not a
+  held direction. Recorded 2026-12-10 spike; re-attempt with per-screen
+  input search when Gate B work resumes.
 - **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
   bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
   are hand-kept as `.byte` rows pending entry analysis: bank0 `$88B3-$88E7`,
