@@ -453,5 +453,7 @@ g87cb:
         bpl g87a8
 g87d2:
         rts
-.incbin "build/rom.nes", $87E3, $382D
+; --- Hand asm: bank2 $87D3 FF padding ($87D3-$889F).
+        .res $CD, $FF
+.incbin "build/rom.nes", $88B0, $3760
 
