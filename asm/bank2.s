@@ -1248,5 +1248,160 @@ g999f:
         sta $0504,x
         inc $AF,x
         rts
-.incbin "build/rom.nes", $99E2, $262E
+; --- Hand asm: bank2 $99D2 routines ($99D2-$9B08).
+; $99D2:
+        lda $C9
+        and #$CC
+        beq g99da
+        dec $AF,x
+g99da:
+        lda $0504,x
+        bne g99ef
+        lda $051B,x
+        pha
+        and #$0F
+        ora #$08
+        sta $0504,x
+        pla
+        and #$03
+        sta $81,x
+g99ef:
+        lda $81,x
+        jsr $D385
+; $99F5 inline dispatch table:
+        .byte $FC, $99, $FC, $99, $07, $9A, $07, $9A
+; $99FD:
+g99fd:
+        ldy $81,x
+        lda $9987,y
+        sta $057E,x
+        jmp $DEC8
+; $9A02:
+g9a02:
+        ldy $81,x
+        lda $9985,y
+        sta $71,x
+        jmp $DEB8
+; $9A0E:
+        jsr $DBCE
+        bcs g9a23
+        lda #$08
+        sta $87,y
+        lda #$00
+        sta $0584,y
+        sta $77,y
+g9a23:
+        rts
+; $9A24 overlap head/table bytes:
+        .byte $F8, $08, $0E, $F8, $00, $FF
+; $9A2A:
+        lda $12
+        and #$3F
+        bne g9a3a
+        lda $051B,x
+        lsr a
+        bcc g9a3a
+        lda #$0A
+        sta $81,x
+g9a3a:
+        jsr $9B42
+        lda #$80
+        ldy $0504,x
+        bne g9a46
+        lda #$89
+g9a46:
+        sta $6E35
+        jsr $DE40
+        jsr $D6C1
+        jsr $9B24
+        lda $12
+        and #$3F
+        bne g9a5b
+        jsr $DC91
+g9a5b:
+        lda #$00
+        sta $71,x
+        lda $0504,x
+        bne g9a70
+        lda $12
+        bne g9a6d
+        lda #$50
+        sta $0504,x
+g9a6d:
+        jsr $9B09
+g9a70:
+        lda $81,x
+        beq g9aad
+        dec $81,x
+        bne g9aad
+        jsr $DBCE
+        bcs g9aad
+        lda #$06
+        sta $87,y
+        lda $30,y
+        adc #$04
+        sta $30,y
+        lda $0504,x
+        bne g9a99
+        lda $30,y
+        clc
+        adc #$0C
+        sta $30,y
+        rts
+g9a99:
+        ldx $66,y
+        lda $54,y
+        adc $9A25,x
+        sta $54,y
+        lda $42,y
+        adc $9A27,x
+        sta $42,y
+g9aad:
+        rts
+; $9AAE:
+        jsr $9B42
+        lda $81,x
+        bne g9ac3
+        jsr $EF11
+        lda #$03
+        sta $0444,x
+        jsr $E617
+        jmp $9AC5
+g9ac3:
+        dec $81,x
+g9ac5:
+        jsr $DE40
+        jsr $D6C1
+        jsr $9B24
+        lda $12
+        and #$3F
+        bne g9ad7
+        jsr $DC91
+g9ad7:
+        lda $051B,x
+        eor #$FF
+        and #$FC
+        bne g9ae4
+        lda #$20
+        sta $81,x
+g9ae4:
+        lda $051C,x
+        and #$3F
+        bne g9af0
+        lda #$10
+        sta $0504,x
+g9af0:
+        lda #$00
+        sta $71,x
+        jsr $9B09
+        lda $0504,x
+        cmp #$08
+        bne g9b08
+        jsr $DBCE
+        bcs g9b08
+        lda #$04
+        sta $87,y
+g9b08:
+        rts
+.incbin "build/rom.nes", $9B19, $24F7
 
