@@ -106,6 +106,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank0 `$8140` routines | Stage/probe routines (HAND ASM, $8140-$8228): $8149 $DF01/$DF3F unpack, $81B1/$81F6/$8206 probe chain via $81AC/$81AE/$8204 tables, $8222 gate. Gate A PASS. |
 | bank1 `$81F6` routines | Selector routines (HAND ASM, $81F6-$8263): $8247 txa<<1 table select, $8204/$8234 loops via $C944. Gate A PASS. |
 | bank1 `$8265` routines | Column-write routines (HAND ASM, $8265-$838E): $C947/$C944 entries, ($0E),y writes, $82F6/$8304 tables, $836C gates. Gate A PASS. |
+| bank1 `$838F` routines | $838F wrapper, $83A1 copy routine + $8395 table, $83CF ($0E),y loop, $8409 table (HAND ASM, $838F-$84FF). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
