@@ -998,11 +998,21 @@ b88af:
         sta $0736
 b88b2:
         rts
-; --- Hand asm: bank0 $88B3 data + $88E8 routines ($88B3-$8A06).
-        .byte $AD, $7E, $00, $20, $85, $D3, $FE, $8B, $57, $8C, $57, $8C, $1A, $8A, $57, $8A
-        .byte $79, $8A, $D1, $DF, $A5, $7D, $C9, $0E, $B0, $E5, $A5, $7E, $20, $85, $D3, $E8
-        .byte $88, $48, $89, $48, $89, $48, $89, $48, $89, $48, $89, $48, $89, $02, $8B, $3A
-        .byte $8B, $6E, $8B, $D1, $DF
+; --- Hand asm: bank0 $88B3 dispatch entry + $88C7 routine (debt decoded).
+        .byte $AD, $7E, $00
+        jsr $D385
+        .byte $FE, $8B, $57, $8C, $57, $8C, $1A, $8A, $57, $8A, $79, $8A, $D1, $DF
+; $88C7:
+        lda $7D
+        cmp #$0E
+        bcs b88b2
+        lda $7E
+        jsr $D385
+        inx
+        dey
+        pha
+        .byte $89, $48, $89, $48, $89, $48, $89, $48, $89, $48, $89
+        .byte $02, $8B, $3A, $8B, $6E, $8B, $D1, $DF
 ; $88E8:
         lda $0562
         lsr a
