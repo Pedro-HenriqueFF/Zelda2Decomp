@@ -1145,5 +1145,108 @@ g98e9:
         sta $0504,x
 g990d:
         rts
-.incbin "build/rom.nes", $991E, $26F2
+; --- Hand asm: bank2 $990E routines ($990E-$99D1).
+; $990E overlap entry bytes (bpl $9900) kept as data:
+        .byte $10, $F0
+; $9910:
+        jsr $DA02
+        jsr $DE40
+        jsr $D6C1
+        lda $AF,x
+        and #$03
+        jsr $D385
+; $9928 inline dispatch table:
+        .byte $28, $99, $50, $99, $6C, $99, $7C, $99
+; $9930:
+        lda $0504,x
+        bne g994f
+        lda #$50
+        sta $0504,x
+        lda $051B,x
+        adc $072C
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        jsr $DC91
+        lda $990E,y
+        sta $71,x
+        lda $81,x
+        sta $2A,x
+        inc $AF,x
+g994f:
+        rts
+; $9950:
+        lda $0504,x
+        beq g9960
+        cmp #$1A
+        bcs g995f
+        and #$01
+        bne g995f
+        dec $2A,x
+g995f:
+        rts
+; $9960:
+g9960:
+        inc $AF,x
+        lda $051B,x
+        lsr a
+        ora #$30
+        sta $0504,x
+        rts
+; $996B:
+        jsr $DEB8
+        lda $0504,x
+        bne g997b
+        inc $AF,x
+        lda #$20
+        sta $0504,x
+g997b:
+        rts
+; $997C:
+        lda $0504,x
+        beq g9960
+        lsr a
+        bcc g9986
+        inc $2A,x
+g9986:
+        rts
+; $9987:
+        jsr $B5E0
+        rol a
+        cmp #$70
+        bcs g9998
+        lda $12
+        and #$1F
+        bne g9998
+        jsr $9A11
+g9998:
+        ldy #$01
+        lda $71,x
+        bpl g999f
+        iny
+g999f:
+        sty $60,x
+        jsr $DA02
+        jsr $DE40
+        jsr $D6C1
+        jsr $DC91
+        lda $AF,x
+        .byte $D0, $21
+        sta $81,x
+        lda #$30
+        sta $2A,x
+        lda #$01
+        sta $1A,x
+        lda $051B,x
+        adc $072C
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda #$20
+        sta $0504,x
+        inc $AF,x
+        rts
+.incbin "build/rom.nes", $99E2, $262E
 
