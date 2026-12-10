@@ -5214,7 +5214,43 @@ e8bf:
         iny
         sty $71,x
         rts
-.incbin "build/rom.nes", $1C010 + $28FA, $1676
+; --- Hand asm: $E8FA tables + $E942 box builder ($E8FA-$E970).
+        .byte $02, $0C, $03, $17, $02, $0C, $03, $0A
+        .byte $04, $08, $0B, $03, $00, $18, $22, $08
+        .byte $FE, $0C, $00, $30, $00, $08, $00, $08
+        .byte $03, $02, $03, $70, $00, $08, $F6, $20
+        .byte $0E, $04, $00, $10, $FC, $18, $10, $10
+        .byte $00, $10, $00, $18, $08, $10, $00, $30
+        .byte $F4, $28, $00, $20, $00, $60, $00, $80
+        .byte $0E, $04, $10, $0E, $01, $06, $08, $03
+        .byte $00, $20, $08, $18, $04, $10, $18, $18
+; $E942:
+        ldy $A1,x
+        lda $6E1D,y
+        asl a
+        asl a
+        tay
+        lda $CD
+        clc
+        adc $E8FA,y
+        sta $04
+        lda $E8FB,y
+        sta $06
+        lda $2A,x
+        clc
+        adc $E8FC,y
+        sta $05
+        lda $E8FD,y
+        sta $07
+        lda $04
+        adc $06
+        bcc e970
+        lda $04
+        eor #$FF
+        sta $06
+e970:
+        rts
+.incbin "build/rom.nes", $1C010 + $2971, $15FF
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
