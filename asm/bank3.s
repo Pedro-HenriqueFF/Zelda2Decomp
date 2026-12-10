@@ -87,5 +87,135 @@ g816a:
         cmp #$B0
         bne g8161
         rts
-.incbin "build/rom.nes", $C18E, $3E82
+; --- Hand asm: bank3 $817E routines ($817E-$82C0).
+; $817E:
+        ldx #$00
+        beq g818e
+        ldx #$01
+        bne g818e
+; $8186 table-overlap instructions (also read via lda $8186,x / lda $8189,x):
+        stx $D1
+        .byte $87
+        stx $D2
+        dey
+        ldx #$02
+g818e:
+        jsr $C944
+g8191:
+        lda $8186,x
+        jsr $DF56
+        lda $8189,x
+        sta ($0E),y
+        tya
+        clc
+        adc #$20
+        tay
+        and #$F0
+        cmp #$A0
+        bcc g8191
+        rts
+; $81A4:
+        lda #$02
+        sta $04
+        lda $0730
+        and #$0F
+        ora #$20
+        sta $0730
+g81b6:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+g81bf:
+        lda #$44
+        jsr $DEE7
+        dex
+        bpl g81bf
+        jsr $DF4C
+        inc $0730
+        dec $04
+        bpl g81b6
+        rts
+; $81CB:
+        lda #$02
+        sta $04
+        lda $0730
+        and #$0F
+        ora #$20
+        sta $0730
+g81e0:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+g81e9:
+        lda #$44
+        jsr $DEE7
+        dex
+        bpl g81e9
+        jsr $DF4C
+        dec $0731
+        dec $04
+        bpl g81e0
+        rts
+; $81FC data blob:
+        .byte $C1, $C1, $C1, $C1, $C1, $C1, $C0, $44, $44, $D6, $D6, $D6, $C2, $C1, $C1, $C1
+        .byte $C0, $44, $D6, $D6, $D6, $C3, $C1, $C1, $C1, $C1, $C0, $D6, $D6, $D6, $CA, $C8
+        .byte $C8, $C8, $C8, $C7, $D6, $D6, $D6, $C9, $C8, $C8, $C8, $C7, $44, $C8, $C8, $C8
+        .byte $C8, $C8, $C8, $C7, $44, $44, $C1, $C1, $C1, $C1, $C1, $C1, $E7, $44, $44, $C1
+        .byte $C1, $C1, $C1, $C1, $C1, $C1, $E7, $44, $E8, $E8, $E8, $E8, $E8, $E8, $E8, $E8
+        .byte $E7, $E6, $E6, $E6, $E6, $E6, $E6, $E6, $E6, $E5, $C8, $C8, $C8, $C8, $C8, $C8
+        .byte $C8, $E5, $44, $C8, $C8, $C8, $C8, $C8, $C8, $E5
+        .byte $44, $44, $1A, $35, $50, $6B
+; $826C:
+        ldy #$00
+        beq g827a
+        ldy #$01
+        bne g827a
+        ldy #$02
+        bne g827a
+        ldy #$03
+g827a:
+        ldx $8268,y
+        lda #$1A
+        sta $00
+        lda $0730
+        and #$0F
+        ora #$20
+        sta $0730
+        jsr $C944
+g828c:
+        lda $81FC,x
+        cmp #$44
+        beq g82dc
+        sta ($0E),y
+g82dc:
+        dec $00
+        dex
+        jsr $DF58
+        cmp #$B0
+        bcc g828c
+        inc $0730
+        ldy $0730
+        lda $00
+        cmp #$FF
+        bne g828c
+        rts
+; $82AC table bytes:
+        .byte $4D, $4C, $4B, $4B
+; $82B0:
+        ldx #$03
+        jsr $C944
+g82b6:
+        lda $82AE,x
+        sta ($0E),y
+        iny
+        dex
+        lda $82AE,x
+        jsr $DF4A
+        tay
+        dex
+        bpl g82b6
+        rts
+.incbin "build/rom.nes", $C2D9, $3D37
 
