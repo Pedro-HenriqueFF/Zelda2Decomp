@@ -7237,7 +7237,68 @@ x8103:
         .byte $82, $82, $50, $50, $8B, $8B, $51, $51, $61, $61, $4C, $4B, $86, $85, $40, $40
         .byte $52, $53, $53, $55, $4D, $5D, $54, $54, $61, $61, $60, $60, $81, $81, $82, $82
         .byte $40, $40, $8B, $8B, $51, $51, $61, $61, $52, $53, $59, $5A
-.incbin "build/rom.nes", $8203, $3E0D
+; --- Hand asm: bank2 $81F3 routines ($81F3-$8264).
+; $81F3:
+        jsr $8201
+        lda $00
+        sta $0112
+        jsr $DF4C
+        jmp $8204
+; $8201:
+        jsr $8247
+x8204:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+x820d:
+        lda $0112
+        jsr $DEE7
+        dex
+        bpl x820d
+        rts
+; $8217:
+        jsr $8247
+        jmp $8234
+; $821D:
+        jsr $8247
+        jsr $C944
+        lda $0112
+        jsr $DF56
+        sta $0730
+        dec $0731
+        lda $00
+        sta $0112
+x8234:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+b823f:
+        lda $0112
+        jsr $DF56
+        dex
+        bpl b823f
+        rts
+; $8247:
+        txa
+        asl a
+        tax
+        ldy #$01
+        lda ($D4),y
+        asl a
+        lda $81D5,x
+        bcs x8257
+        lda $81B7,x
+x8257:
+        sta $0112
+        lda $81D6,x
+        bcs x8262
+        lda $81B8,x
+x8262:
+        sta $00
+        rts
+.incbin "build/rom.nes", $8275, $3D9B
 
 .segment "PRG3"
 .incbin "build/rom.nes", $C010, $4000
