@@ -5250,7 +5250,121 @@ e8bf:
         sta $06
 e970:
         rts
-.incbin "build/rom.nes", $1C010 + $2971, $15FF
+; --- Hand asm: $E971 table + $E975/$E9A2/$E9D8 box builders.
+        .byte $04, $00, $19, $1D
+; $E975:
+        lda $CC
+        clc
+        adc #$09
+        sta $00
+        lda #$0D
+        sta $02
+        ldy $17
+        lda $29
+        clc
+        adc $E971,y
+        sta $01
+        lda $E973,y
+        sta $03
+        lda $00
+        adc $02
+        bcc e99b
+        lda $00
+        eor #$FF
+        sta $02
+e99b:
+        rts
+        .byte $F8, $02, $07, $00, $03, $03
+; $E9A2:
+        ldy #$00
+        lda $047E
+        pha
+        cmp $CC
+        bcs e9ad
+        iny
+e9ad:
+        pla
+        clc
+        adc $E99C,y
+        sta $00
+        lda #$0E
+        sta $02
+        ldy #$00
+        lda $80
+        cmp #$08
+        beq e9c4
+        cmp #$09
+        bne e9c5
+e9c4:
+        iny
+e9c5:
+        lda $0480
+        clc
+        adc $E99E,y
+        sta $01
+        lda $E9A0,y
+        sta $03
+        rts
+        .byte $0E, $FF, $11, $02
+; $E9D8:
+        ldy $9F
+        dey
+        lda $CC
+        clc
+        adc #$08
+        clc
+        adc $E9D4,y
+        sta $00
+        lda #$05
+        sta $02
+        ldy $17
+        lda $29
+        clc
+        adc $E9D6,y
+        sta $01
+        lda #$0C
+        sta $03
+        rts
+; $E9F9:
+        ldx #$01
+e9fb:
+        lda $04,x
+        sec
+        sbc $00,x
+        clc
+        adc $06,x
+        sta $0F
+        lda $02,x
+        clc
+        adc $06,x
+        cmp $0F
+        bcc ea11
+        dex
+        bpl e9fb
+ea11:
+        ldx $10
+        rts
+; $EA14:
+        ldy #$1E
+        bne ea1e
+        ldy #$1E
+        bne ea24
+        ldy #$1F
+ea1e:
+        lda $30,x
+        cmp #$90
+        bcc ea31
+ea24:
+        txa
+        clc
+        adc #$07
+        tax
+        jsr $EAE8
+        jsr $850C
+        ldx $10
+ea31:
+        rts
+.incbin "build/rom.nes", $1C010 + $2A32, $153E
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
