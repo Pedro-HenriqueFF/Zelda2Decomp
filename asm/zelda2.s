@@ -6088,7 +6088,84 @@ b98b2:
         jsr $DECE
         jsr $DE3D
         jmp $D6C1
-.incbin "build/rom.nes", $58D1, $273F
+; --- Hand asm: bank1 $98C1 routines ($98C1-$994E).
+; $98C1:
+        php
+        sed
+        jsr $DA02
+        jsr $D6C1
+        jsr $DE3D
+        lda $71,x
+        pha
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        bne b98e0
+        asl $71,x
+b98e0:
+        jsr $DEB8
+        pla
+        sta $71,x
+        lda $29
+        clc
+        adc #$10
+        cmp $2A,x
+        bne b9901
+        lda $0504,x
+        bne b9901
+        lda #$A0
+        sta $0504,x
+        jsr $DC91
+        lda $98C1,y
+        sta $71,x
+b9901:
+        lda $A8,x
+        and #$04
+        beq b9910
+        jsr $DAC1
+        lda $A8,x
+        and #$03
+        beq b992a
+b9910:
+        lda $81,x
+        beq b991f
+        lda #$20
+        sta $00
+        lda #$03
+        sta $02
+        jmp $DECE
+b991f:
+        inc $81,x
+        jsr $E8EB
+        jsr $DEB8
+        jmp $DEB8
+b992a:
+        sta $81,x
+        rts
+; $992D:
+        bpl b991f
+        lda $05C9
+        bne b994e
+        jsr $9B31
+        bcs b994e
+        ldx $00
+        dec $C2,x
+        lda #$22
+        sta $A1,x
+        ldy $60,x
+        lda $992C,y
+        sta $71,x
+        lda #$A0
+        sta $2A,x
+        ldx $10
+b994e:
+        rts
+.incbin "build/rom.nes", $595F, $26B1
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
