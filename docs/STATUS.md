@@ -199,6 +199,7 @@ Overlap-debt regions marked `; DEBT:` in asm: 4
 | Boot-copy chunks 2-3 (progressive) | done | staging::boot_copy_chunk rel5-8 ($7C00 type pages 896B BPL-last-page, $6A00 ptr pages via $CD23, palette $800E->$7919, $6D00 673B from $9400); diffs removed rel5-8 ranges; golden green. *enemy dispatch bodies pending |
 | Screen39 transition load wired (rel846-889) | done* | Two-pass builders (extra $8C54 + main $8D21, $C5DA tail staged buf0-1+buf2half/full), palette rot64, initial split upload, stage9 frames; ~3.7k diffs removed (PAL rel856 diffs kept: hardware writes on top of builder palette); golden green. *walk rel890+ still diffs (chain window ends rel507) |
 | Walk chain extended to screen39 walk (rel890-988) | done | walk_chain wired rel890-988 + render override + sprite X (rel891+); order per traced RAM series velocity→integrate→walk_scroll→sprite-capture; $D1=0 entry write at rel891 (f1351 traced, walk_scroll early-out, scroll $0100 all walk); $CC=relx per frame; render_next = frame-end scroll (uniform). next_screen golden PASSES full 2400f; FCEUX f1400-1449 NT/SRAM/PAL exact (diverges f1450 = post-rel988 transition, next unit) |
+| Trace search harness (Q2) | done* | z2-nes example `search_inputs`: seed replay + greedy direction hold/rotate-on-stall (walking stages only), screen/stage transition logging, town-candidate stop, record_golden-format script output; env knobs SEARCH_PROBE/STAGE5/STAGE5_PULSE/FIRST/JUMP_AT. Reproduces golden spawn->39 (f1305). *Town/third-screen still blocked: screen39 bird encounter kills Link ~f1632 under 12 tried policies (see Limitations) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -271,13 +272,16 @@ Overlap-debt regions marked `; DEBT:` in asm: 4
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
   work-RAM is not part of the port observable digest until then.
-- **Town-entry golden spike (blocked):** blind Right-hold from spawn
-  (minimal-walk script extended, z2-nes `trace_stream` 20000f) transitions
-  only spawn(0)->screen39 at f1306 and remains on screen39 at f20000
-  (stage $0736=9) — no town entry. A town golden needs scripted
-  navigation (direction changes/obstacle avoidance per screen), not a
-  held direction. Recorded 2026-12-10 spike; re-attempt with per-screen
-  input search when Gate B work resumes.
+- **Town-entry golden (blocked on screen39 bird combat):** blind
+  Right-hold transitions spawn(0)->screen39 at f1306 and stalls there.
+  Q2 `search_inputs` harness (2026-12-10) reproduces the transition
+  (f1305) then dies in the screen39 bird encounter (stage11 contact
+  f1449 -> stages 16,1,2,3,4,5; $70->0 ~f1632) under every tried policy
+  (passive, A-hold, Right+A, sword/walk pulses, B-jump hold, timed
+  jump-attacks $CC=60..E0, Up+A variants, stage5 overrides 01/03/11/20/
+  40/81; zero/A input freezes stage 5). Town needs frame-timed combat
+  search (walk-stage B+A timing / stage-9 window study), not direction
+  rotation alone. Harness env knobs documented in its docstring.
 - **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
   bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
   are hand-kept as `.byte` rows pending entry analysis: `$962E-$9677`, `$9678-$971E`, `$9D7B-$9D90`, `$A830-$A859` (`$903A` decoded 2026-12-10 via xref: bank7 $D4F3 JSR entry).
@@ -304,12 +308,10 @@ Overlap-debt regions marked `; DEBT:` in asm: 4
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
 5. **Asm replacement** — banks bank0, bank7 COMPLETE; in progress: bank1; remaining banks interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
 6. **Queue** (first unfinished = next unit; at least 1 PORT/TRACE/DEBT unit per 3 ASM units):
-   - Q1 [ASM] bank1 $8264 cluster
-   - Q2 [TRACE] `search_inputs` harness (z2-nes example: per-screen greedy direction search)
-   - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization
-   - Q4 [ASM] bank1 next cluster
-   - Q5 [DEBT] `$903A` entry decode (xref-assisted; 5 debt regions marked in asm)
-   - Q6 [TRACE] town-entry golden via search harness
+   - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization (needs passing screen39 bird encounter — see Limitations)
+   - Q4 [ASM] bank1 $838F cluster
+   - Q5 [DEBT] `$962E` entry decode (xref-assisted; 4 debt regions remain)
+   - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state

@@ -30,6 +30,7 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - Tiered verification: asm-only commits need Gate A + checker + `cargo test --workspace` + `next_screen` golden; clippy/fmt only when Rust changes; full golden set + FCEUX cross-check per bank/system milestone.
 - `tools/oracle/run_cross_check.sh [frames] [start_frame]`  # z2-nes vs FCEUX oracle (local `tools/fceux/`; see STATUS)
 - `cargo run -p z2-nes --example record_golden -- <out.txt> <frames> <pulse_at|-1> [len]`  # re-record goldens (needs STATUS root-cause note)
+- `cargo run -p z2-nes --example search_inputs -- <frames> [seed|""] [out]`  # reactive input search (env knobs in its docstring)
 - Update this file in the same commit when commands/layout change.
 
 ## Autonomous loop ("continue" = next unit in STATUS.md; don't ask per routine)
