@@ -5543,7 +5543,19 @@ b87c2:
         .byte $06, $EA, $02, $EA, $08, $EA, $06, $EA, $0A, $EA, $0A, $EA, $1A, $48, $90, $60
         .byte $14, $09, $32, $0A, $28, $09, $06, $0A, $48, $09, $04, $EA, $14, $09, $32, $0A
         .byte $28, $09, $06, $0A, $48, $09, $12, $E0, $0E, $48, $D8, $09, $E1, $00, $D8, $0F
-.incbin "build/rom.nes", $4CB0, $3360
+; --- Hand asm: bank1 $8CA0 record data ($8CA0-$8D20).
+; Screen-record staging streams (interpreters ported in staging.rs);
+; $8CB5 spawn record inside, ends at screen39 record $8D21 ($8523[39]).
+        .byte $E2, $00, $D8, $09, $E3, $00, $D8, $0E, $0D, $E0, $0E, $08, $D8, $08, $AE, $0F
+        .byte $0B, $E3, $00, $D8, $0F, $36, $40, $68, $00, $20, $4F, $22, $F8, $23, $F8, $23
+        .byte $F8, $23, $F8, $23, $F8, $E1, $00, $20, $4F, $A0, $BF, $21, $F7, $91, $BB, $81
+        .byte $B9, $A0, $A9, $21, $F5, $90, $A7, $81, $A5, $72, $06, $24, $F5, $23, $F7, $22
+        .byte $4F, $21, $F8, $23, $F8, $23, $F8, $23, $F8, $23, $F8, $1C, $C0, $C2, $11, $84
+        .byte $E1, $81, $E1, $F5, $41, $F2, $32, $86, $E1, $81, $E1, $F3, $41, $F8, $32, $F2
+        .byte $41, $8A, $E1, $81, $E1, $F3, $32, $1A, $44, $C2, $19, $82, $80, $82, $91, $84
+        .byte $80, $84, $91, $84, $80, $84, $80, $82, $95, $8C, $80, $83, $92, $87, $91, $82
+        .byte $80
+.incbin "build/rom.nes", $4D31, $32DF
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
