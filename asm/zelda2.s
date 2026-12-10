@@ -3295,7 +3295,267 @@ da47:
         sta $05DA
         lda #$E0
         sta $05DB
-.incbin "build/rom.nes", $1C010 + $1A54, $251C
+; --- Hand asm: $DA54 type-16/17 tails + $DBCE helper.
+        jsr $DEBE
+        jsr $DE3D
+        jsr $D6C1
+        lda $2A,x
+        cmp #$60
+        bcc da54_69
+        lda $A8,x
+        and #$04
+        bne da54_72
+da54_69:
+        lda $A8,x
+        and #$03
+        bne dac0
+        jmp $DEB8
+da54_72:
+        jsr $DAC1
+        lda $AF,x
+        beq da54_7d
+        sta $81,x
+        bne da54_a4
+da54_7d:
+        lda $0444,x
+        pha
+        and #$0C
+        sta $81,x
+        inc $0444,x
+        pla
+        and #$0F
+        cmp #$0F
+        beq da54_93
+        cmp #$03
+        bne da54_a4
+da54_93:
+        ldy $0401,x
+        lda $05DA,y
+        sta $71,x
+        lda $A8,x
+        and #$03
+        bne da54_a4
+        jsr $DEB8
+da54_a4:
+        lda $0504,x
+        bne dac0
+        lda $AF,x
+        eor #$01
+        sta $AF,x
+        tay
+        lda $051B,x
+        and #$3F
+        ora $DA00,y
+        sta $0504,x
+        and #$01
+        sta $0401,x
+dac0:
+        rts
+; $DAC1:
+        lda $2A,x
+        and #$F0
+        sta $2A,x
+        lda #$00
+        sta $057E,x
+        rts
+; $DACD:
+        php
+        sed
+        jsr $DA02
+        jsr $DE54
+        lda $0706
+        cmp #$02
+        bne dacd_e1
+        lda $078A
+        beq dacd_e4
+dacd_e1:
+        jsr $EF11
+dacd_e4:
+        jsr $D6C1
+        jsr $DC91
+        lda $71,x
+        pha
+        adc $70
+        adc $DACD,y
+        sta $71,x
+        jsr $DEB8
+        pla
+        sta $71,x
+        ldy #$02
+        asl a
+        bcs db00
+        dey
+db00:
+        sty $60,x
+        lda $AF,x
+        bne db2d
+        lda $0504,x
+        bne db2c
+        inc $AF,x
+        lda $051B,x
+        and #$01
+        tay
+        lda $2A,x
+        cmp #$40
+        bcs db1b
+        ldy #$00
+db1b:
+        cmp #$C0
+        bcc db21
+        ldy #$01
+db21:
+        lda $DACD,y
+        sta $057E,x
+        lda $60,x
+        sta $0401,x
+db2c:
+        rts
+db2d:
+        jsr $DEC8
+        ldy $0401,x
+        dey
+        beq db3f
+        inc $71,x
+        lda $71,x
+        cmp #$20
+        beq db47
+        rts
+db3f:
+        dec $71,x
+        lda $71,x
+        cmp #$E0
+        bne db4e
+db47:
+        dec $AF,x
+        lda #$20
+        sta $0504,x
+db4e:
+        rts
+; $DB4F:
+        sed
+        php
+        jsr $20E0
+        .byte $02, $DA, $B5, $A1, $C9, $0A, $D0, $1D
+        lda $AF,x
+        beq db79
+        dec $AF,x
+        cmp #$18
+        bne db73
+        jsr $DBCE
+        bcs db73
+        lda $30,y
+        adc #$02
+        sta $30,y
+db73:
+        jsr $DC91
+        jmp $DBC8
+db79:
+        lda $81,x
+        bne dba8
+        ldy $3C,x
+        dey
+        cpy #$02
+        bcc db8b
+        tya
+        and #$01
+        tay
+        jmp $DB9C
+db8b:
+        jsr $DC91
+        lda $0F
+        adc #$20
+        cmp #$40
+        bcs dbc8
+        lda $051B,x
+        and #$01
+        tay
+db9c:
+        lda $DB4F,y
+        sta $71,x
+        inc $81,x
+        lda #$40
+        sta $057E,x
+dba8:
+        jsr $DEB8
+        dec $057E,x
+        bne dbb4
+        lda #$30
+        sta $AF,x
+dbb4:
+        jsr $DEC8
+        lda $2A,x
+        cmp #$30
+        bcs dbc8
+        lda #$30
+        sta $2A,x
+        lda #$00
+        sta $057E,x
+        sta $81,x
+dbc8:
+        jsr $DE40
+        jmp $D6C1
+; $DBCE:
+        ldy #$05
+        jsr $DBFD
+        bcs dbf8
+        lda #$04
+        sta $0087,y
+        lda $4E,x
+        sta $0054,y
+        lda $3C,x
+        sta $0042,y
+        lda $2A,x
+        sta $0030,y
+        lda $60,x
+        sta $0066,y
+        tax
+        lda $DB50,x
+        sta $0077,y
+        ldx $10
+        clc
+dbf8:
+        rts
+; $DBF9:
+        .byte $10, $F0              ; bpl $DBEB
+        ldy #$03
+dbfd:
+        lda $0087,y
+        beq dbfd_08
+        dey
+        bpl dbfd
+        sec
+        rts
+dbfd_08:
+        lda #$01
+        sta $0020,y
+        sta $0066,y
+        lsr a
+        sta $0584,y
+        clc
+        rts
+; $DC15:
+        inc $AF,x
+        lda $AF,x
+        and #$1F
+        bne dc44
+        jsr $DBFB
+        bcs dc44
+        lda #$02
+        sta $0087,y
+        lda $072C
+        adc $051B,x
+        and #$F0
+        sta $0054,y
+        lda $072A
+        adc #$00
+        sta $0042,y
+        lda #$E0
+        sta $0030,y
+        lda #$E4
+        sta $0584,y
+dc44:
+        rts
+.incbin "build/rom.nes", $1C010 + $1C45, $232B
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
