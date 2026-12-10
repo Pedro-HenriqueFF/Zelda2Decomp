@@ -117,6 +117,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank1 `$8ED8` screen records | Records $8ED8-$8FF0 (10 records, HAND ASM, $8ED8-$901C). Gate A PASS. |
 | bank1 `$901D` records/data | Last $8523 records $901D/$903F/$9049 + following data blob (HAND ASM, $901D-$912C). Gate A PASS. |
 | bank1 `$93AC` | SRAM pointer-fetch routine (asl a/tay/lda $6000,y -> $0E/$0F), HAND ASM $93AC-$93BA within $912D-$93FF slice. Gate A PASS. |
+| bank1 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
