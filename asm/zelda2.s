@@ -7065,7 +7065,29 @@ b9eaf:
         .byte $0B, $49, $0B, $49, $0B, $09, $5B, $6B, $01, $3B, $19, $3B, $01, $3B, $39, $BC
         .byte $1B, $09, $0B, $09, $2B, $09, $6B, $09, $0B, $09, $0B, $29, $1B, $19, $9B, $29
         .byte $01, $6B, $39, $AC, $2B, $09, $0B, $A9, $0B, $09, $0B, $29, $02, $09, $1B, $29
-.incbin "build/rom.nes", $6806, $180A
+; --- Hand asm: bank1 $A7F6 data blob end ($A7F6-$A932).
+; Record-stream blob continuation; $FF run starts $A933.
+        .byte $01, $6B, $39, $7B, $29, $BC, $2B, $09, $8B, $09, $0D, $03, $4D, $29, $1B, $0B
+        .byte $19, $9B, $01, $2B, $01, $5B, $01, $0B, $BC, $2B, $A9, $0D, $09, $0B, $29, $5B
+        .byte $FB, $0B, $19, $6B, $CC, $AB, $2D, $09, $0B, $09, $7B, $FB, $29, $5B, $DC, $3B
+        .byte $69, $0D, $29, $0B, $29, $5B, $6B, $49, $5B, $01, $2B, $01, $1B, $DC, $3B, $09
+        .byte $4B, $09, $0D, $09, $4B, $09, $5B, $6B, $09, $0E, $09, $01, $19, $09, $5B, $24
+        .byte $FC, $0C, $2B, $49, $0B, $09, $03, $09, $0B, $29, $0B, $09, $5B, $6B, $49, $0B
+        .byte $09, $1B, $01, $2B, $14, $FC, $1C, $6D, $03, $2D, $09, $0B, $09, $0B, $09, $0B
+        .byte $09, $4B, $0C, $CB, $74, $FC, $3C, $1B, $09, $0B, $29, $0B, $29, $0B, $09, $0B
+        .byte $09, $0B, $09, $4B, $0C, $1B, $38, $6B, $74, $AC, $83, $29, $0B, $09, $2B, $09
+        .byte $0B, $09, $0B, $09, $0B, $09, $0B, $09, $3B, $1C, $1B, $38, $3B, $B4, $FC, $2C
+        .byte $1B, $09, $0B, $49, $0B, $29, $0B, $09, $0B, $09, $2B, $2C, $1B, $38, $F4, $FC
+        .byte $2C, $1B, $09, $2B, $09, $6B, $09, $0B, $09, $1B, $3C, $1B, $38, $94, $2C, $44
+        .byte $FC, $0C, $1B, $E9, $2B, $2C, $5B, $56, $14, $4C, $04, $26, $04, $FC, $1C, $FB
+        .byte $1B, $3C, $5B, $56, $14, $2C, $24, $1C, $06, $04, $FC, $2C, $CB, $7C, $5B, $56
+        .byte $34, $0C, $64, $FC, $2C, $AB, $9C, $5B, $56, $34, $0C, $44, $FC, $5C, $2B, $0C
+        .byte $4B, $AC, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC
+        .byte $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C
+        .byte $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB
+        .byte $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC
+        .byte $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C
+.incbin "build/rom.nes", $6943, $16CD
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
