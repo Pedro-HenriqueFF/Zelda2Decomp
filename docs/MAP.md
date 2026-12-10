@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$8726` OAM init | OAM init (HAND ASM, $8726-$87A2): $0200-$0207 base tiles, $0562 split tile/attr selects, 15-entry fill loop. Gate A PASS. |
 | bank0 `$8601` probe | Directional probe (HAND ASM, $8601-$8725): $F7 direction dispatch x4 via $870F/$DF01, $86AF scroll adjust + $88B3/$88C7 exits, $870F compare helper. Gate A PASS. |
 | bank0 `$8528`/`$8558` | Tables + encounter (HAND ASM, $8528-$8600): $8528-$8557 tables, $8558 probes, $857D $6A00 scan, $85A9 pair scan/encounter setup. Gate A PASS. |
 | bank0 `$841B`/`$84BF` | Velocity logic (HAND ASM, $841B-$8527): clear loop, chase windows -> $056D/$0575, $051B split, $84AD/$84B6 tables, $84BF spell gates. Gate A PASS. |

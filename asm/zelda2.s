@@ -820,7 +820,77 @@ b8721:
         lda #$00
         sta $70
         rts
-.incbin "build/rom.nes", $736, $38DA
+; --- Hand asm: bank0 $8726 OAM init ($8726-$87A2).
+        lda #$84
+        sta $0203
+        clc
+        adc #$08
+        sta $0207
+        lda #$6D
+        sta $0200
+        sta $0204
+        lda #$F5
+        sta $0205
+        lda #$40
+        sta $0206
+        lda $0562
+        cmp #$04
+        bcs b8763
+        lsr a
+        lda #$00
+        ror a
+        lsr a
+        sta $0202
+        ldx #$77
+        lda $7D
+        beq b875e
+        and #$08
+        bne b875e
+        dex
+        dex
+b875e:
+        stx $0201
+        bpl b877c
+b8763:
+        ldx #$7B
+        cmp #$04
+        beq b876b
+        dex
+        dex
+b876b:
+        stx $0201
+        ldx #$40
+        lda $7D
+        beq b8779
+        and #$08
+        bne b8779
+        tax
+b8779:
+        stx $0202
+b877c:
+        ldx #$0E
+        ldy #$00
+        sty $00
+b8782:
+        lda $00
+        sta $0208,y
+        clc
+        adc #$10
+        sta $00
+        lda #$FF
+        sta $0209,y
+        lda #$F8
+        sta $020B,y
+        lda #$01
+        sta $020A,y
+        iny
+        iny
+        iny
+        iny
+        dex
+        bpl b8782
+        rts
+.incbin "build/rom.nes", $7B3, $385D
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
