@@ -2036,5 +2036,7 @@ g9f7d:
         jmp $F0D7
 g9f84:
         rts
-.incbin "build/rom.nes", $9F95, $207B
+; --- Hand asm: bank2 $9F85 FF padding ($9F85-$9FFF).
+        .res $7B, $FF
+.incbin "build/rom.nes", $A010, $2000
 
