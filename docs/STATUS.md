@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 28883 / 131072 bytes (22.04%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$BC3F in `asm/zelda2.s`; Gate A PASS. Split (approx. by `.byte`/`.res` operand count): hand-decoded code ~17700B, tables/pattern data ~5632B, `$FF` padding ~5551B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 29395 / 131072 bytes (22.43%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$BE3F in `asm/zelda2.s`; Gate A PASS. Split (approx. by `.byte`/`.res` operand count): hand-decoded code ~17700B, tables/pattern data ~5632B, `$FF` padding ~6063B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 96 passing (z2-core 58: 53 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -141,6 +141,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank0 $B840 FF padding slice 15 ($B840-$B93F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
 | Asm: bank0 $B940 FF padding slice 16 ($B940-$BA3F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
 | Asm: bank0 $BA40 FF padding slice 17 ($BA40-$BC3F) | done | Hand ca65 asm (512 bytes): $FF padding (.byte rows; larger 512B slices per resync plan, run continues to $BF6F). Gate A PASS + checker PASS |
+| Asm: bank0 $BC40 FF padding slice 18 ($BC40-$BE3F) | done | Hand ca65 asm (512 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS + checker PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
