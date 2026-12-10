@@ -5471,7 +5471,59 @@ eb20:
         lda ($0E),y
         sta $03
         rts
-.incbin "build/rom.nes", $1C010 + $2B25, $144B
+; --- Hand asm: $EB25 tables + $EBB8 OAM writer ($EB25-$EBEF).
+        .byte $F5, $00, $02, $F5, $04, $06, $F5, $08
+        .byte $0A, $F5, $0C, $0E, $F5, $00, $02, $F5
+        .byte $10, $12, $F5, $46, $48, $F5, $4A, $4C
+        .byte $F5, $00, $02, $F5, $26, $06, $28, $2A
+        .byte $30, $2C, $2E, $F5, $34, $36, $38, $F5
+        .byte $3A, $3C, $F5, $46, $48, $4E, $50, $52
+        .byte $56, $58, $F5, $5A, $5C, $5E, $F5, $1C
+        .byte $1E, $F5, $20, $22, $F5, $08, $0A, $F5
+        .byte $0C, $24, $28, $2A, $2C, $F5, $2E, $60
+        .byte $34, $36, $38, $F5, $3A, $62, $F5, $14
+        .byte $16, $F5, $18, $1A, $F5, $3E, $40, $F5
+        .byte $42, $44, $F5, $01, $01, $F5, $03, $03
+        .byte $F5, $71, $73, $F5, $75, $77, $F5, $21
+        .byte $23, $F5, $25, $27, $F5, $81, $83, $F5
+        .byte $AD, $AF, $00, $06, $0C, $18, $1E, $24
+        .byte $12, $30, $36, $54, $4E, $5A, $60, $66
+        .byte $6C, $10, $0C, $00, $04, $04, $00, $14
+        .byte $EC, $0C, $08, $01, $02, $03, $04, $03
+        .byte $02, $01, $00
+; $EBB8:
+        lda $C8
+        and #$06
+        bne ebef
+        lda $12
+        and #$38
+        lsr a
+        lsr a
+        lsr a
+        tay
+        lda $29
+        adc #$08
+        adc $EBB0,y
+        sta $0208
+        lda $CC
+        adc #$0C
+        sta $020B
+        lda $12
+        and #$04
+        lsr a
+        adc #$68
+        sta $0209
+        ldy #$01
+        lda $050C
+        beq ebec
+        lsr a
+        and #$03
+        tay
+ebec:
+        sty $020A
+ebef:
+        rts
+.incbin "build/rom.nes", $1C010 + $2BF0, $1380
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
