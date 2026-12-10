@@ -117,6 +117,29 @@ def listing_code_counts(asm: pathlib.Path):
     return code, hand_min, hand_max
 
 
+def assets_counts():
+    """assets.rs scaffolding debt: lines per pub static, grouped by
+    name prefix (SRAM/TITLE/FS/NAME/OAM/...). Span of a static runs
+    to the next pub static (or EOF). Returns (total_lines, n_statics,
+    {group: (lines, n_statics)})."""
+    path = pathlib.Path("crates/z2-core/src/assets.rs")
+    if not path.exists():
+        return 0, 0, {}
+    lines = path.read_text().splitlines()
+    starts = []
+    for i, line in enumerate(lines):
+        m = re.match(r"pub static (\w+)", line)
+        if m:
+            starts.append((i, m.group(1)))
+    groups = {}
+    for j, (i, name) in enumerate(starts):
+        end = starts[j + 1][0] if j + 1 < len(starts) else len(lines)
+        grp = name.split("_", 1)[0]
+        glines, gn = groups.get(grp, (0, 0))
+        groups[grp] = (glines + (end - i), gn + 1)
+    return len(lines), len(starts), groups
+
+
 def main() -> int:
     asm = pathlib.Path("asm/zelda2.s")
     src = source_counts(asm)
@@ -161,6 +184,10 @@ def main() -> int:
         return 1
     t = re.sub(r"\| PRG decompiled to hand-written asm \|.*\|", new_row, t, count=1)
     debt_n = asm.read_text().count("; DEBT:")
+    a_lines, a_statics, a_groups = assets_counts()
+    a_groups_str = ", ".join(
+        f"{g} {gl}L/{gn}" for g, (gl, gn) in sorted(a_groups.items(), key=lambda kv: -kv[1][0])
+    )
     table = [
         "<!-- BEGIN GENERATED COVERAGE (tools/sync_status.py) -->",
         "| Bank | Code | Data | Padding | Incbin | State |",
@@ -168,6 +195,7 @@ def main() -> int:
     ] + [f"| PRG{b} | {c['code']} | {c['data']} | {c['padding']} | {c['incbin']} | {state} |"
          for b, c, state in rows] + [
         f"Overlap-debt regions marked `; DEBT:` in asm: {debt_n}",
+        f"assets.rs scaffolding: {a_lines} lines, {a_statics} statics ({a_groups_str})",
         "<!-- END GENERATED COVERAGE -->",
     ]
     block = "\n".join(table)
@@ -190,6 +218,7 @@ def main() -> int:
           f"padding={totals['padding']} incbin={totals['incbin']}")
     for b, c, state in rows:
         print(f"  PRG{b}: code={c['code']} data={c['data']} padding={c['padding']} incbin={c['incbin']} state={state}")
+    print(f"assets.rs: {a_lines} lines, {a_statics} statics ({a_groups_str})")
     return 0
 
 
