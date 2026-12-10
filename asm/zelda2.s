@@ -6650,7 +6650,111 @@ f2fa:
         .byte $F7, $01, $FF, $20, $CA, $0A, $FA, $F4, $DC, $E8, $E7, $ED, $E2, $E7, $EE, $DE
         .byte $21, $0C, $04, $EC, $DA, $EF, $DE, $21, $83, $5A, $CB, $23, $03, $5A, $CB, $21
         .byte $A3, $CB, $CC, $21, $BC, $CB, $CC, $21, $83, $01, $CA, $21, $9C, $01, $CA, $23
-.incbin "build/rom.nes", $1C010 + $3E00, $0170
+; --- Hand asm: $FE00 final bank7 tail ($FE00-$FF6F).
+        .byte $03, $01, $CA, $23, $1C, $01, $CA, $21, $CC, $07, $DC, $DA, $EE, $ED, $E2, $E8
+        .byte $E7, $22, $05, $16, $ED, $E8, $F4, $DA, $EF, $E8, $E2, $DD, $F4, $DD, $DA, $E6
+        .byte $DA, $E0, $E2, $E7, $E0, $F4, $E0, $DA, $E6, $DE, $22, $45, $16, $E2, $E7, $DF
+        .byte $E8, $F4, $F4, $EC, $DA, $EF, $DE, $DD, $9C, $F4, $F4, $E1, $E8, $E5, $DD, $F4
+        .byte $F4, $E2, $E7, $22, $85, $16, $EB, $DE, $EC, $DE, $ED, $F4, $F4, $DB, $EE, $ED
+        .byte $ED, $E8, $E7, $F4, $F4, $DA, $EC, $F4, $F4, $F2, $E8, $EE, $22, $C5, $16, $ED
+        .byte $EE, $EB, $E7, $F4, $E9, $E8, $F0, $DE, $EB, $F4, $E8, $DF, $DF, $CF, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $FF, $20, $5C, $D1, $20, $85, $D3, $87, $FE, $21, $CF
+        .byte $05, $CF, $23, $D3, $01, $00, $FF
+; $FE87:
+        lda $07B0
+        beq fea6
+        dec $07B0
+        pha
+        ldx #$04
+fe92:
+        lda $FE82,x
+        sta $0302,x
+        dex
+        bpl fe92
+        pla
+        and #$04
+        beq fea5
+        lda #$FF
+        sta $0305
+fea5:
+        rts
+fea6:
+        inc $0738
+        rts
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF
+; $FED0:
+        jsr $FFC9
+fed3:
+        stx $01
+        lda $0464,x
+        and #$C0
+        sta $03
+        asl a
+        rol a
+        rol a
+        asl a
+        tay
+        lda $8500,y
+        sta $0E
+        lda $8501,y
+        sta $0F
+        lda $0464,x
+        and #$3F
+        asl a
+        asl a
+        sta $02
+        lda $0740
+        and #$01
+        eor #$01
+        asl a
+        adc $02
+        tay
+        ldx $00
+        lda ($0E),y
+        sta $03A7,x
+        iny
+        lda ($0E),y
+        sta $03A8,x
+        ldy $04
+        lda $05
+        bne ff20
+        lda $01
+        lsr a
+        bcs ff30
+        rol $03
+        rol $03
+        rol $03
+        jmp $FF36
+ff20:
+        lda $01
+        lsr a
+        bcs ff34
+        lsr $03
+        lsr $03
+        lsr $03
+        lsr $03
+        jmp $FF36
+ff30:
+        lsr $03
+        lsr $03
+ff34:
+        inc $04
+ff36:
+        lda $0471,y
+        ora $03
+        sta $0471,y
+        inc $00
+        inc $00
+        ldx $01
+        inx
+        cpx #$0D
+        bcc fed3
+        jmp $FFC5
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
