@@ -27,7 +27,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 29699 / 131072 bytes (22.66%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$BF6F in `asm/zelda2.s` in `asm/zelda2.s`; Gate A PASS. Split (approx. by `.byte`/`.res` operand count): hand-decoded code ~17700B, tables/pattern data ~5632B, `$FF` padding ~6367B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 29843 / 131072 bytes (22.77%) | bank7 + bank0 complete ($C07B-$FF6F + reset; $8000-$BFFF) in `asm/zelda2.s` in `asm/zelda2.s`; Gate A PASS. Split (approx. by `.byte`/`.res` operand count): hand-decoded code ~17812B, tables/pattern data ~5637B, `$FF` padding ~6394B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 96 passing (z2-core 58: 53 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -143,6 +143,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank0 $BA40 FF padding slice 17 ($BA40-$BC3F) | done | Hand ca65 asm (512 bytes): $FF padding (.byte rows; larger 512B slices per resync plan, run continues to $BF6F). Gate A PASS + checker PASS |
 | Asm: bank0 $BC40 FF padding slice 18 ($BC40-$BE3F) | done | Hand ca65 asm (512 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS + checker PASS |
 | Asm: bank0 $BE40 FF padding final slice ($BE40-$BF6F) | done | Hand ca65 asm (304 bytes): $FF padding completes run $AA40-$BF6F (5424B total). Code resumes $BF70. Gate A PASS + checker PASS |
+| Asm: bank0 $BF70 reset tail ($BF70-$BFFF) — bank0 COMPLETE | done | Hand ca65 asm (144 bytes): sei/cld, $2000=0, double-vblank wait, TXS, MMC1 soft-reset (X=0 to $8000-$E000), ctrl=$0F via $BF9D serial, PRG bank0 via $BFB1, CHR $E000=7 via $BFCC (0769 latch variant), jmp $C000; $FF padding + tail bytes to $BFFF. PRG0 incbin removed. Gate A PASS + checker PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
@@ -270,7 +271,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    then asm replacement per-system. Gameplay entry found: letters + Select-
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
-5. **Asm replacement** — bank 7 (`$C000-$FFFF`) COMPLETE; bank 0 (`$8000-$BFFF`)
+5. **Asm replacement** — banks 7 (`$C000-$FFFF`) and 0 (`$8000-$BFFF`) COMPLETE; next banks 1-6 interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
    in progress ($8000-$BA3F done): finish the `$FF` run to `$BF6F` in larger
    generated slices, hand-decode the `$BF70-$BFFF` tail, then banks 1-6
    interleaved with Gate B work (item 6). One routine/table per session

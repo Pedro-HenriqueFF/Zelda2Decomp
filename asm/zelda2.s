@@ -5307,7 +5307,67 @@ baa36:
         .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
         .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
         .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
-.incbin "build/rom.nes", $3F80, $0090
+; --- Hand asm: bank0 $BF70 reset tail ($BF70-$BFFF) — bank0 complete.
+        sei
+        cld
+        ldx #$00
+        stx $2000
+        inx
+bbf78:
+        lda $2002
+        bpl bbf78
+        dex
+        beq bbf78
+        txs
+        stx $8000
+        stx $A000
+        stx $C000
+        stx $E000
+        lda #$0F
+        jsr $BF9D
+        jsr $BFB1
+        lda #$07
+        jsr $BFCC
+        jmp $C000
+; $BF9D:
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        rts
+; $BFB1:
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        rts
+; $BFBD:
+        lda #$00
+        beq bbfcc
+        lda $0769
+bbfcc:
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $7B, $C0, $70, $BF, $F0, $FF
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
