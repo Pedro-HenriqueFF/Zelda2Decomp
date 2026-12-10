@@ -51,7 +51,7 @@ def check_incbins(src: pathlib.Path) -> list[str]:
 
 
 def check_listing(asm: pathlib.Path, rom: bytes, only_segment: str | None) -> list[str]:
-    ca65 = pathlib.Path("tools/cc65/usr/bin/ca65")
+    ca65 = pathlib.Path(__file__).resolve().parent.parent / "tools/cc65/usr/bin/ca65"
     exe = str(ca65) if ca65.exists() else "ca65"
     errors: list[str] = []
     compared = 0

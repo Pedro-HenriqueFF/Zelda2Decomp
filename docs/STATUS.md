@@ -1,13 +1,12 @@
 # STATUS — work ledger
 
-Last updated: bank0 asm through $BA3F + ledger resync (see Coverage). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFB; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (bank 7 complete $C07B-$FF6F + $FF70 reset; bank 0 in progress $8000-$BA3F;
-  untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFB; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -27,10 +26,24 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 29843 / 131072 bytes (22.77%) | bank7 + bank0 complete ($C07B-$FF6F + reset; $8000-$BFFF) in `asm/zelda2.s` in `asm/zelda2.s`; Gate A PASS. Split (approx. by `.byte`/`.res` operand count): hand-decoded code ~17812B, tables/pattern data ~5637B, `$FF` padding ~6394B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 32613 / 131072 bytes (24.88%) | bank0 $8000-$BFFB; bank7 $C07B-$FFDF in `asm/zelda2.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~20584B, tables/pattern data ~5635B, `$FF` padding ~6394B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 96 passing (z2-core 58: 53 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
+
+<!-- BEGIN GENERATED COVERAGE (tools/sync_status.py) -->
+| Bank | Code | Data | Padding | Incbin | State |
+|---|---|---|---|---|---|
+| PRG0 | 8767 | 1861 | 5756 | 0 | complete |
+| PRG1 | 0 | 0 | 0 | 16384 | — |
+| PRG2 | 0 | 0 | 0 | 16384 | — |
+| PRG3 | 0 | 0 | 0 | 16384 | — |
+| PRG4 | 0 | 0 | 0 | 16384 | — |
+| PRG5 | 0 | 0 | 0 | 16384 | — |
+| PRG6 | 0 | 0 | 0 | 16384 | — |
+| PRG7 | 11817 | 3774 | 638 | 155 | $C07B-$FFDF |
+<!-- END GENERATED COVERAGE -->
+
 
 ## Completed units
 

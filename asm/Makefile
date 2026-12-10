@@ -11,6 +11,7 @@ LD65 ?= $(shell command -v ld65 2>/dev/null || echo $(LOCAL65)/ld65)
 
 .PHONY: check clean
 check: build/rebuilt.nes
+	python3 ../tools/check_asm_slice.py --rom "$(ROM)" --asm zelda2.s
 	@actual=$$(sha256sum build/rebuilt.nes | cut -d' ' -f1); \
 	if [ "$$actual" != "$(EXPECTED_SHA256)" ]; then \
 		echo "GATE A FAIL: rebuilt SHA256 $$actual != expected $(EXPECTED_SHA256)"; \
