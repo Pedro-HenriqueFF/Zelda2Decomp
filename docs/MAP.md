@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank7 `$F027`/`$F0C6` | Builder tails (HAND ASM, $F027-$F10B): $F027 ore/inc/$F0C6 + $05DD divide tiles, $F0A8/$F0CC $F216/$F1F4 entries, $F0E0 $EBB0,x OAM writes. Gate A PASS. |
 | bank7 `$EF11` | Builder dispatch + tails (HAND ASM, $EF11-$F026): $6DD5 rol/$6E65 ptr -> jmp ($000E) tails $EF4C/$EF90/$EFC4/$EFD2/$EFF2, $EFE9 table adjust. Gate A PASS. |
 | bank7 `$EE51`/`$EEB2` | Tables + sprite head (HAND ASM, $EE51-$EF10): 97B tables ($EEAD,x offsets), $EEB2 $18 gate/$EF11 probe, $EEC7 $F216 composer dispatch, $EF08 tail. Gate A PASS. |
 | bank7 `$ED7A` | OAM builder (HAND ASM, $ED78-$EE50): $EB25,x tiles -> $0201/y, $80==4 $F2D3 pixel path, $9F flip path, attribute/tile/bit-loop writes $0200-$020E,y. Gate A PASS. |
