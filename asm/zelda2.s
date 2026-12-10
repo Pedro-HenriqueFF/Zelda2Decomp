@@ -3959,7 +3959,107 @@ df3f_41:
         adc #$10
         tay
         rts
-.incbin "build/rom.nes", $1C010 + $1F5E, $2012
+; --- Hand asm: $DF5E tables + $DF79 search + dispatch stubs.
+        .byte $0E, $0F, $04, $06, $04, $04, $02, $00
+        .byte $35, $31, $E6, $D1, $23, $1A, $02, $60
+        .byte $62, $23, $3A, $02, $61, $63, $23, $F6
+        .byte $01, $FB, $FF
+; $DF79:
+        jsr $83CF
+df79_7c:
+        lda ($0E),y
+        cmp $DF5E,x
+        beq df79_8b
+        dex
+        bpl df79_7c
+        inx
+        stx $0725
+        rts
+df79_8b:
+        txa
+        beq df79_bd
+        lda $0706
+        cmp #$02
+        bne df79_d1
+        cpx #$03
+        bne df79_b9
+        lda $04
+        cmp #$33
+        bne df79_d1
+        lda $00
+        cmp #$3E
+        bne df79_d1
+        lda #$5C
+        sta $0305
+        lda #$5D
+        sta $0306
+        lda #$5E
+        sta $030A
+        lda #$5F
+        sta $030B
+df79_b9:
+        lda #$10
+        sta $EB
+df79_bd:
+        lda $DF62,x
+        sta ($0E),y
+        cpx #$02
+        bcc df79_d1
+        dex
+        dex
+        ldy $DF66,x
+        lda $DF68,x
+        sta $6A00,y
+df79_d1:
+        rts
+; $DFD2:
+        jsr $FFC9
+        jsr $DF79
+        jmp $FFC5
+; $DFD8:
+        jsr $FFC9
+        jsr $DFE4
+        jmp $FFC5
+; $DFE4:
+        lda $8500,y
+        sta $0E
+        lda $8501,y
+        sta $0F
+        rts
+; $DFEF:
+        jsr $FFC9
+        jsr $83CF
+        jmp $FFC5
+; $DFF8:
+        jsr $FFC9
+        jsr $8368
+        jmp $FFC5
+; $E001:
+        jsr $FFC9
+        lda ($0E),y
+        and #$0F
+        sta $02
+        lda ($0E),y
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sec
+        adc $03
+        sta $03
+        pha
+        jsr $FFC5
+        pla
+        rts
+; $E01B:
+        jsr $FFC9
+        jsr $879B
+        jmp $FFC5
+; $E024:
+        jsr $FFC9
+        jsr $83A1
+        jmp $FFC5
+.incbin "build/rom.nes", $1C010 + $202D, $1F43
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
