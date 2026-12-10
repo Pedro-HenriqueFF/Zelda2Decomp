@@ -6728,7 +6728,101 @@ b9d50:
 x9d56:
         ldx $10
         rts
-.incbin "build/rom.nes", $5D69, $22A7
+; --- Hand asm: bank1 $9D59 routines ($9D59-$9E09).
+; $9D59 head/table bytes (read via $9D59,x/$9D5C,x/$9D5F,x below):
+        .byte $10, $12, $14, $00, $02, $11, $0D, $F0, $FB, $F3, $10, $05, $A9, $F6, $D0, $02, $A9, $F5, $8D, $E6, $95
+; $9D6E:
+        lda #$00
+        sta $0D
+        lda $02
+        sta $D9
+        lda $A8,x
+        and #$04
+        beq b9d91
+        lda $71,x
+        beq b9d91
+        clc
+        adc #$08
+        tay
+        lda #$08
+        cpy #$11
+        bcc b9d8b
+        lsr a
+b9d8b:
+        and $12
+        bne b9d91
+        inc $0D
+b9d91:
+        ldy $81,x
+        dey
+        sty $0E
+        ldy $91,x
+        ldx #$16
+        lda $0D
+        bne b9da0
+        ldx #$1A
+b9da0:
+        jsr $F1F4
+        jsr $F1F4
+        lda $C9
+        bne b9dee
+        ldx $0E
+        bmi b9dee
+        bne b9dbc
+        lda $02
+        eor #$03
+        sta $02
+        lda $03
+        ora #$80
+        sta $03
+b9dbc:
+        lda $9D59,x
+        tax
+        jsr $F0D7
+        lda $2A,x
+        ldx $0E
+        clc
+        adc $9D5C,x
+        sta $01F8,y
+        sta $01FC,y
+        lda $D9
+        lsr a
+        bcc b9ddb
+        txa
+        clc
+        adc #$03
+        tax
+b9ddb:
+        lda $9D5F,x
+        pha
+        clc
+        adc $01FB,y
+        sta $01FB,y
+        pla
+        clc
+        adc $01FF,y
+        sta $01FF,y
+b9dee:
+        ldx $10
+        rts
+; $9DF1:
+        lda #$3C
+        jmp $F0CC
+; $9DF6:
+        lda #$44
+        jmp $F0CC
+; $9DFB:
+        lda $057E,x
+        ldx #$40
+        cmp #$02
+        bmi b9e06
+        inx
+        inx
+b9e06:
+        jmp $F0D7
+; $9E09 shared rts:
+        rts
+.incbin "build/rom.nes", $5E1A, $21F6
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
