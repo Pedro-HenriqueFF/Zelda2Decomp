@@ -1474,5 +1474,151 @@ g9b81:
         lda #$00
         sta $81,x
         jmp $9B96
-.incbin "build/rom.nes", $9B98, $2478
+; --- Hand asm: bank2 $9B88 routines ($9B88-$9C89).
+; $9B88 table bytes:
+        .byte $3F, $1F, $3F
+; $9B8B:
+g9b8b:
+        php
+        sed
+        clc
+        clc
+        rti
+; $9B90:
+        jsr $EF11
+        jsr $9CBE
+; $9B96:
+        ldy $A1,x
+        lda $9B73,y
+        sta $05E4
+        asl a
+        sta $05E5
+        lda $F5
+        and #$40
+        beq g9bb4
+        lda $051B,x
+        and #$03
+        beq g9bb4
+        lda $17
+        sta $0444,x
+g9bb4:
+        jsr $E617
+        jsr $EA32
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $1A,x
+        cmp #$02
+        bcc g9bcb
+        jmp $DD3D
+; $9BCB:
+g9bcb:
+        lda $C9
+        and #$FC
+        beq g9bdd
+        lda $A8,x
+        and #$0F
+        sta $A8,x
+        jsr $DE6C
+        jmp $9BE6
+g9bdd:
+        jsr $E48B
+        jsr $E677
+        jsr $E4D9
+g9be6:
+        jsr $D6C1
+        jsr $DEBE
+        lda $A8,x
+        and #$04
+        beq g9bf5
+        jsr $DAC1
+g9bf5:
+        jsr $9D13
+        jsr $DC91
+        lda $0F
+        clc
+        adc $05E4
+        cmp $05E5
+        bcc g9c1c
+        lda $0F
+        clc
+        adc #$50
+        cmp #$A0
+        bcs g9c15
+        jsr $9C1C
+        jsr $DC91
+g9c15:
+        lda $9B8B,y
+        asl a
+        sta $71,x
+        rts
+; $9C1C:
+g9c1c:
+        lda $81,x
+        bne g9c66
+        lda $0479
+        beq g9c34
+        ldy #$01
+        lda $29
+        adc #$0A
+        cmp $2A,x
+        bcc g9c30
+        dey
+g9c30:
+        tya
+        sta $0444,x
+g9c34:
+        inc $AF,x
+        ldy $A1,x
+        lda $9B6E,y
+        and $AF,x
+        bne g9c66
+        lda $051B,x
+        and #$03
+        bne g9c4a
+        lda #$C0
+        sta $AF,x
+g9c4a:
+        ldy #$01
+        lda $A1,x
+        cmp #$1B
+        bne g9c5f
+        lda $051B,x
+        lsr a
+        bcs g9c5c
+        lda $17
+        bne g9c5f
+g9c5c:
+        iny
+        iny
+        iny
+g9c5f:
+        sty $81,x
+        lda #$18
+        sta $0504,x
+g9c66:
+        lda #$00
+        sta $71,x
+        lda $A7
+        and #$03
+        .byte $D0, $19
+        lda $0742
+        beq g9c70
+        lda $70
+        bne g9c84
+g9c70:
+        ldy #$04
+        lda $12
+        and #$40
+        bne g9c86
+        ldy #$FC
+g9c86:
+        tya
+g9c84:
+        sta $71,x
+        asl a
+        ror $71,x
+        rts
+.incbin "build/rom.nes", $9C9A, $2376
 

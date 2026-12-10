@@ -157,6 +157,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
 | bank2 `$97F3` routines | $97F3/$9805/$98BA/$98C7 routine cluster (HAND ASM, $97F3-$990D). Gate A PASS. |
 | bank2 `$990E` routines | $9910/$9950/$9960/$9987 routine cluster (HAND ASM, $990E-$99D1). Gate A PASS. |
+| bank2 `$9B88` routines | $9B8B/$9B96/$9BCB/$9C1C/$9C66 routines (HAND ASM, $9B88-$9C89). Gate A PASS. |
 | bank2 `$99D2` routines | $99D2-$9AF0 routine cluster (HAND ASM, $99D2-$9B08). Gate A PASS. |
 | bank2 `$9B09` routines | $9B09/$9B24/$9B3F/$9B56 routines (HAND ASM, $9B09-$9B87). Gate A PASS. |
 | bank2 `$9610` routines | $9610/$961B bodies + $9627/$9632/$9648 variants + $967E sprite routine (HAND ASM, $95AE-$96B2). Gate A PASS. |
