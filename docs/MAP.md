@@ -42,6 +42,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
 | bank0 `$A0F1` routines | Gate/init routines (HAND ASM, $A0F1-$A26A): $0487/$0525 gates, $A144 writes, $A19B init, $A1DD scan/writes. Gate A PASS. |
 | bank0 `$A26B` routines | Tile-pack routines (HAND ASM, $A26B-$A328): $9AA8 ptr loops via $A2D4, $A301 call chain, $A31B/$A325 tails. Gate A PASS. |
+| bank0 `$A89E` padding/data | Padding + data (HAND ASM, $A89E-$AA07): 226B $FF run + 136B pattern data; code resumes $AA08. Gate A PASS. |
 | bank0 `$A82A` routines | PPU fill routines (HAND ASM, $A82A-$A89D): $073D/$D385 call + data, $D24C tail, $A867 PPU fill loops. Gate A PASS. |
 | bank0 `$A7A1` routine | PPU/fill routine (HAND ASM, $A7A1-$A829): data head, $2002 waits/writes, abs $0012 gate, fill loops. Gate A PASS. |
 | bank0 `$A6BA` routines | Tables + state machine (HAND ASM, $A6BA-$A7A0): indexed tables, $A6D4 loop, $A6DD $041A,x state compares/writes. Gate A PASS. |
