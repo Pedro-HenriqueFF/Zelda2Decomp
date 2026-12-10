@@ -87,7 +87,75 @@ with these adaptations:
 exactly as documented for Linux, including the FCEUX oracle. Pure
 Windows trades the oracle script for native tooling.
 
-## 5. Troubleshooting
+## 5. Installing OpenCode
+
+OpenCode is the agent harness this project is developed with. Install
+it **in the same environment where you run the toolchain** (WSL distro
+or native Windows) — not both.
+
+### Recommended: WSL2 (Windows)
+
+```powershell
+# PowerShell (admin), once:
+wsl --install        # reboot, then create your Linux user in Ubuntu
+```
+
+```bash
+# Inside Ubuntu (WSL terminal):
+curl -fsSL https://opencode.ai/install | bash
+opencode --version   # verify
+```
+
+Then clone **inside the WSL filesystem** (faster builds, working file
+watching; avoid `/mnt/c/...`):
+
+```bash
+cd ~
+git clone <your-remote-url> Zelda2Decomp
+cd Zelda2Decomp
+opencode             # first run: /connect to add your provider
+```
+
+### Native Windows / macOS / Linux alternatives
+
+- Windows: `choco install opencode`, `scoop install opencode`, or
+  `npm install -g opencode-ai` (needs Node 18+); also distributed as a
+  desktop app and standalone binaries on GitHub Releases.
+- macOS/Linux: the same curl script above, or
+  `brew install anomalyco/tap/opencode`.
+
+The repo root `AGENTS.md` is the agent's standing instruction set —
+no `/init` needed; a fresh session reads it automatically. This
+project's workflow then works identically on Linux, WSL2, and
+(adaptations per section 4) native Windows.
+
+## 6. Starting a new session (starter prompt)
+
+Paste this as the first message in a fresh OpenCode session in the
+repo root:
+
+```text
+You are continuing the Zelda II decomp → native Rust port in this repo.
+First read AGENTS.md and docs/STATUS.md (queue + limitations), check
+`git log --oneline -5` and `git status`, then run the baseline:
+`python3 tools/check_asm_slice.py`, `make -C asm check`,
+`cargo test --workspace`. All must pass — the ROM must sit at the repo
+root (see docs/SETUP.md §2; SHA256 ad8c0fbc…680c) and a working ca65
+must be on PATH or in tools/cc65. If baseline fails on a missing ROM
+or toolchain, stop and report exactly what is missing instead of
+working around it. Then take the first unfinished queue item in
+STATUS.md "Next units" (skip items documented blocked, e.g. the
+screen39 bird encounter; Q4 bank3 asm is the standing next unit),
+execute exactly one smallest verified unit, prove it with Gate A
+(byte-identical rebuild) and/or golden traces (zero tolerance for
+diffs), update docs/STATUS.md + docs/MAP.md in the same commit (run
+tools/sync_status.py first), commit per verified unit, and end with:
+unit done, evidence (addrs/trace ids), coverage change, next unit.
+Never commit *.nes or ROM-derived dumps; never regenerate a golden
+without a STATUS root-cause note.
+```
+
+## 7. Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
