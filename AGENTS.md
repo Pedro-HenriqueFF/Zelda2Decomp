@@ -34,10 +34,15 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 
 ## Autonomous loop ("continue" = next unit in STATUS.md; don't ask per routine)
 1. Read this file + STATUS + git log/status; run baseline checks above.
-2. Pick ONE smallest unverified unit (one routine/table/screen/mechanic, one session).
+2. Pick the first unfinished queue item in STATUS.md Next units (one
+   routine/table/screen/mechanic, one session). Cadence: at least 1
+   PORT/TRACE/DEBT unit per 3 ASM units — do not default to next address.
 3. Hypothesize from leads → verify vs ROM bytes/bank mapping → implement smallest increment.
 4. Prove gate A (asm) and/or B (traces) for that unit; zero tolerance for diffs.
-5. Update STATUS.md + MAP.md in the SAME commit as the code. Commit per verified unit.
+5. Update STATUS.md + MAP.md in the SAME commit as the code (run
+   `tools/sync_status.py` for numbers; hand-edit prose rows). If the unit
+   closes a Next/Limitations item, delete that phrase in the same commit.
+   Commit per verified unit.
 6. If blocked after 2 evidence-based hypotheses, log blocker+evidence in STATUS, move on.
    Ask the user only if the oracle is ambiguous, sources conflict irreconcilably, or scope must change.
 7. End with: unit done, evidence (addrs/trace ids), coverage change, next unit.

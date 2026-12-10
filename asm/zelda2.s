@@ -1957,6 +1957,7 @@ b9036:
 b9039:
         rts
 ; --- Hand asm: bank0 $903A data + $9045 routines ($903A-$918F).
+; DEBT: $903A-$9044 entry bytes kept as data pending entry analysis (see STATUS Overlap-debt)
         .byte $A5, $B5, $20, $85, $D3, $47, $90, $BF, $92, $8E, $91
 ; $9045:
         php
@@ -2754,11 +2755,13 @@ b9626:
         sta $14
 b962d:
         rts
+; DEBT: $962E-$9677 interleaved code/data kept as data pending entry analysis
         .byte $20, $4A, $01, $D1, $20, $62, $0B, $D1, $F4, $F9, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $F4, $FF, $20, $52, $01, $D1, $20, $6E, $10, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $F4, $D0, $D0, $D0, $D0, $CE, $D0, $D0, $D0, $FF, $00, $01, $03, $07, $0B
         .byte $13, $1F, $23, $00, $01, $02, $04, $08, $0D, $17, $23, $00, $00, $01, $03, $05
         .byte $09, $0F, $23, $C8, $F4, $E8, $D0, $B8, $88, $40
+; DEBT: fragment kept as data pending entry analysis
 ; --- Hand asm: bank0 $9678 fragment data ($9678-$971E).
         .byte $28, $64, $2C, $BC, $B0, $98, $AC, $70, $28, $32, $96, $90, $20, $DC, $C4, $A0
         .byte $28, $70, $6E, $20, $68, $AD, $76, $07, $38, $ED, $71, $07, $AD, $75, $07, $ED
@@ -3418,6 +3421,7 @@ b9d69:
         sty $2005
         lda $0524
         jsr $D385
+; DEBT: $9D7B-$9D90 interleaved fragment kept as data pending entry analysis
         .byte $99, $A1, $47, $A3, $CE, $9F, $6B, $A2, $F8, $A2, $7A, $9E, $8B, $A6, $F1, $A0
         .byte $6B, $A2, $D7, $A3, $38, $A3
 ; $9D91:
@@ -4872,6 +4876,7 @@ ba829:
 ; --- Hand asm: bank0 $A82A routines ($A82A-$A89D).
         lda $073D
         jsr $D385
+; DEBT: $A830-$A859 interleaved fragment kept as data pending entry analysis
         .byte $66, $D2, $5A, $A8, $69, $A8, $3F, $00, $20, $0F, $2C, $1C, $0C, $0F, $2C, $1C
         .byte $0C, $0F, $2C, $1C, $0C, $0F, $2C, $1C, $0C, $0F, $18, $36, $2A, $0F, $0F, $0F
         .byte $0F, $0F, $0F, $0F, $0F, $0F, $30, $0F, $0F, $FF

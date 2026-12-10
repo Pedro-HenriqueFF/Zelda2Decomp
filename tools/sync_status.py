@@ -160,12 +160,16 @@ def main() -> int:
         print("FAIL: coverage row not found")
         return 1
     t = re.sub(r"\| PRG decompiled to hand-written asm \|.*\|", new_row, t, count=1)
+    debt_n = asm.read_text().count("; DEBT:")
     table = [
         "<!-- BEGIN GENERATED COVERAGE (tools/sync_status.py) -->",
         "| Bank | Code | Data | Padding | Incbin | State |",
         "|---|---|---|---|---|---|",
     ] + [f"| PRG{b} | {c['code']} | {c['data']} | {c['padding']} | {c['incbin']} | {state} |"
-         for b, c, state in rows] + ["<!-- END GENERATED COVERAGE -->"]
+         for b, c, state in rows] + [
+        f"Overlap-debt regions marked `; DEBT:` in asm: {debt_n}",
+        "<!-- END GENERATED COVERAGE -->",
+    ]
     block = "\n".join(table)
     if "<!-- BEGIN GENERATED COVERAGE" in t:
         t = re.sub(r"<!-- BEGIN GENERATED COVERAGE.*?<!-- END GENERATED COVERAGE -->", block, t, count=1, flags=re.S)
@@ -173,6 +177,14 @@ def main() -> int:
         lines = t.splitlines()
         idx = next(i for i, l in enumerate(lines) if l.startswith("| Automated tests |"))
         t = "\n".join(lines[: idx + 1] + [""] + table + [""] + lines[idx + 1:]) + "\n"
+    complete = [f"bank{b}" for b, c, _s in rows if c["incbin"] == 0 or (b == 7 and c["incbin"] <= 256)]
+    inprog = [f"bank{b}" for b, c, _s in rows if 0 < c["code"] + c["data"] + c["padding"] and not (c["incbin"] == 0 or (b == 7 and c["incbin"] <= 256))]
+    item5 = (f"5. **Asm replacement** — banks {', '.join(complete) if complete else 'none'} COMPLETE; "
+             f"in progress: {', '.join(inprog) if inprog else 'none'}; remaining banks interleaved "
+             f"with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.")
+    t2 = re.sub(r"^5\. \*\*Asm replacement\*\*.*$", item5, t, count=1, flags=re.M)
+    if t2 != t:
+        t = t2
     status.write_text(t)
     print(f"sync_status: hand={hand_total} code={totals['code']} data={totals['data']} "
           f"padding={totals['padding']} incbin={totals['incbin']}")

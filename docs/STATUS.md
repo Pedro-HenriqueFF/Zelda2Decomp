@@ -42,6 +42,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG5 | 0 | 0 | 0 | 16384 | — |
 | PRG6 | 0 | 0 | 0 | 16384 | — |
 | PRG7 | 11817 | 3774 | 638 | 155 | $C07B-$FFDF |
+Overlap-debt regions marked `; DEBT:` in asm: 5
 <!-- END GENERATED COVERAGE -->
 
 
@@ -299,12 +300,18 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    then asm replacement per-system. Gameplay entry found: letters + Select-
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
-5. **Asm replacement** — banks 7 (`$C000-$FFFF`) and 0 (`$8000-$BFFF`) COMPLETE; next banks 1-6 interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
-6. **Gate B / per-system decomp** (interleave with asm): `$C4CB` tail-constant
-   generalization (third-screen trace needed), palette mode>=3 variant,
-   `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447 transition phase-lag
-   root-cause, town-entry golden trace, overlap-debt burn-down (`$88B3` first),
-   then **APU state model**, towns/dungeons/bosses/endings.
+5. **Asm replacement** — banks bank0, bank7 COMPLETE; in progress: bank1; remaining banks interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
+6. **Queue** (first unfinished = next unit; at least 1 PORT/TRACE/DEBT unit per 3 ASM units):
+   - Q1 [ASM] bank1 $8264 cluster
+   - Q2 [TRACE] `search_inputs` harness (z2-nes example: per-screen greedy direction search)
+   - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization
+   - Q4 [ASM] bank1 next cluster
+   - Q5 [DEBT] `$903A` entry decode (xref-assisted; 5 debt regions marked in asm)
+   - Q6 [TRACE] town-entry golden via search harness
+7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
+   transition phase-lag root-cause, palette mode>=3 *verification trace*
+   (variant ported in chunk1, inactive in current goldens), **APU state
+   model**, towns/dungeons/bosses/endings.
 
 ## Blockers
 

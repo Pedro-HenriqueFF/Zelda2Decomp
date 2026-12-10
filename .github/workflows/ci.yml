@@ -1,0 +1,17 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      # Gate A and ROM-backed goldens need the copyrighted ROM file,
+      # which is not committed; those tests skip gracefully without it
+      # (see find_rom in crates/z2-nes/tests). Run `make verify-full`
+      # locally with a ROM present for the full gates.
+      - run: cargo test --workspace
