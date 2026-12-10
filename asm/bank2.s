@@ -1690,5 +1690,114 @@ g9d08:
         lda #$00
         sta $81,x
         rts
-.incbin "build/rom.nes", $9D1D, $22F3
+; --- Hand asm: bank2 $9D0D routines ($9D0D-$9DDD).
+; $9D0D pad bytes:
+        .byte $00, $00, $00, $00, $00, $00
+; $9D13:
+        lda $043E,x
+        beq g9d27
+        dec $043E,x
+        bpl g9d23
+        inc $043E,x
+        inc $043E,x
+g9d23:
+        sta $71,x
+        pla
+        pla
+g9d27:
+        jmp $9B39
+; $9D2A overlap/table bytes (read via adc $9D2D,x / adc $9D2F,x below):
+        .byte $08, $FC, $FC, $08, $F0, $F3, $FA, $06
+; $9D33:
+        lda $03
+        ora #$20
+        sta $03
+        ldx #$2C
+        jsr $F0D7
+        lda $C9
+        bne g9da9
+        lda $81,x
+        beq g9da9
+        tax
+        lda #$23
+        sta $0201,y
+        lda $00
+        adc $9D2D,x
+        sta $0200,y
+        lda $01FA,y
+        cpx #$02
+        bne g9d5c
+        eor #$C0
+g9d5c:
+        sta $0202,y
+        sta $0206,y
+        lda $02
+        lsr a
+        bne g9d69
+        inx
+        inx
+g9d69:
+        stx $0E
+        sty $0F
+        lda $9D29,x
+        cpx #$01
+        beq g9d78
+        cpx #$03
+        bne g9d81
+g9d78:
+        ldx $10
+        ldy $0444,x
+        cpy #$07
+        bcs g9d82
+g9d81:
+        asl a
+g9d82:
+        clc
+        adc $01
+        ldy $0F
+        sta $0203,y
+        lda $0E
+        and #$01
+        beq g9da9
+        ldx $02
+        lda $0203,y
+        clc
+        adc $9D2F,x
+        sta $0207,y
+        lda #$AE
+        sta $0205,y
+        lda $0200,y
+        sbc #$03
+        sta $0204,y
+g9da9:
+        ldx $10
+        rts
+; $9DB7:
+        ldx #$00
+        lda $6E31
+        cmp #$89
+        bne g9db7
+        ldx #$04
+g9db7:
+        jsr $F1F4
+        jsr $F0D7
+        lda $AF,x
+        bpl g9dc3
+        eor #$FF
+g9dc3:
+        sta $00
+        lda $01F0,y
+        cmp #$F0
+        bcs g9dd1
+        adc $00
+        sta $01F0,y
+g9dd1:
+        lda $01F4,y
+        cmp #$F0
+        bcs g9ddd
+        adc $00
+        sta $01F4,y
+g9ddd:
+        rts
+.incbin "build/rom.nes", $9DEE, $2222
 
