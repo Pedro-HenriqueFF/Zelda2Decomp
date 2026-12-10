@@ -5828,7 +5828,64 @@ b96d3:
         sta $87,x
 b96ea:
         rts
-.incbin "build/rom.nes", $56FB, $2915
+; --- Hand asm: bank1 $96EB/$96FF/$970D/$9718 routines ($96EB-$9754).
+; $96EB:
+        ldy #$02
+        lda $77,x
+        bmi b96f2
+        dey
+b96f2:
+        tya
+        cmp $66,x
+        beq b96ea
+        pla
+        pla
+        inc $0584,x
+        inc $0584,x
+; $96FF:
+        jsr $DED4
+        lda $CA
+        and #$FC
+        beq b970d
+        lda #$00
+        sta $87,x
+        rts
+b970d:
+        jsr $9718
+        jsr $E48A
+        jmp $E3B9
+        .byte $40, $00
+; $9718:
+        lda $87,x
+        pha
+        asl a
+        tay
+        lda $6EC0,y
+        sta $0E
+        lda $6EC1,y
+        sta $0F
+        ldy $97,x
+        lda $30,x
+        sta $0200,y
+        sta $00
+        lda $CE
+        sta $01
+        sta $0203,y
+        pla
+        tay
+        lda $6EAD,y
+        pha
+        lda $6EB6,y
+        sta $03
+        ldy $66,x
+        sty $02
+        .byte $19, $15, $97
+        ldy $97,x
+        sta $0202,y
+        pla
+        sta $0201,y
+        jmp ($0E)
+.incbin "build/rom.nes", $5765, $28AB
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
