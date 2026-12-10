@@ -154,6 +154,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank2 `$8F9B` records | Final table-verified records $8F9B-$9004 (HAND ASM, $8F9B-$9018). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
+| bank2 `$9610` routines | $9610/$961B bodies + $9627/$9632/$9648 variants + $967E sprite routine (HAND ASM, $95AE-$96B2). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |

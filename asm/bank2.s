@@ -705,5 +705,103 @@ g939c:
         .byte $9D, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
 ; $95AD: type33 init body = rts (ported enemy_init_dispatch)
         rts
-.incbin "build/rom.nes", $95BE, $2A52
+; --- Hand asm: bank2 $95AE data + $9610 routines ($95AE-$96B2).
+        .byte $A8, $AA, $AE, $84, $CE, $CE, $27, $AE, $00, $01, $01, $02, $01, $03, $03, $03
+        .byte $02, $00, $00, $00, $BF, $96, $E1, $96, $D3, $96, $D3, $96, $BA, $96, $B3, $96
+        .byte $F3, $96, $D3, $96, $AD, $95, $D0, $D2, $D4, $D6, $D8, $DA, $D4, $D6, $01, $03
+        .byte $05, $03, $07, $07, $09, $09, $0B, $0D, $0B, $0F, $DE, $E0, $E2, $E4, $E6, $E8
+        .byte $EA, $EC, $F0, $F4, $F6, $F8, $F5, $F2, $FC, $FE, $11, $13, $15, $17, $11, $13
+        .byte $19, $1B, $1D, $13, $1F, $17, $1D, $13, $21, $1B, $23, $25, $F5, $27, $2B, $F5
+        .byte $29, $2B
+; $9610:
+        lda #$11
+        sta $AF,x
+        lda $4E,x
+        adc #$03
+        sta $4E,x
+        rts
+; $961B:
+        lda $2A,x
+        sta $05DD
+        clc
+        adc #$60
+        sta $05DC
+        rts
+; $9627:
+        lda $ED
+        ora #$40
+        sta $ED
+        bne g962f
+g962f:
+        lda #$00
+        sta $0584,x
+        jmp $9665
+; $9632:
+        ldy #$04
+        inc $044C,x
+        lda $044C,x
+        and #$10
+        beq g9645
+        ldy #$FC
+g9645:
+        sty $77,x
+        jmp $9665
+; $9648:
+        ldy #$02
+        lda $77,x
+        bmi g9651
+        dey
+g9651:
+        tya
+        cmp $66,x
+        beq g962f
+        inc $0584,x
+        bne g9662
+        jsr $EA1C
+        lda #$F3
+        bcs g9670
+g9662:
+        inc $0584,x
+g9665:
+        jsr $DED4
+        lda $CA
+        and #$FC
+        beq g9673
+        lda #$00
+g9670:
+        sta $87,x
+        rts
+; $9673:
+g9673:
+        jsr $967E
+        jsr $E48A
+        jmp $E3B9
+        .byte $40, $00
+; $967E:
+        lda $87,x
+        pha
+        asl a
+        tay
+        lda $6EC0,y
+        sta $0E
+        lda $6EC1,y
+        sta $0F
+        ldy $97,x
+        lda $30,x
+        sta $0200,y
+        lda $CE
+        sta $0203,y
+        pla
+        tay
+        lda $6EAD,y
+        pha
+        lda $6EB6,y
+        ldy $66,x
+        .byte $19, $7B, $96
+        ldy $97,x
+        sta $0202,y
+        pla
+        sta $0201,y
+        jmp ($0E)
+.incbin "build/rom.nes", $96C3, $294D
 
