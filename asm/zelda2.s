@@ -6548,7 +6548,24 @@ f2fa:
         .byte $0F, $00, $C0, $FF, $21, $00, $FC, $FF, $2F, $00, $F0, $FF, $0F, $00, $F0, $FF
         .byte $3F, $00, $80, $FF, $0F, $00, $60, $FF, $FF, $00, $00, $FE, $FF, $03, $00, $FC
         .byte $FF, $07, $00, $FE, $DD, $22, $40, $AD, $FD, $FF, $0B, $00, $D8, $DD, $22, $24
-.incbin "build/rom.nes", $1C010 + $3800, $0770
+; --- Hand asm: $F800 sprite data slice 6 ($F800-$F8FF).
+        .byte $D5, $6D, $55, $4A, $55, $6B, $A5, $B2, $54, $D5, $B5, $6C, $AB, $A9, $24, $55
+        .byte $95, $54, $4B, $AD, $4A, $55, $55, $AB, $56, $A9, $B2, $6A, $AD, $4A, $AD, $AA
+        .byte $56, $49, $A9, $6A, $2B, $4A, $55, $B5, $A6, $A5, $52, $75, $AD, $4A, $CA, $5A
+        .byte $AB, $2A, $69, $55, $B5, $2A, $A9, $AA, $56, $55, $2A, $55, $AD, $55, $A5, $AA
+        .byte $59, $95, $65, $95, $A9, $9A, $AA, $AA, $AA, $69, $AA, $A6, $AA, $6A, $D5, $2D
+        .byte $89, $52, $55, $B7, $2A, $A9, $94, $75, $6D, $A5, $48, $6A, $AD, $55, $A5, $54
+        .byte $A5, $DA, $FD, $17, $00, $88, $FE, $BF, $50, $20, $F0, $7F, $AB, $09, $82, $F5
+        .byte $B7, $8A, $40, $D5, $AA, $56, $49, $FB, $FF, $02, $00, $E0, $FF, $0F, $0B, $00
+        .byte $F7, $5F, $2F, $02, $D8, $2F, $B5, $0A, $60, $4B, $DA, $FF, $FF, $00, $00, $D0
+        .byte $FF, $AF, $02, $00, $FD, $FF, $07, $00, $D6, $E7, $95, $00, $52, $E1, $FF, $FF
+        .byte $03, $00, $C0, $FF, $FF, $01, $00, $FC, $FF, $0F, $00, $F0, $E3, $AB, $00, $A0
+        .byte $F6, $FF, $3F, $01, $00, $FC, $FF, $3F, $00, $00, $FF, $FF, $07, $00, $A0, $7F
+        .byte $07, $00, $FC, $FF, $FF, $00, $00, $FC, $FF, $0F, $00, $C0, $FF, $FF, $03, $00
+        .byte $00, $FF, $07, $C0, $FF, $FF, $0E, $00, $C0, $FF, $FF, $00, $00, $FC, $FF, $3F
+        .byte $00, $00, $F8, $3F, $00, $FC, $FF, $F7, $00, $00, $FF, $FF, $03, $00, $E0, $FF
+        .byte $FF, $02, $00, $C0, $FF, $02, $C0, $FF, $FF, $03, $00, $F0, $FF, $3F, $00, $00
+.incbin "build/rom.nes", $1C010 + $3900, $0670
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
