@@ -177,6 +177,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$9CA1` routine + blob + FF | $9CA1 routine, $9CC2 record blob, $FF run to $9FFF (HAND ASM, $9CA1-$9FFF). Gate A PASS. |
 | bank4 `$8000` opening | Data + $80EE/$812F $D385 dispatchers + $816A routine (HAND ASM, $8000-$817A). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
+| bank6 `$8000` opening | APU-init routine + $8017 tables + $810F helpers (HAND ASM, $8000-$8159). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
