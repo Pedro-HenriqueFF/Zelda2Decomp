@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 27859 / 131072 bytes (21.25%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$B83F in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 28115 / 131072 bytes (21.45%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$B93F in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -135,6 +135,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank0 $B540 FF padding slice 12 ($B540-$B63F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
 | Asm: bank0 $B640 FF padding slice 13 ($B640-$B73F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
 | Asm: bank0 $B740 FF padding slice 14 ($B740-$B83F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
+| Asm: bank0 $B840 FF padding slice 15 ($B840-$B93F) | done | Hand ca65 asm (256 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
