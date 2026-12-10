@@ -2276,7 +2276,72 @@ b9296:
         adc #$07
         sta $0301
         rts
-.incbin "build/rom.nes", $12B9, $2D57
+; --- Hand asm: bank0 $92A9 tables + $92BF routine ($92A9-$9340).
+        .byte $F0, $10, $18, $E8, $FF, $00, $18, $E8, $FF, $00, $18, $E8, $00, $00, $FF, $18
+        .byte $18, $18, $FF, $E8, $E8, $E8
+; $92BF:
+        ldx #$00
+        .byte $8E, $14, $00
+        lda $070E
+        beq b92e9
+        inc $070E
+        lda $070E
+        cmp #$38
+        bcs b92e1
+        inc $29
+        lda #$20
+        sta $0752
+        lda #$06
+        sta $80
+        jmp $EBF0
+b92e1:
+        inc $075B
+        lda #$16
+        jmp $E187
+b92e9:
+        lda $DE
+        bne b9340
+        lda $0752
+        ora $0753
+        sta $0753
+        .byte $AD, $13, $00
+        .byte $F0, $46
+        lda #$00
+        sta $70
+        lda #$02
+        sta $EF
+        lda $F7
+        and #$0C
+        sta $0743
+        lda $F7
+        and #$0F
+        beq b9340
+        tay
+        and $05E7
+        bne b9340
+        lda $F7
+        and #$03
+        beq b931e
+        sta $5F
+b931e:
+        lda $92AA,y
+        sta $70
+        lda $92B4,y
+        sta $057D
+        jsr $E070
+        lda $A7
+        ldy $29
+        cpy #$18
+        bcs b9336
+        ora #$08
+b9336:
+        and $F7
+        bne b9340
+        jsr $9610
+        jmp $D20A
+b9340:
+        rts
+.incbin "build/rom.nes", $1351, $2CBF
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
