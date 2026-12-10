@@ -104,6 +104,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank0 `$8332` slot updater | Slot loop (HAND ASM, $8332-$841A): integrate/OAM writes, tile select tables, hit window via $870F, cull/dex loop. Gate A PASS. |
 | bank0 `$8229`/`$8284` | Tables + tile spawn (HAND ASM, $8229-$8331): overlapping indexed tables, $8284 $DFEF probe/match, $82B0 setup, $82ED slot scan/spawn writes. Gate A PASS. |
 | bank0 `$8140` routines | Stage/probe routines (HAND ASM, $8140-$8228): $8149 $DF01/$DF3F unpack, $81B1/$81F6/$8206 probe chain via $81AC/$81AE/$8204 tables, $8222 gate. Gate A PASS. |
+| bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
 | bank7 `$FE00`/`$FED0` | Final tail (HAND ASM, $FE00-$FF6F): data + $FE87 timer copy, $FED0 x13 accumulator loop, $FF padding — **bank7 complete**. Gate A PASS. |
