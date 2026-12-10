@@ -67,7 +67,126 @@ b8124:
         sta $025C
 b813f:
         rts
-.incbin "build/rom.nes", $150, $3EC0
+; --- Hand asm: bank0 $8140 routines ($8140-$8228).
+        lda #$05
+        sta $0725
+        inc $073D
+        rts
+; $8149:
+        lda #$0F
+        jsr $BF9D
+        lda #$10
+        jsr $BFB1
+        jsr $E01B
+        lda #$FC
+        sta $81
+        lda #$04
+        sta $0562
+        lda $74
+        sec
+        sbc #$08
+        sta $76
+        lda $73
+        sec
+        sbc #$0B
+        sta $75
+        jsr $DF01
+        lda $73
+        sec
+        sbc #$07
+        jsr $DF3F
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $FC
+        lda $76
+        asl a
+        asl a
+        asl a
+        asl a
+        sta $FD
+        tya
+        asl a
+        and #$02
+        sta $0747
+        lda #$00
+        sta $7D
+        sta $7E
+        sta $074C
+        sta $70
+        sta $80
+        sta $0768
+        lda #$17
+        sta $71
+        lda #$0A
+        sta $0725
+        inc $0726
+        inc $0736
+b81ac:
+        rts
+        .byte $01, $FF, $40, $00
+; $81B1:
+        jsr $8222
+        jsr $81F6
+        beq b81e5
+        cmp #$F0
+        bcs b81e5
+b81bd:
+        jsr $8728
+        lda #$45
+        sta $0201
+        lda #$47
+        sta $0205
+        ldy $07A9
+        lda $81AE,y
+        sta $0202
+        sta $0206
+        cpy #$01
+        bne b81e4
+        lda #$47
+        sta $0201
+        lda #$45
+        sta $0205
+b81e4:
+        rts
+b81e5:
+        inc $0726
+        lda #$06
+        sta $0768
+        lda #$06
+        sta $0736
+        sta $07AA
+        rts
+; $81F6:
+        ldy $07A9
+        sty $0562
+        lda $81
+        clc
+        adc $81AC,y
+        sta $81
+b8204:
+        rts
+        .byte $80
+        sei
+        inc $80
+        jsr $81F6
+        jsr $81BD
+        jsr $8222
+        ldy $07A9
+        ldx $8204,y
+        cpx $80
+        bne b8221
+        lda #$05
+        sta $0736
+b8221:
+        rts
+; $8222:
+        lda $12
+        and #$0F
+        bne b8221
+        rts
+.incbin "build/rom.nes", $239, $3DD7
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
