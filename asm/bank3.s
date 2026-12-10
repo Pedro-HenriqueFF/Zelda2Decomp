@@ -831,5 +831,94 @@ h9868:  jsr $E8EB
 h9870:  lda $05B7,x
         bne h983c
         jmp $99B0
-.incbin "build/rom.nes", $D888, $2788
+; --- Hand asm: bank3 $9878 routines + $9922 death-stream data ($9878-$9945).
+; $9878 update (jsr $9A9B/$99B9/$9A8A, $AF,x!=0 -> $98BC bands; $A1,x cmp #$0A/#$19/#$21
+; gates -> jsr $EA32, $D9 cmp #$8B -> $989F $DC/$DD -> $058D/$0593,x, $4E,x+$9780,y ->
+; $0599,x), rts $98BB; $98BC inc-band dispatch (cmp #$10/#$20 -> jmp $9946/$994A,
+; #$40 -> jsr $98F9 + ($00),y #$54, #$70 -> jmp $9946, #$7E -> jsr $994E/$975D +
+; $05BD,x=$FF fallthrough -> jsr $DD3D), $98F9 ptr-write helper ($058D/$0593,x -> ($00),y
+; #$53 at $B0), $990A ($AF,x in $20-$3F & $0F==7 -> $2A,x-4, jmp $9A68), rts $9921;
+; $9922-$9945 death-stream data (read via $9922,x/$9934,x by $9950 loop).
+        jsr $9A9B
+        jsr $99B9
+        jsr $9A8A
+        lda $AF,x
+        bne h98bc
+        jsr $9A68
+        lda $A1,x
+        cmp #$0A
+        bcc h98bb
+        cmp #$19
+        bcc h9896
+        cmp #$21
+        bcc h98bb
+h9896:  jsr $EA32
+        lda $D9
+        cmp #$8B
+        bne h98bb
+h989f:  inc $AF,x
+        lda $DC
+        sta $058D,x
+        lda $DD
+        sta $0593,x
+        ldy $60,x
+        lda $4E,x
+        clc
+        adc $9780,y
+        sta $0599,x
+        lda $3C,x
+        sta $059F,x
+h98bb:  rts
+h98bc:  inc $AF,x
+        cmp #$10
+        bne h98c5
+        jmp $9946
+h98c5:  cmp #$20
+        bne h98cc
+        jmp $994A
+h98cc:  cmp #$40
+        bne h98d8
+        jsr $98F9
+        lda #$54
+        sta ($00),y
+        rts
+h98d8:  cmp #$70
+        bne h98df
+        jmp $9946
+h98df:  cmp #$7E
+        bne h990a
+        jsr $994E
+        lda $A1,x
+        cmp #$17
+        bcc h98f6
+        jsr $975D
+        lda #$FF
+        sta $05BD,x
+        bne h98f9
+h98f6:  jsr $DD3D
+h98f9:  lda $058D,x
+        sta $00
+        lda $0593,x
+        sta $01
+        ldy #$B0
+        lda #$53
+        sta ($00),y
+        rts
+h990a:  cmp #$20
+        bcc h9921
+        cmp #$40
+        bcs h9921
+        and #$0F
+        cmp #$07
+        bne h991e
+        lda $2A,x
+        sbc #$04
+        sta $2A,x
+h991e:  jmp $9A68
+h9921:  rts
+; $9922-$9945 death-stream data:
+        .byte $49, $FF, $FF, $FF, $FF, $47, $49, $FF, $FF, $FF, $FF, $47, $49, $40, $40, $41
+        .byte $40, $47, $4A, $40, $40, $41, $40, $48, $4A, $FF, $FF, $FF, $FF, $48, $4A, $40
+        .byte $40, $40, $40, $48
+.incbin "build/rom.nes", $D956, $26BA
 
