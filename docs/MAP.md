@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank7 `$E469`/`$E4D9` | Box setup + dispatch (HAND ASM, $E469-$E555): $87/$6D17 box setup, $E48A scan ($E4BC params), $E4D9 dispatch ($E942/$E975/$E9F9, $A8 bit4, $E538 $E771 path). Gate A PASS. |
 | bank7 `$E36A`/`$E371`/`$E3B9` | Knockback + collision dispatch (HAND ASM, $E36A-$E468): $E36A tables, $E371/$E399 facing ($DC91), $E3B9 dispatch ($E469/$E9D8/$E9F9), $E413/$E431 via $E42E,y table, $E442 tail. Gate A PASS. |
 | bank7 `$E292`/`$E2F4` | Allocator + damage (HAND ASM, $E292-$E369): $041A slot scan -> $042E/$0433/$0438 mirrors; $E2F4 damage resolution ($6DD5/$6DF9 gates, $E2AE dmg table overlapping allocator rts). Gate A PASS. |
 | bank7 `$E19E`/`$E1B8`/`$E1E6` | Timer check + clamp (HAND ASM, $E19E-$E291): $13/$29/$19 gate -> inc $0736, $E1B8 probe loop, $E1E6 $0480 clamp vs $5D/$4B mirrors. Gate A PASS. |
