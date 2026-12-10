@@ -5492,6 +5492,7 @@ eb20:
         .byte $EC, $0C, $08, $01, $02, $03, $04, $03
         .byte $02, $01, $00
 ; $EBB8:
+ebb8:
         lda $C8
         and #$06
         bne ebef
@@ -5523,7 +5524,215 @@ ebec:
         sty $020A
 ebef:
         rts
-.incbin "build/rom.nes", $1C010 + $2BF0, $1380
+; --- Hand asm: $EBF0 OAM/sprite updater ($EBF0-$ED76).
+        lda $048D
+        bne ebef
+        ldx #$00
+        stx $11
+        lda #$08
+        sta $90
+        ldy #$00
+        jsr $F27D
+        ldx $11
+        lda $29,x
+        cpx #$00
+        bne ec17
+        ldy $0479
+        beq ec17
+        ldy $80,x
+        cpy #$06
+        bne ec17
+        sbc #$04
+ec17:
+        sta $00
+        lda #$F8
+        sta $0480,x
+        lda $13
+        bne ebb8
+        lda $0752
+        beq ec40
+        lda $29
+        bpl ec40
+        lda $70
+        beq ec40
+        lda $12
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        and #$07
+        tay
+        lda $00
+        sec
+        sbc $EBB0,y
+        sta $00
+ec40:
+        ldy $90,x
+        lda $80,x
+        tax
+        lda $EB97,x
+        tax
+        lda $C8
+        and #$C0
+        bne ec62
+        lda $0752
+        pha
+        lda $070E
+        bne ec5b
+        sta $0752
+ec5b:
+        jsr $ED7A
+        pla
+        sta $0752
+ec62:
+        lda $C8
+        and #$30
+        bne ec6b
+        jsr $ED7A
+ec6b:
+        ldy #$14
+ec6d:
+        lda $0209,y
+        cmp #$F5
+        bne ec79
+        lda #$F8
+        sta $0208,y
+ec79:
+        dey
+        dey
+        dey
+        dey
+        bpl ec6d
+        ldx $11
+        ldy $90,x
+        lda $0203,y
+        sta $15,x
+        lda $80,x
+        cmp #$0B
+        bne ec96
+        lda #$40
+        sta $020A,y
+        sta $0216,y
+ec96:
+        pha
+        lda $9F,x
+        tax
+        dex
+        pla
+        cmp #$05
+        bne ecd0
+        lda #$32
+        sta $0219,y
+        ldx $11
+        lda $29,x
+        sta $0218,y
+ecac:
+        lda $CC,x
+        pha
+        lda $9F,x
+        tax
+        pla
+        clc
+        adc #$0C
+        clc
+        adc $EBAB,x
+        sta $021B,y
+        php
+        dex
+        beq ecc5
+        pla
+        eor #$01
+        pha
+ecc5:
+        plp
+        bcc eccd
+        lda #$F8
+        sta $0218,y
+eccd:
+        jmp $ED67
+ecd0:
+        cmp #$07
+        bne ece6
+        lda #$54
+        sta $0219,y
+        ldx $11
+        lda $29,x
+        clc
+        adc #$10
+        sta $0218,y
+        jmp $ECAC
+ece6:
+        cmp #$08
+        bne ed02
+; $ECEA:
+        ldx $11
+        lda $15,x
+        ldy $9F,x
+        clc
+        adc $EBAD,y
+        sta $047E,x
+        ldy $90,x
+        lda $29,x
+        sec
+        sbc #$04
+        sta $0480,x
+        rts
+ed02:
+        ldx $11
+        lda $80,x
+        cmp #$09
+        bne ed1b
+        jsr $ECEA
+        clc
+        adc #$25
+        sta $0480,x
+        lda $CC,x
+        clc
+        adc #$10
+        sta $047E,x
+ed1b:
+        lda $80
+        cmp #$0C
+        bcc ed66
+        lda $049D
+        asl a
+        tay
+        lda $EE7F,y
+        sta $0221
+        lda $EE80,y
+        sta $0225
+        lda $29
+        sec
+        sbc #$10
+        sta $0220
+        sta $0224
+        lda $CC
+        clc
+        adc #$08
+        sta $0223
+        adc #$08
+        sta $0227
+        lda #$01
+        sta $0222
+        lda #$41
+        sta $0226
+        ldy $049D
+        cpy #$10
+        bcc ed66
+        lda $F0FC,y
+        sta $0222
+        ora #$40
+        sta $0226
+ed66:
+        rts
+ed67:
+        ldx $11
+        lda $0218,y
+        sta $0480,x
+        lda $021B,y
+        sta $047E,x
+        jmp $ED02
+.incbin "build/rom.nes", $1C010 + $2D78, $11F8
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
