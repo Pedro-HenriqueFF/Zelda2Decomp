@@ -1957,8 +1957,9 @@ b9036:
 b9039:
         rts
 ; --- Hand asm: bank0 $903A data + $9045 routines ($903A-$918F).
-; DEBT: $903A-$9044 entry bytes kept as data pending entry analysis (see STATUS Overlap-debt)
-        .byte $A5, $B5, $20, $85, $D3, $47, $90, $BF, $92, $8E, $91
+        lda $B5
+        jsr $D385
+        .byte $47, $90, $BF, $92, $8E, $91
 ; $9045:
         php
         cld
