@@ -26,6 +26,8 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `cargo test --workspace`
 - `cargo test -p z2-core --test golden_boot <name>`  # single port-golden test (boot_zero / start_file_select)
 - `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
+- `tools/check_asm_slice.py [--segment PRG0]`     # incbin arithmetic + listing-vs-ROM diff (run before Gate A on asm slices)
+- Tiered verification: asm-only commits need Gate A + checker + `cargo test --workspace` + `next_screen` golden; clippy/fmt only when Rust changes; full golden set + FCEUX cross-check per bank/system milestone.
 - `tools/oracle/run_cross_check.sh [frames] [start_frame]`  # z2-nes vs FCEUX oracle (local `tools/fceux/`; see STATUS)
 - `cargo run -p z2-nes --example record_golden -- <out.txt> <frames> <pulse_at|-1> [len]`  # re-record goldens (needs STATUS root-cause note)
 - Update this file in the same commit when commands/layout change.

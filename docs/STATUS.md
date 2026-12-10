@@ -1,33 +1,36 @@
 # STATUS — work ledger
 
-Last updated: Phase 0 (infrastructure). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: bank0 asm through $BA3F + ledger resync (see Coverage). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (skeleton: untouched regions `.incbin` the local ROM; 0 routines decompiled yet).
+  (bank 7 complete $C07B-$FF6F + $FF70 reset; bank 0 in progress $8000-$BA3F;
+  untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
+  run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
-  (docs/GOLDEN.md v2). `z2-core` vertical slice (boot → title → file select)
-  reproduces both recorded goldens (`boot_zero` 180f, `start_file_select` 360f)
-  frame-exactly. Work-RAM/CPU internals are not yet compared (per-system units).
-  **Oracle:** cross-checked vs FCEUX 2.6.5 (`tools/oracle/run_cross_check.sh`, 180 frames,
-  zero input, best lag −2 frames for boot phase): SRAM + logical nametables + palette
-  **MATCH**; framebuffer **99.7% pixels match** on title (only the sprite-0 split line 143 differs,
-  190px/frame — fetch-level timing residual, see Limitations); RAM matches except stack
-  page (power-on pattern), `$FF` shadow sampled at a different intra-frame phase, and
-  periodic 10-frame transients at the split. Mesen 2.1.1 `--testRunner` proved unreliable
-  on this machine (crashes/hangs) — FCEUX is the oracle; OAM has no FCEUX Lua readback (skipped).
+  (docs/GOLDEN.md v2). `z2-core` reproduces the recorded goldens frame-exactly:
+  `boot_zero` (180f), `start_file_select` (360f), `name_registration`, and
+  `next_screen` (2400f: spawn load + screen-39 transition + chained walk).
+  Work-RAM/CPU internals are compared only where wired (see unit rows).
+  **Oracle:** cross-checked vs FCEUX 2.6.5 (`tools/oracle/run_cross_check.sh`):
+  steady frames in covered windows are SRAM/NT/PAL-exact; known residuals are
+  the sprite-0 split line 143 (190px/frame), post-unpause rendering, and the
+  f1447 transition phase lag (see Limitations). Mesen 2.1.1 `--testRunner`
+  proved unreliable on this machine (crashes/hangs) — FCEUX is the oracle;
+  OAM has no FCEUX Lua readback (skipped).
 
 ## Coverage
 
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 28371 / 131072 bytes (21.65%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$BA3F in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 28371 / 131072 bytes (21.65%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$BA3F in `asm/zelda2.s`; Gate A PASS. Split (approx. by `.byte`/`.res` operand count): hand-decoded code ~17700B, tables/pattern data ~5632B, `$FF` padding ~5039B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
-| Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
+| Automated tests | 96 passing (z2-core 58: 53 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
 
 ## Completed units
 
@@ -239,6 +242,13 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
   ports of the original routines. Replace per-routine as asm/per-system units land;
   work-RAM is not part of the port observable digest until then.
+- **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
+  bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
+  are hand-kept as `.byte` rows pending entry analysis: bank0 `$88B3-$88E7`,
+  `$903A-$9044`, `$962E-$9677`, `$9678-$971E`, `$9D7B-$9D90`, `$A830-$A859`.
+  Gate A passes on these (bytes verified); semantics are NOT yet decoded.
+  da65 labels in overlap regions can be off by ±2 — verify branch targets
+  against ROM bytes, never against da65 label names alone.
 - APU: register writes logged + digested, but no synthesis/frame-counter state.
 - MMC1 SRAM-enable bit semantics unverified — bus currently always allows SRAM access.
 - Joypad 2 always reports no buttons. Open-bus behaviour unmodelled.
@@ -257,12 +267,15 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    then asm replacement per-system. Gameplay entry found: letters + Select-
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
-5. **Asm replacement** — bank 7 (`$C000-$FFFF`) COMPLETE; bank 0 (`$8000-$BFFF`) started ($8000-$813F done), proceeding sequentially under Gate A, then banks 1-6.
-   (112 bytes); NMI `$C07B` DONE (315 bytes incl. $C0D9-area stream
-   dispatch inline); next $C2E6 dispatch cluster + $D174/$D168 helpers towards $D2EC engine,
-   one routine at a time under Gate A.
-6. **APU state model**, then per-system decomp (main loop, overworld, combat, towns/dungeons,
-   items/spells, bosses, endings) guided by this ledger.
+5. **Asm replacement** — bank 7 (`$C000-$FFFF`) COMPLETE; bank 0 (`$8000-$BFFF`)
+   in progress ($8000-$BA3F done): finish the `$FF` run to `$BF6F` in larger
+   generated slices, hand-decode the `$BF70-$BFFF` tail, then banks 1-6
+   interleaved with Gate B work (item 6). One routine/table per session
+   under Gate A + `tools/check_asm_slice.py`.
+6. **Gate B / per-system decomp** (interleave with asm): `$C4CB` record
+   selection for other screens, palette mode>=3 variant, `$EEB2/$EC02/$CF30`
+   tails, live `$B6>=2` trace, f1447 transition phase-lag root-cause, town-entry
+   golden trace, then **APU state model**, towns/dungeons/bosses/endings.
 
 ## Blockers
 
