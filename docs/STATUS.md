@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 5666 / 131072 bytes (4.32%) | bank7 contiguous hand region $C07B-$E02C + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 5825 / 131072 bytes (4.44%) | bank7 contiguous hand region $C07B-$E19D + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -43,6 +43,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $DDC0 tables + $DE20/$DE3D/$DE6C cluster ($DDC0-$DEBD) | done | Hand ca65 asm (254 bytes): $DDC0/$DDDC tables + $FF padding, $DDEC $0414-indexed $0756/$0755 add chain, $DE20 spawn-child transform, $DE3D release check ($EA32/$F27D/$1A gate), $DE6C clamp checks -> $DD3D. Gate A PASS |
 | Asm: bank7 $DEBE wrappers + $DF01 unpack ($DEBE-$DF5D) | done | Hand ca65 asm (160 bytes): $DEBE/$DEC8/$DECE integrator wrappers, $DED4 slot+7 dual-integrate, $DEE7 stream-copy tail, $DF01 coordinate unpack ($75/$76 -> $0A/$77/$79/$7A/$7D/$7E), $DF3F divide-by-15, $DF4A/$DF56 store tails. Gate A PASS |
 | Asm: bank7 $DF5E tables + $DF79 search + dispatch stubs ($DF5E-$E02C) | done | Hand ca65 asm (207 bytes): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, $DFB9/$DFBD writeback paths, $DFD2/$DFD8/$DFEF/$DFF8/$E001/$E01B/$E024 bank-dispatch stubs. Gate A PASS |
+| Asm: bank7 $E030 anim-timer cluster ($E030-$E19D) | done | Hand ca65 asm (366 bytes): $E030 $29-based timer loop via $E070, $E04E 34B table, $E079 stage-check chain ($8520/$8521/$8522/$851F/$851A/$851C/$851B/$851D $03 compares), $E0E6/$E0FC paths, $E12B $5F/$13 coordinate pair via $E1BE, $E16F/$E179 state clears + $B6 rescan. Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
