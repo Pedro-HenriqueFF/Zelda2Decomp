@@ -711,5 +711,125 @@ h976b:  lda #$00
         lda #$90
         sta $05BD,x
         rts
-.incbin "build/rom.nes", $D791, $287F
+; --- Hand asm: bank3 $9781 routines ($9781-$9877).
+; $9781 bpl-overlap entry -> $9783 ($12&$80/$18 -> $81,x, $AF,x=0, jsr $9A9B/$9A8D,
+; $12&$3F gate -> jsr $DC91, jmp $99B9), $97A9 variant (jsr $9A9B/$9A8D, $C9/$05A5/$0F+$20
+; cmp #$40/$0479 gates -> stx $048B, jmp $9A33), $97CF inc $05C3,x entry + shared rts $97D3,
+; $97D4 main update (jsr $9A9B, $AF,x bands: =0 -> $983F $2A,x+$04 approach, >0 -> jmp $9878,
+; =$80 jsr $9A90 + $CC-$CD+$60 cmp #$C0 gate -> jsr $EA32/$989F, $4E,x-$9740,y -> jmp $9946;
+; inc path cmp #$90/#$A0/#$B0 -> jmp $994A/$9946/$994E), $983F $05BD,x bands (jsr $E8EB ->
+; $05BD,x=$E0; $71,x=0 jsr $9870 variant), $9870 tail (bne $983C / jmp $99B0).
+h9781:  bpl h9783
+h9783:  lda $12
+        and #$80
+        bne h9791
+        lda $12
+        and #$18
+        sta $81,x
+        lda #$00
+h9791:  sta $AF,x
+        jsr $9A9B
+        jsr $9A8D
+        lda $12
+        and #$3F
+        bne h97a2
+        jsr $DC91
+h97a2:  lda #$00
+        sta $AF,x
+        jmp $99B9
+        jsr $9A9B
+        jsr $9A8D
+        lda $C9
+        bne h97d3
+        jsr $DC91
+        lda $05A5,x
+        bne h97d3
+        lda $0F
+        adc #$20
+        cmp #$40
+        bcs h97d3
+        lda $A7
+        lda $0479
+        bne h97d3
+        stx $048B
+        jmp $9A33
+h97cf:  inc $05C3,x
+h97d3:  rts
+        jsr $9A9B
+        lda $AF,x
+        beq h983f
+        bpl h983c
+        cmp #$80
+        bne h9808
+        jsr $9A90
+        lda $C9
+        ora $05BD,x
+        bne h983b
+        lda $CC
+        sbc $CD
+        adc #$60
+        cmp #$C0
+        bcs h983b
+        jsr $EA32
+        jsr $989F
+        ldy $60,x
+        lda $4E,x
+        sec
+        sbc $9740,y
+        sta $4E,x
+        jmp $9946
+h9808:  inc $AF,x
+        cmp #$90
+        bcc h981b
+        lda $AF,x
+        pha
+        lda #$01
+        sta $AF,x
+        jsr $9A8A
+        pla
+        sta $AF,x
+h981b:  lda $AF,x
+        cmp #$90
+        bne h9824
+        jmp $994A
+h9824:  cmp #$A0
+        bne h982b
+        jmp $9946
+h982b:  cmp #$B0
+        bne h983b
+        lda #$00
+        sta $AF,x
+        lda #$90
+        sta $05BD,x
+        jmp $994E
+h983b:  rts
+h983c:  jmp $9878
+h983f:  lda $2A,x
+        cmp #$B0
+        bcs h9851
+        lda $12
+        and #$0F
+        bne h9851
+        lda $2A,x
+        adc #$04
+        sta $2A,x
+h9851:  lda $05BD,x
+        beq h9868
+        cmp #$40
+        bcs h9870
+        lda $71,x
+        pha
+        lda #$00
+        sta $71,x
+        jsr $9870
+        pla
+        sta $71,x
+        rts
+h9868:  jsr $E8EB
+        lda #$E0
+        sta $05BD,x
+h9870:  lda $05B7,x
+        bne h983c
+        jmp $99B0
+.incbin "build/rom.nes", $D888, $2788
 
