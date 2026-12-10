@@ -97,6 +97,11 @@ def listing_code_counts(asm: pathlib.Path):
             if src.startswith(".byte") or src.startswith(".res"):
                 in_incbin = False
                 span = n
+                if src.startswith(".byte"):
+                    # listing wraps long .byte emits (4 tokens/line);
+                    # span must come from the directive's operand count
+                    body = src[5:].split(";", 1)[0]
+                    span = sum(1 for v in body.split(",") if v.strip())
                 if src.startswith(".res"):
                     rm = re.search(r"\.res\s+(\$[0-9A-Fa-f]+|[0-9]+)", src)
                     if rm:

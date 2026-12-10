@@ -1,12 +1,12 @@
 # STATUS — work ledger
 
-Last updated: hand asm bank0 $8000-$BFFB; bank1 $8000-$BFFF; bank2 $8000-$861C; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$861E; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (hand ranges: bank0 $8000-$BFFB; bank1 $8000-$BFFF; bank2 $8000-$861C; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$861E; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 50562 / 131072 bytes (38.58%) | bank0 $8000-$BFFB; bank1 $8000-$BFFF; bank2 $8000-$861C; bank7 $C07B-$FFDF in `asm/zelda2.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~23992B, tables/pattern data ~13682B, `$FF` padding ~12888B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 50562 / 131072 bytes (38.58%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$861E; bank7 $C07B-$FFDF in `asm/zelda2.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~23992B, tables/pattern data ~13682B, `$FF` padding ~12888B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -36,7 +36,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 |---|---|---|---|---|---|
 | PRG0 | 8789 | 1839 | 5756 | 0 | complete |
 | PRG1 | 2830 | 7111 | 6441 | 0 | complete |
-| PRG2 | 556 | 958 | 53 | 14817 | $8000-$861C |
+| PRG2 | 556 | 958 | 53 | 14817 | $8000-$861E |
 | PRG3 | 0 | 0 | 0 | 16384 | — |
 | PRG4 | 0 | 0 | 0 | 16384 | — |
 | PRG5 | 0 | 0 | 0 | 16384 | — |
@@ -254,6 +254,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | PC-watch entry evidence (plan item 4 cont.) | done | Runner::set_pc_watch (bank-keyed fetch counts + first-hit frame, off by default) + example `pc_watch`: 2400f minimal walk shows bank0 `$9678-$971E` heavily executed (entries `$96A8` f593, `$968D` f627) while bank0 `$962E`/`$9D7B`/`$A830` never fetch (same-addr hits are bank1/bank6). Debt list + Q5 updated |
 | Tools: checker hardening (segment totals + jmp-label scan) | done | check_asm_slice.py: per-PRG-segment emitted-byte totals must equal 16384 (catches short incbins the byte-compare cannot see) + jmp/jsr-to-label scan (segment-VMA trap). Negative tests: shortened incbin -> "segment total $3FF0 != $4000"; jmp label -> flagged. Real tree PASS |
 | Tools: splice helpers promoted + mirror_diff (plan Phase 0.2/0.3/1.1) | done | tools/{ff_chunk,splice_records,transplant_block,mirror_diff}.py committed with asserted arithmetic; AGENTS: FF runs = single .res slices, per-bank label prefixes (PRG2 g, PRG3 h, PRG4 i, PRG5 j, PRG6 k), jmp/jsr literals only. mirror_diff bank2-vs-bank1: 9883/16384 near-identical (incl. $A0FC-$BFFF 7940B) |
+| Tools: sync listing-tail fix (plan 2.2) | done | sync_status .byte span now parsed from directive operand count (listing wraps emits at 4 tokens/line); generated ranges corrected bank0 $BFFB->$BFFF, bank2 $861C->$861E; totals unchanged |
 
 ## Limitations / unverified (do not build claims on these)
 
