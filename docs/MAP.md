@@ -41,6 +41,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
 | bank0 `$A0F1` routines | Gate/init routines (HAND ASM, $A0F1-$A26A): $0487/$0525 gates, $A144 writes, $A19B init, $A1DD scan/writes. Gate A PASS. |
+| bank0 `$A26B` routines | Tile-pack routines (HAND ASM, $A26B-$A328): $9AA8 ptr loops via $A2D4, $A301 call chain, $A31B/$A325 tails. Gate A PASS. |
 | bank0 `$9FBD` routines | Min-tracking/fill routines (HAND ASM, $9FBD-$A0F0): $A088 wrapper, $9FC9 ptr/copy loops, $A056/$A0CE min loops. Gate A PASS. |
 | bank0 `$9E82` routines | Counter/stream routines (HAND ASM, $9E82-$9FBC): $074E loop, $9ECA stream/coordinate writes, $9F34 gates, $9F87 fill loops. Gate A PASS. |
 | bank0 `$9DCD` routine | Routine + data (HAND ASM, $9DCD-$9E81): $9DB0 call, $0524 compares, $0744/$F7 gates, pattern data. Gate A PASS. |
