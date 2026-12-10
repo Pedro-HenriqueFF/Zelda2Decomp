@@ -192,7 +192,7 @@ def main() -> int:
                f"(hand ranges: {ranges_str}; untouched regions `.incbin` the local ROM)", t, count=1, flags=re.S)
     new_row = (
         f"| PRG decompiled to hand-written asm | {hand_total} / 131072 bytes ({pct:.2f}%) | "
-        f"{ranges_str} in `asm/zelda2.s`; Gate A PASS. Split (listing/source-classified): "
+        f"{ranges_str} in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): "
         f"hand-decoded code ~{totals['code']}B, tables/pattern data ~{totals['data']}B, "
         f"`$FF` padding ~{totals['padding']}B — padding/data inflate the headline %; track code separately |"
     )

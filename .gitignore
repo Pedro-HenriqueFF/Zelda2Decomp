@@ -1,5 +1,6 @@
 # Original ROM and derived dumps — never commit (local reference only)
 *.nes
+*:Zone.Identifier
 *.sav
 *.state
 *.sram
@@ -10,5 +11,6 @@ tools/fceux/
 build/
 asm/build/
 target/
+__pycache__/
 .DS_Store
 *.pdb

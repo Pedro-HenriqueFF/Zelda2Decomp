@@ -52,6 +52,8 @@ cd Zelda2Decomp
 make -C asm check          # GATE A PASS (byte-identical rebuild)
 cargo test --workspace     # 98 passing
 make verify-fast           # checker + Gate A + tests + next_screen golden
+git config core.hooksPath .githooks   # optional: checker+Gate A on every commit
+python3 -m unittest discover -s tools -p 'test_*.py'   # asm-tooling negative tests
 ```
 
 `asm/build/rom.nes` is auto-copied from the root ROM by the Makefile;

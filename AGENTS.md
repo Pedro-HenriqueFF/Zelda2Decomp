@@ -30,6 +30,8 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `cargo test -p z2-core --test golden_boot <name>`  # single port-golden test (boot_zero / start_file_select)
 - `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
 - `tools/check_asm_slice.py [--segment PRG0]`     # incbin arithmetic + listing-vs-ROM diff + segment totals + jmp-label scan (run before Gate A on asm slices)
+- `python3 -m unittest discover -s tools -p 'test_*.py'`  # tooling negative tests (checker/ff_chunk regression net)
+- `git config core.hooksPath .githooks`           # once per clone: checker+Gate A pre-commit hook (.githooks/pre-commit)
 - `tools/ff_chunk.py <start_hex> <len_hex> <old_incbin_line> [base_hex]`  # $FF run slice (.res) with asserted arithmetic
 - `tools/splice_records.py <start_hex> <end_hex> <old_incbin_line> [tag] [bank]`  # .byte-row record slices from ROM
 - `tools/transplant_block.py <header_substr> <old_incbin_line> <resume_hex> <label_prefix> [OLD>NEW ...]`  # mirror-bank block transplant (bounded extraction)

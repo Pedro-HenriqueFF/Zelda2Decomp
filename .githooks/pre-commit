@@ -1,0 +1,14 @@
+#!/bin/sh
+# Pre-commit Gate A enforcement for this repo.
+# Enable once per clone:  git config core.hooksPath .githooks
+# Bypass (rare, documented in the commit):  git commit --no-verify
+set -e
+cd "$(git rev-parse --show-toplevel)"
+if ! ls ./*.nes >/dev/null 2>&1; then
+    echo "pre-commit: no ROM (*.nes) at repo root - Gate A cannot run." >&2
+    echo "Place the ROM per docs/SETUP.md section 2, or commit with --no-verify." >&2
+    exit 1
+fi
+python3 tools/check_asm_slice.py
+make -C asm check >/dev/null
+echo "pre-commit: checker + Gate A PASS"
