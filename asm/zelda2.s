@@ -6289,7 +6289,108 @@ f1ad:
         ldx #$1A
         jsr $F216
         jmp $F0C6
-.incbin "build/rom.nes", $1C010 + $31B5, $0DBB
+; --- Hand asm: $F1B5 attr helper + $F1D7 cull + $F1F4 builder ($F1B5-$F26B).
+        ora $03
+        sty $09
+        stx $08
+        ldx $10
+        ldy $040E,x
+        beq f1cc
+        and #$FC
+        sta $04
+        tya
+        lsr a
+        and #$03
+        ora $04
+f1cc:
+        ldy $09
+        sta $0202,y
+        sta $0206,y
+        ldx $08
+        rts
+; $F1D7:
+        lda #$08
+        sta $0A
+f1db:
+        lda $0A
+        and $C9
+        beq f1e6
+        lda #$F8
+        sta $0200,y
+f1e6:
+        iny
+        iny
+        iny
+        iny
+        lsr $0A
+        dex
+        bne f1db
+        ldx $08
+        ldy $09
+        rts
+; $F1F4:
+        lda $02
+        lsr a
+        lda $6ED4,x
+        bcc f209
+        sta $0205,y
+        lda $6ED5,x
+        sta $0201,y
+        lda #$40
+        bne f214
+f209:
+        sta $0201,y
+        lda $6ED5,x
+        sta $0205,y
+        lda #$00
+f214:
+        bpl f236
+        lda $02
+        lsr a
+        lda $EE51,x
+        bcc f22b
+        sta $0205,y
+        lda $EE52,x
+        sta $0201,y
+        lda #$40
+        bne f236
+f22b:
+        sta $0201,y
+        lda $EE52,x
+        sta $0205,y
+        lda #$00
+f236:
+        pha
+        lda #$01
+        sta $0F
+        pla
+        jsr $F1B5
+        lda $C9
+        and #$F0
+        bne f25d
+        lda $00
+        sta $0200,y
+        sta $0204,y
+        ldx #$02
+        jsr $F1D7
+        lda $01
+        sta $0203,y
+        clc
+        adc #$08
+        sta $0207,y
+f25d:
+        lda $00
+        clc
+        adc #$10
+        sta $00
+        tya
+        clc
+        adc #$08
+        tay
+        inx
+        inx
+        rts
+.incbin "build/rom.nes", $1C010 + $326C, $0D04
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
