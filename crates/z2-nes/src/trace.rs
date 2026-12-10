@@ -5,6 +5,7 @@
 use crate::bus::NesBus;
 use crate::cpu6502::{Cpu, CpuError};
 use crate::rom::Rom;
+use std::collections::BTreeMap;
 use std::fmt;
 
 const TAG_RAM: u8 = 1;
@@ -121,6 +122,11 @@ pub struct Runner {
     pub cpu: Cpu,
     pub bus: NesBus,
     cycles_total: u64,
+    /// Optional PC ranges ((lo, hi) inclusive CPU addrs) whose instruction
+    /// fetches are counted per (PRG bank, addr). Empty = off (zero cost).
+    pc_watch_ranges: Vec<(u16, u16)>,
+    /// (bank, addr) -> (hit count, first frame index within the run call)
+    pc_watch_hits: BTreeMap<(u8, u16), (u64, u64)>,
 }
 
 impl Runner {
@@ -132,7 +138,43 @@ impl Runner {
             cpu,
             bus,
             cycles_total: 0,
+            pc_watch_ranges: Vec::new(),
+            pc_watch_hits: BTreeMap::new(),
         }
+    }
+
+    /// Watch inclusive CPU ranges for instruction-fetch hits (keyed by
+    /// (PRG bank, addr) so $8000-window hits are bank-disambiguated).
+    pub fn set_pc_watch(&mut self, ranges: Vec<(u16, u16)>) {
+        self.pc_watch_ranges = ranges;
+        self.pc_watch_hits.clear();
+    }
+
+    pub fn pc_watch_hits(&self) -> &BTreeMap<(u8, u16), (u64, u64)> {
+        &self.pc_watch_hits
+    }
+
+    fn note_pc_watch(&mut self, frame: u64) {
+        if self.pc_watch_ranges.is_empty() {
+            return;
+        }
+        let pc = self.cpu.pc;
+        if pc < 0x8000
+            || !self
+                .pc_watch_ranges
+                .iter()
+                .any(|&(lo, hi)| pc >= lo && pc <= hi)
+        {
+            return;
+        }
+        let bank = self
+            .bus
+            .mapper
+            .prg_offset(pc, self.bus.rom.prg().len())
+            .map(|o| (o / 16384) as u8)
+            .unwrap_or(0xFF);
+        let e = self.pc_watch_hits.entry((bank, pc)).or_insert((0, frame));
+        e.0 += 1;
     }
 
     pub fn state_digest(&self) -> u64 {
@@ -191,6 +233,7 @@ impl Runner {
                 if steps >= max_steps_per_frame {
                     return Err(TraceError::StepLimit { frame: i as u64 });
                 }
+                self.note_pc_watch(i as u64);
                 if self.bus.take_nmi() {
                     let c = self.cpu.interrupt(&mut self.bus, 0xfffa);
                     self.cycles_total += u64::from(c);
