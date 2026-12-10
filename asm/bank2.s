@@ -803,5 +803,199 @@ g9673:
         pla
         sta $0201,y
         jmp ($0E)
-.incbin "build/rom.nes", $96C3, $294D
+; --- Hand asm: bank2 $96B3 routines ($96B3-$97F2).
+; $96B3:
+        lda $12
+        and #$03
+        sta $0202,y
+        rts
+; $96BB head/table bytes (00 02 00 FE) kept as data; routine from $96BF:
+        .byte $00, $02, $00, $FE
+; $96BF:
+        lda $12
+        and #$30
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda $0200,y
+        adc $96BB,x
+        sta $0200,y
+        ldx $10
+        lda $12
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        and #$80
+        .byte $19, $02, $02
+        bne g96eb
+        lda $12
+        asl a
+        asl a
+        asl a
+        sec
+        rol a
+        asl a
+        and #$43
+g96eb:
+        sta $0202,y
+        rts
+; $96EF table bytes:
+        .byte $03, $43, $C3, $83
+; $96F3:
+        lda $12
+        lsr a
+        lsr a
+        and #$03
+        ldy $66,x
+        dey
+        bne g9700
+        eor #$03
+g9700:
+        tay
+        lda $96EF,y
+        ldy $97,x
+        sta $0202,y
+        rts
+; $9709 dedup:
+        ldy #$05
+g970c:
+        cpy $10
+        beq g971c
+        lda $B6,y
+        beq g971c
+        lda $A1,y
+        cmp $A1,x
+        beq g9720
+g971c:
+        dey
+        bpl g970c
+        rts
+g9720:
+        tya
+        tax
+        jsr $DD3D
+        ldx $10
+        rts
+; $9728 table bytes:
+        .byte $DC, $E4, $EC, $F4, $F8, $00, $00, $00
+; $9732:
+        jsr $DC91
+        lda $81,x
+        beq g977c
+        ldy $0444,x
+        bne g9773
+        .byte $FE, $81, $00
+        cmp #$02
+        beq g9778
+        lda #$10
+        sta $0444,x
+        jsr $9A11
+        bcs g977c
+        lda $0F
+        bpl g9753
+        eor #$FF
+g9753:
+        lsr a
+        lsr a
+        ldx $66,y
+        dex
+        beq g975c
+        eor #$FF
+g975c:
+        adc $70
+        sta $0077,y
+        lda $29
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda $9728,x
+        sta $0584,y
+        ldx $10
+        bpl g977c
+g9773:
+        dec $0444,x
+        bpl g977c
+g9778:
+        lda #$00
+        sta $81,x
+g977c:
+        jsr $EF11
+        lda $AF,x
+        and #$03
+        jsr $D385
+; $9786 inline dispatch table:
+        .byte $8E, $97, $B7, $97, $C8, $97, $DA, $97
+; $978E:
+        lda $0504,x
+        bne g97b6
+        lda $051B,x
+        lsr a
+        adc #$40
+        adc $70
+        adc $70
+        adc $70
+        adc $072C
+        sta $4E,x
+        pha
+        lda $072A
+        adc #$00
+        sta $3C,x
+        pla
+        and #$1F
+        adc #$24
+g97b1:
+        sta $0504,x
+        inc $AF,x
+g97b6:
+        rts
+; $97B7:
+        lda $0504,x
+        beq g97c5
+        lda $2A,x
+        cmp #$4C
+        bcc g97c4
+        dec $2A,x
+g97c4:
+        rts
+; $97C5:
+g97c5:
+        inc $AF,x
+        rts
+; $97C8:
+        lda $2A,x
+        cmp #$45
+        bcc g97d1
+        dec $2A,x
+        rts
+; $97D1:
+g97d1:
+        lda $051B,x
+        lsr a
+g97d5:
+        ora #$40
+        jmp $97B1
+; $97D8:
+        lda $0504,x
+        beq g97d5
+        cmp #$11
+        bcc g97f0
+        lda $81,x
+        bne g97ef
+        .byte $FE, $81, $00
+        lda #$10
+        sta $0444,x
+g97ef:
+        rts
+; $97F0:
+g97f0:
+        inc $2A,x
+        rts
+.incbin "build/rom.nes", $9803, $280D
 
