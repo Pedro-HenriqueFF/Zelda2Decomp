@@ -997,5 +997,153 @@ g97ef:
 g97f0:
         inc $2A,x
         rts
-.incbin "build/rom.nes", $9803, $280D
+; --- Hand asm: bank2 $97F3 routines ($97F3-$990D).
+; $97F3:
+        lda $051B,x
+        sta $0504,x
+        lda $2A,x
+        clc
+        adc #$1C
+        sta $81,x
+        sta $2A,x
+        rts
+; $9803 overlap entry bytes (bpl $97F5) kept as data:
+        .byte $10, $F0
+; $9805:
+        jsr $DA02
+        jsr $EF11
+        lda $057E,x
+        beq g9814
+        and #$02
+        beq g9820
+g9814:
+        inc $AF,x
+        lda $AF,x
+        cmp #$11
+        bne g9820
+        lda #$F1
+        sta $AF,x
+g9820:
+        cmp #$F8
+        bne g9837
+        lda $051B,x
+        lsr a
+        bcc g9837
+        lda $A8,x
+        and #$04
+        beq g9837
+        lda #$C5
+        sta $057E,x
+        dec $2A,x
+g9837:
+        jsr $9B42
+        lda $A8,x
+        and #$03
+        beq g9843
+        jsr $E8EB
+g9843:
+        ldy $60,x
+        dey
+        lda $057E,x
+        bne g9854
+        jsr $DC91
+        lda $A8,x
+        and #$04
+        bne g985c
+g9854:
+        lda $9803,y
+        sta $71,x
+        jsr $DEB8
+g985c:
+        lda $12
+        and #$3F
+        bne g987f
+        lda $051B,x
+        and #$01
+        bne g987f
+        jsr $DBCE
+        bcs g987f
+        lda #$06
+        sta $87,y
+        sty $00
+        ldy $91,x
+        lda $0200,y
+        ldy $00
+        sta $30,y
+g987f:
+        ldy #$80
+        lda $AF,x
+        adc #$08
+        cmp #$10
+        bcc g988b
+        ldy #$89
+g988b:
+        sty $6E31
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $1A,x
+        cmp #$02
+        bcc g989f
+        jmp $DD3D
+g989f:
+        lda $C9
+        and #$FC
+        beq g98ae
+        lda $A8,x
+        and #$0F
+        sta $A8,x
+        jmp $DE6C
+g98ae:
+        jsr $E48B
+        jsr $E677
+        jsr $E4D9
+        jmp $D6C1
+; $98BA:
+g98ba:
+        php
+        sed
+        jsr $D6C1
+        lda $0504,x
+        beq g98c7
+        jmp $DE40
+; $98C7:
+g98c7:
+        lda $AF,x
+        and #$20
+        beq g98de
+        lda $AF,x
+        asl a
+        asl a
+        lda #$00
+        rol a
+        tay
+        lda $98BA,y
+        sta $057E,x
+        jsr $DEC8
+g98de:
+        inc $AF,x
+        lda $AF,x
+        and #$3F
+        bne g98e9
+        jsr $DC91
+g98e9:
+        ldy $60,x
+        lda $98B9,y
+        sta $71,x
+        jsr $DEB8
+        jsr $EF11
+        lda #$05
+        sta $0444,x
+        jsr $E617
+        jsr $DE40
+        lda $051B,x
+        and #$1F
+        bne g990d
+        lda #$3F
+        sta $0504,x
+g990d:
+        rts
+.incbin "build/rom.nes", $991E, $26F2
 
