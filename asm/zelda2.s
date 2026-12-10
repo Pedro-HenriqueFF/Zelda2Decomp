@@ -6203,7 +6203,93 @@ f0fc:
         sta $0201,y
 f10b:
         rts
-.incbin "build/rom.nes", $1C010 + $310C, $0E64
+; --- Hand asm: $F10C table + $F113/$F13C/$F17E tails ($F10C-$F1B4).
+        .byte $03, $02, $00, $01, $01, $01
+; $F113:
+        lda #$02
+        sta $02
+        lda $AF,x
+        and #$7F
+        tax
+        pha
+        cpx #$10
+        bcc f125
+        lda $F0FC,x
+        sta $03
+f125:
+        pla
+        asl a
+        adc #$2E
+        tax
+        jsr $F0C6
+        lda $01FD,y
+        cmp #$F5
+        bne f137
+        sta $01FC,y
+f137:
+        jmp $EF08
+; $F13C:
+        lda $C9
+        and #$08
+        bne f17d
+        dec $00
+        lda $00
+        clc
+        adc #$10
+        sta $0200,y
+        adc #$10
+        sec
+        sbc $AF,x
+        sta $0204,y
+        lda $00
+        clc
+        adc $AF,x
+        sta $0208,y
+        lda $01
+        sta $0203,y
+        sta $0207,y
+        sta $020B,y
+        lda #$76
+        sta $0201,y
+        lda #$74
+        sta $0205,y
+        sta $0209,y
+        lda #$01
+        sta $0202,y
+        sta $0206,y
+        sta $020A,y
+f17d:
+        rts
+; $F17E:
+        lda $A1,x
+        cmp #$0A
+        bne f188
+        lda $AF,x
+        bne f1ad
+f188:
+        lda $03
+        ora #$80
+        sta $03
+        lda #$02
+        sta $02
+        lda $81,x
+        ldx #$16
+        asl a
+        beq f1a7
+        lda $03
+        and #$0F
+        sta $03
+        lda #$16
+        jsr $F0BB
+        jmp $EF08
+f1a7:
+        jsr $F0C6
+        jmp $EF08
+f1ad:
+        ldx #$1A
+        jsr $F216
+        jmp $F0C6
+.incbin "build/rom.nes", $1C010 + $31B5, $0DBB
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
