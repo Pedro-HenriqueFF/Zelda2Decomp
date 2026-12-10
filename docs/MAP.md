@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank7 `$F300` sprite data | Sprite pattern data slice 1 (HAND ASM, $F300-$F3FF): 256B .byte data; region continues beyond $F400. Gate A PASS. |
 | bank7 `$F26C`/`$F27D`/`$F2D3` | Tables + probe routines (HAND ASM, $F26C-$F2FF): $F26C/$F270/$F274 tables, $F27D $C8,y bit builder + $CC,y, $F2D3 $02 accumulator. Gate A PASS. |
 | bank7 `$F1B5`/`$F1F4` | Attr helper + builder (HAND ASM, $F1B5-$F26B): $F1B5 $040E,x attr, $F1D7 cull loop, $F1F4 dual-table ($6ED4/$EE51) tile builder -> $F1B5/$F1D7. Gate A PASS. |
 | bank7 `$F10C`/`$F113` | Table + tails (HAND ASM, $F10C-$F1B4): 6B table, $F113 $F0C6/$EF08 dispatch, $F13C tile chain, $F17E $0A/$AF variant tails. Gate A PASS. |

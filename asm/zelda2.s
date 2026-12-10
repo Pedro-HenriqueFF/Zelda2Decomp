@@ -6463,7 +6463,24 @@ f2fa:
         bpl f2d9
         lda $02
         rts
-.incbin "build/rom.nes", $1C010 + $3300, $0C70
+; --- Hand asm: $F300 sprite data ($F300-$F3FF).
+        .byte $55, $AB, $D5, $AA, $5A, $4B, $95, $4A, $55, $A9, $54, $D5, $D6, $AA, $A4, $35
+        .byte $4B, $89, $52, $55, $D9, $5B, $5F, $57, $75, $2A, $49, $42, $92, $22, $4D, $D5
+        .byte $76, $DB, $D7, $2A, $A5, $24, $92, $28, $52, $A9, $7F, $DF, $DB, $6D, $4F, $89
+        .byte $20, $24, $82, $88, $D2, $7B, $77, $AD, $AA, $54, $8A, $41, $48, $FF, $7F, $57
+        .byte $7B, $5F, $12, $02, $92, $22, $02, $6A, $7B, $57, $AA, $6A, $A5, $48, $10, $FF
+        .byte $FF, $77, $73, $7F, $45, $20, $40, $89, $08, $2A, $B5, $53, $95, $AA, $AA, $24
+        .byte $6A, $FF, $FF, $BF, $D6, $57, $82, $00, $28, $49, $88, $A8, $D6, $AC, $A4, $D2
+        .byte $8C, $DA, $FF, $FF, $BF, $D6, $B5, $08, $08, $20, $29, $82, $90, $D6, $56, $25
+        .byte $A9, $A6, $DD, $FF, $FF, $AF, $DA, $35, $22, $80, $A0, $A2, $80, $A0, $5A, $A7
+        .byte $94, $4A, $5B, $FD, $FF, $FF, $CD, $7A, $8B, $02, $01, $8A, $04, $22, $88, $76
+        .byte $55, $52, $4A, $DB, $FF, $FF, $D7, $76, $3F, $2A, $20, $48, $49, $20, $08, $75
+        .byte $97, $8A, $AC, $56, $FA, $CA, $8A, $A8, $A5, $4A, $01, $02, $95, $22, $08, $A0
+        .byte $4A, $52, $55, $B5, $55, $33, $95, $4A, $55, $AB, $55, $A9, $2A, $55, $55, $DD
+        .byte $37, $2A, $09, $4A, $AB, $6D, $57, $4A, $29, $AA, $B5, $D5, $9A, $4A, $A5, $54
+        .byte $AB, $5A, $A5, $52, $55, $AA, $FD, $17, $A5, $00, $69, $6B, $7B, $93, $A2, $92
+        .byte $74, $5B, $6D, $8D, $A2, $92, $5A, $5B, $AA, $2A, $4A, $DD, $FF, $98, $04, $20
+.incbin "build/rom.nes", $1C010 + $3400, $0B70
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
