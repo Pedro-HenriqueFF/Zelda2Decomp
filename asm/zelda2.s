@@ -3384,7 +3384,66 @@ b9b56:
         .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $D0, $F4, $F4, $F0
         .byte $E2, $E5, $E5, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $F4, $F4, $F4, $E0, $E8, $F4
         .byte $EE, $E9, $F4, $CC, $9F
-.incbin "build/rom.nes", $1D5F, $22B1
+; --- Hand asm: bank0 $9D4F routine ($9D4F-$9DCC).
+        sei
+        lda $BB78
+        sei
+        ldy #$50
+b9d56:
+        dey
+        bne b9d56
+b9d59:
+        bit $2002
+        bvc b9d59
+        lda $FF
+        ora $0746
+        sta $FF
+        ldx $FD
+        ldy #$10
+b9d69:
+        dey
+        bne b9d69
+        sta $2000
+        stx $2005
+        sty $2005
+        lda $0524
+        jsr $D385
+        .byte $99, $A1, $47, $A3, $CE, $9F, $6B, $A2, $F8, $A2, $7A, $9E, $8B, $A6, $F1, $A0
+        .byte $6B, $A2, $D7, $A3, $38, $A3
+; $9D91:
+        lda $0524
+        .byte $D0, $37
+        lda $0744
+        and #$10
+        sta $00
+        lda $F7
+        and #$10
+        beq b9dcc
+        cmp $00
+        beq b9dcc
+        inc $0524
+        ldy #$00
+b9dac:
+        nop
+        dey
+        bne b9dac
+b9db0:
+        bit $2002
+        bvc b9db0
+        lda $FF
+        ora $0746
+        sta $FF
+        ldx $FD
+        ldy #$10
+b9dc0:
+        dey
+        bne b9dc0
+        sta $2000
+        stx $2005
+        sty $2005
+b9dcc:
+        rts
+.incbin "build/rom.nes", $1DDD, $2233
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
