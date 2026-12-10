@@ -114,6 +114,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank1 `$8CA0` record data | Screen-record staging streams incl. spawn record $8CB5; slice ends at screen39 record $8D21 (HAND ASM, $8CA0-$8D20). Gate A PASS. |
 | bank1 `$8D21` screen records | Screen39 record $8D21 (20B) + records $8D35/$8D57 (HAND ASM, $8D21-$8D98). Gate A PASS. |
 | bank1 `$8D99` screen records | Records $8D99-$8EA6 (9 records, HAND ASM, $8D99-$8ED7). Gate A PASS. |
+| bank1 `$8ED8` screen records | Records $8ED8-$8FF0 (10 records, HAND ASM, $8ED8-$901C). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
