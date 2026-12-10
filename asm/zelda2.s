@@ -298,7 +298,134 @@ b8324:
         bpl b82ed
 b8331:
         rts
-.incbin "build/rom.nes", $342, $3CCE
+; --- Hand asm: bank0 $8332 slot updater ($8332-$841A).
+        ldx #$07
+        stx $80
+b8336:
+        lda $050E,x
+        beq b833f
+        lda $82,x
+        bne b8342
+b833f:
+        jmp $840B
+b8342:
+        txa
+        asl a
+        asl a
+        asl a
+        asl a
+        tay
+        lda $2A,x
+        clc
+        adc $056D,x
+        sta $2A,x
+        sec
+        sbc $7F
+        sta $0280,y
+        sta $0284,y
+        lda $4E,x
+        clc
+        adc $0575,x
+        sta $4E,x
+        sec
+        sbc $FD
+        sta $0283,y
+        clc
+        adc #$08
+        sta $0287,y
+        txa
+        pha
+        lda $12
+        and #$08
+        lsr a
+        lsr a
+        sta $07
+        lda $82,x
+        tax
+        dex
+        lda $8281,x
+        sta $0282,y
+        sta $0286,y
+        txa
+        asl a
+        asl a
+        clc
+        adc $07
+        tax
+        lda $8275,x
+        sta $0281,y
+        lda $8276,x
+        sta $0285,y
+        pla
+        tax
+        lda $07
+        beq b83ab
+        lda $82,x
+        cmp #$02
+        bne b83ab
+        lda #$42
+        sta $0282,y
+        sta $0286,y
+b83ab:
+        lda $0280,y
+        cmp #$64
+        bcc b83fd
+        cmp #$76
+        bcs b83fd
+        lda $0283,y
+        cmp #$7A
+        bcc b83fd
+        cmp #$86
+        bcs b83fd
+        lda $70
+        pha
+        jsr $870F
+        pla
+        sta $70
+        ldx $80
+        bcs b83fd
+        lda $0563
+        cmp #$04
+        bcc b83fd
+        cmp #$0D
+        beq b83fd
+        ldy #$FF
+        sty $0748
+        iny
+        sty $075A
+        lda #$01
+        ldy $82,x
+        cpy #$03
+        beq b83ee
+        sty $075A
+        lsr a
+b83ee:
+        sta $0759
+        pla
+        pla
+        lda #$02
+        sta $EE
+        inc $07AC
+        jmp $85D5
+b83fd:
+        lda $0280,y
+        cmp #$F8
+        bcs b840b
+        lda $0283,y
+        cmp #$F8
+        bcc b8412
+b840b:
+        lda #$00
+        sta $82,x
+        sta $050E,x
+b8412:
+        dex
+        stx $80
+        bmi b841a
+        jmp $8336
+b841a:
+        rts
+.incbin "build/rom.nes", $42B, $3BE5
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
