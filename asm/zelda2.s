@@ -6390,7 +6390,80 @@ f25d:
         inx
         inx
         rts
-.incbin "build/rom.nes", $1C010 + $326C, $0D04
+; --- Hand asm: $F26C tables + $F27D/$F2D3 routines ($F26C-$F2FF).
+        .byte $80, $40, $20, $10, $08, $04, $02, $01
+        .byte $00, $08, $10, $18, $20, $28, $30, $38, $40
+; $F27D:
+        sty $00
+        lda #$00
+        sta $C8,y
+        ldy #$03
+f286:
+        lda $4D,x
+        clc
+        adc $F274,y
+        sta $0E
+        lda $3B,x
+f290:
+        adc #$00
+        sta $0F
+        lda $0E
+        cmp $072C
+        lda $0F
+        sbc $072A
+        beq f2af
+        sty $01
+        lda $F270,y
+        ldy $00
+        ora $C8,y
+        sta $C8,y
+        ldy $01
+f2af:
+        dey
+        bpl f286
+        ldy $00
+        lda $29,x
+        clc
+        adc #$10
+        lda $19,x
+        adc #$00
+        cmp #$01
+        beq f2c9
+        lda #$F0
+        ora $C8,y
+        sta $C8,y
+f2c9:
+        lda $4D,x
+        sec
+        sbc $072C
+        sta $CC,y
+        rts
+; $F2D3:
+        lda #$00
+        sta $02
+        ldy #$07
+f2d9:
+        lda $4D,x
+        clc
+        adc $F274,y
+        sta $0E
+        lda $3B,x
+        adc #$00
+        sta $0F
+        lda $0E
+        cmp $072C
+        lda $0F
+        sbc $072A
+        beq f2fa
+        lda $02
+        ora $F26C,y
+        sta $02
+f2fa:
+        dey
+        bpl f2d9
+        lda $02
+        rts
+.incbin "build/rom.nes", $1C010 + $3300, $0C70
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
