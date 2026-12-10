@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank7 `$ED7A` | OAM builder (HAND ASM, $ED78-$EE50): $EB25,x tiles -> $0201/y, $80==4 $F2D3 pixel path, $9F flip path, attribute/tile/bit-loop writes $0200-$020E,y. Gate A PASS. |
 | bank7 `$EBF0`/`$ED02` | Sprite updater (HAND ASM, $EBF0-$ED77): $F27D switch, box adjust, $EB97,x dispatch, $0209,y sweep, type 5/7/8 OAM paths, $ED02/$ED67 tails. Gate A PASS. |
 | bank7 `$EB25`/`$EBB8` | Tables + OAM writer (HAND ASM, $EB25-$EBEF): 147B tables ($F5 patterns, $EBB0 table), $EBB8 $0208-$020B OAM writes gated by $C8/$12/$050C. Gate A PASS. |
 | bank7 `$EA32`/`$EAE8` | Probe builder + tables (HAND ASM, $EA32-$EB24): $EA32 $E1BE probes x3 + mirrors, $EAA0-$EAE7 tables, $EAE8 ptr builder ($EAA0/$EAE0/$EAE4/$EAC0 indexed, bit-trick $40 path). Gate A PASS. |
