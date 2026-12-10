@@ -6024,7 +6024,71 @@ b97fd:
         sta $045E,y
 b984d:
         rts
-.incbin "build/rom.nes", $585E, $27B2
+; --- Hand asm: bank1 $984E dedup + $986D body + $987B routine ($984E-$98C0).
+; $984E:
+        ldy #$05
+b9850:
+        cpy $10
+        beq b9860
+        lda $B6,y
+        beq b9860
+        lda $A1,y
+        cmp $A1,x
+        beq b9864
+b9860:
+        dey
+        bpl b9850
+        rts
+b9864:
+        tya
+        tax
+        jsr $DD3D
+        ldx $10
+        rts
+; $986D:
+        lda #$01
+        sta $AF,x
+        lsr a
+        sta $60,x
+        lda $2A,x
+        adc #$3F
+        sta $81,x
+        rts
+; $9877 overlap head bytes (php/sed/table) kept as data:
+        .byte $08, $F8, $FB, $FC
+; $987B:
+        jsr $DA02
+        lda $A8,x
+        and #$08
+        beq b988c
+        jsr $DAC7
+        inc $2A,x
+b988c:
+        lda $A8,x
+        and #$03
+        beq b9895
+        jsr $E8EB
+b9895:
+        jsr $DEB8
+        lda $A8,x
+        and #$04
+        beq b98b2
+        lda $051B,x
+        and #$01
+        tay
+        lda $987C,y
+        sta $057E,x
+        jsr $DC91
+        lda $987A,y
+        sta $71,x
+b98b2:
+        lda #$30
+        sta $00
+        sta $02
+        jsr $DECE
+        jsr $DE3D
+        jmp $D6C1
+.incbin "build/rom.nes", $58D1, $273F
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000

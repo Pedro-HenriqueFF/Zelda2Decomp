@@ -121,6 +121,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank1 `$9620` init bodies | Enemy init-body routines $9620/$9625/$9631/$9634/$9647/$965A/$9664 (HAND ASM, $9620-$96EA; $95AE-$961F data prepended). Gate A PASS. |
 | bank1 `$96EB`/`$9718` | $96EB facing-check, $96FF gate, $9718 sprite-pointer/OAM routine (HAND ASM, $96EB-$9754). Gate A PASS. |
 | bank1 `$9755` routines | OAM-attr/slot routines $975B/$9789/$97A8/$97C0/$97F2 (HAND ASM, $9755-$984D). Gate A PASS. |
+| bank1 `$984E` dedup | Enemy dedup scan + $986D body + $987B type-update routine (HAND ASM, $984E-$98C0). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
