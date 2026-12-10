@@ -841,7 +841,14 @@ impl Core {
             5..=8 => {
                 // $CD9A boot copier chunks (traced f465-468).
                 let bank1: &[u8] = &self.prg[16384..32768];
-                staging::boot_copy_chunk(&mut self.m.sram, bank1, 0, 0, (rel - 5) as u8);
+                staging::boot_copy_chunk(
+                    &mut self.m.sram,
+                    bank1,
+                    0,
+                    0,
+                    self.m.ram[0x56C],
+                    (rel - 5) as u8,
+                );
             }
             125 => {
                 let _ = staging::build_screen_buffers_partial(

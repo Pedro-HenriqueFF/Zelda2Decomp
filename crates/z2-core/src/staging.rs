@@ -2635,6 +2635,11 @@ const CD23_BYTES: [u8; 16] = [
     0x1F, 0x86, 0xFC, 0xA0, 0x00, 0x02, 0x00, 0x04, 0x05, 0x09, 0x09, 0x0A, 0x0A, 0x0A, 0x0A, 0x0B,
 ];
 const CD27_BYTES: [u8; 8] = [0x00, 0x02, 0x00, 0x04, 0x05, 0x09, 0x09, 0x0A];
+/// Bank7 `$CD35` palette-variant row offsets (16 bytes, ROM-verified):
+/// index = (`$0706`<<2) + `$056C` for `$0707`>=3 loads.
+const CD35_BYTES: [u8; 16] = [
+    0x00, 0x10, 0x20, 0x20, 0x30, 0x30, 0x30, 0x30, 0x40, 0x50, 0x60, 0xAC, 0x07, 0x07, 0xB9, 0xB7,
+];
 /// Bank7 `$C4BD` dispatcher index table (16 bytes).
 const C4BD_BYTES: [u8; 16] = [
     0x00, 0x00, 0x00, 0x00, 0x02, 0x00, 0x23, 0x85, 0x00, 0xA0, 0xA1, 0x85, 0x7E, 0xA0, 0xA9, 0x30,
@@ -2655,17 +2660,28 @@ pub fn boot_copy_enemy_table(sram: &mut [u8], bank1: &[u8]) {
 /// bank1 ptr from `$8508[$CD27[$0706]]` 1K -> `$7C00`;
 /// `($00)` pages (ptr via `$C4BD[$0707/$0706]` -> `$CD23` word)
 /// 2K+0x58 -> `$6A00`. `bank1` is the 16 KiB switchable bank.
-pub fn boot_copy_tables(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8) {
+pub fn boot_copy_tables(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8, mode056c: u8) {
     for chunk in 0..4 {
-        boot_copy_chunk(sram, bank1, type0706, mode0707, chunk);
+        boot_copy_chunk(sram, bank1, type0706, mode0707, mode056c, chunk);
     }
 }
 
 /// One progressive boot-copy chunk (traced frame boundaries:
 /// chunk0 = $7000 full + $7C00 first 804B; chunk1 = $7C00 rest +
 /// $6A00 pages + palette copy + $6D00 first 219B; chunk2/3 =
-/// $6D00 rest). Palette variant for mode>=3 pending.
-pub fn boot_copy_chunk(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8, chunk: u8) {
+/// $6D00 rest). Palette mode>=3 variant (`$CE17` tail in hand asm):
+/// when `mode0707`>=3, `$7919` head is overlaid from bank1 `$8470`
+/// (16B at `$CD35[($0706<<2)+$056C]`) and `$7919[16..128]` filled by
+/// repeating the 16B block at bank1 `$BF00+row`, then 4B from
+/// bank1 `$84D8+(row>>2)` mirrored to `$79C5`/`$79D5`.
+pub fn boot_copy_chunk(
+    sram: &mut [u8],
+    bank1: &[u8],
+    type0706: u8,
+    mode0707: u8,
+    mode056c: u8,
+    chunk: u8,
+) {
     let copy = |sram: &mut [u8], dst: usize, src: &[u8]| {
         if let Some(d) = sram.get_mut(dst..dst + src.len()) {
             d.copy_from_slice(src);
@@ -2708,6 +2724,34 @@ pub fn boot_copy_chunk(sram: &mut [u8], bank1: &[u8], type0706: u8, mode0707: u8
             copy(sram, 0xA00, &src);
             let src = bank1_slice(bank1, 0xE, 224);
             copy(sram, 0x1919, &src);
+            if mode0707 >= 3 {
+                let y0 = (usize::from(type0706) << 2) + usize::from(mode056c);
+                if let Some(&a0) = CD35_BYTES.get(y0) {
+                    if a0 != 0x60 {
+                        let head = bank1_slice(bank1, 0x470 + usize::from(a0), 16);
+                        copy(sram, 0x1919, &head);
+                        let mut y = a0;
+                        let mut x = 0x10usize;
+                        loop {
+                            let v = bank1.get(0x3F00 + usize::from(y)).copied().unwrap_or(0);
+                            if let Some(d) = sram.get_mut(0x1919 + x) {
+                                *d = v;
+                            }
+                            y = y.wrapping_add(1);
+                            x += 1;
+                            if y & 0x0F == 0 {
+                                y = y.wrapping_sub(0x10);
+                                if x >= 0x80 {
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    let tail = bank1_slice(bank1, 0x4D8 + usize::from(a0 >> 2), 4);
+                    copy(sram, 0x19C5, &tail);
+                    copy(sram, 0x19D5, &tail);
+                }
+            }
             let base = if mode0707 == 4 { 0x2900 } else { 0x1400 };
             let src = bank1_slice(bank1, base, 219);
             copy(sram, 0xD00, &src);
@@ -4144,6 +4188,28 @@ mod tests {
         assert_eq!(sram[0x9B0], 0);
         assert_eq!(sram[0x9B7], 0);
         assert_eq!(sram[0x9BE], 0);
+    }
+
+    #[test]
+    fn boot_copy_palette_mode3_variant() {
+        let mut bank1 = [0u8; 0x4000];
+        for (i, b) in bank1.iter_mut().enumerate() {
+            *b = i as u8;
+        }
+        // mode0707>=3, type0706=0, $056C=1 -> $CD35[1]=$10 row.
+        let mut sram = [0u8; 0x2000];
+        boot_copy_chunk(&mut sram, &bank1, 0, 3, 1, 1);
+        assert_eq!(&sram[0x1919..0x1929], &bank1[0x470 + 0x10..0x470 + 0x20]);
+        for block in 0..7 {
+            let d = 0x1919 + 0x10 + block * 16;
+            assert_eq!(&sram[d..d + 16], &bank1[0x3F00 + 0x10..0x3F00 + 0x20]);
+        }
+        assert_eq!(&sram[0x19C5..0x19C9], &bank1[0x4D8 + 4..0x4D8 + 8]);
+        assert_eq!(&sram[0x19D5..0x19D9], &bank1[0x4D8 + 4..0x4D8 + 8]);
+        // Plain path (mode0707<3) keeps the $800E copy untouched.
+        let mut sram2 = [0u8; 0x2000];
+        boot_copy_chunk(&mut sram2, &bank1, 0, 0, 1, 1);
+        assert_eq!(&sram2[0x1919..0x1919 + 224], &bank1[0xE..0xE + 224]);
     }
 
     #[test]
