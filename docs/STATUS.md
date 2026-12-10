@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 6069 / 131072 bytes (4.63%) | bank7 contiguous hand region $C07B-$E291 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 6285 / 131072 bytes (4.79%) | bank7 contiguous hand region $C07B-$E369 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -45,6 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $DF5E tables + $DF79 search + dispatch stubs ($DF5E-$E02C) | done | Hand ca65 asm (207 bytes): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, $DFB9/$DFBD writeback paths, $DFD2/$DFD8/$DFEF/$DFF8/$E001/$E01B/$E024 bank-dispatch stubs. Gate A PASS |
 | Asm: bank7 $E030 anim-timer cluster ($E030-$E19D) | done | Hand ca65 asm (366 bytes): $E030 $29-based timer loop via $E070, $E04E 34B table, $E079 stage-check chain ($8520/$8521/$8522/$851F/$851A/$851C/$851B/$851D $03 compares), $E0E6/$E0FC paths, $E12B $5F/$13 coordinate pair via $E1BE, $E16F/$E179 state clears + $B6 rescan. Gate A PASS |
 | Asm: bank7 $E19E timer check + $E1B8 probe + $E1E6 clamp ($E19E-$E291) | done | Hand ca65 asm (244 bytes): $13/$29/$19 stage gate -> inc $0736, $E1B8 $EAE8/$850C probe loop with $E04E mask OR, $E1E6 $0480/$80 clamp vs $5D/$4B/$0429/$0424 mirrors, $E292 entry point. Gate A PASS |
+| Asm: bank7 $E292 allocator + $E2F4 damage routine ($E292-$E369) | done | Hand ca65 asm (216 bytes): $E292 slot allocator ($041A scan -> $042E/$0433/$0438 mirror writes, overlapping $E2AE dmg table), $E2AF-$E2EE tables, $E2F4 damage resolution ($6DD5/$6DF9 gates, $E399 knockback, $E2AE dmg calc mirroring staging::e2ef_damage, $050C/$0518/$0400/$A7/$057D status writes). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |

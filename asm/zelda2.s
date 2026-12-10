@@ -4375,7 +4375,98 @@ e1e6_8c:
         lda #$00
         sta $057D
         rts
-.incbin "build/rom.nes", $1C010 + $2292, $1CDE
+; --- Hand asm: $E292 slot allocator + $E2F4 damage routine.
+        ldx #$04
+e292_94:
+        lda $041A,x
+        beq e292_9e
+        dex
+        bpl e292_94
+        ldx #$00
+e292_9e:
+        ldy $02
+        tya
+        sta $042E,x
+        lda $0E
+        sta $0433,x
+        lda $0F
+        sta $0438,x
+e292_ae:
+        rts
+; $E2AF damage/pattern tables (dmg table overlaps $E2AE rts):
+        .byte $10, $0C, $0C, $0C, $08, $04, $04, $04
+        .byte $20, $1C, $14, $10, $0C, $0C, $08, $08
+        .byte $30, $28, $24, $20, $18, $14, $10, $0C
+        .byte $60, $48, $38, $30, $28, $20, $1C, $18
+        .byte $90, $78, $60, $48, $38, $30, $28, $20
+        .byte $E0, $A0, $80, $70, $60, $50, $40, $30
+        .byte $E0, $C0, $A0, $90, $80, $70, $60, $50
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+; $E2F4:
+        ldy $A1,x
+        lda $0518
+        bne e2f4_08
+        lda $6DD5,y
+        and #$10
+        beq e2f4_05
+        lda #$0A
+        cpy #$06
+        bne e2f4_05
+        lda #$14
+e2f4_05:
+        sta $05E8
+e2f4_08:
+        lda $6DF9,y
+        and #$0F
+        sta $0C
+        lda $0518
+        bne e2f4_68
+        lda #$01
+        sta $E9
+        sta $00
+        jsr $E399
+        lda $0C
+        asl a
+        asl a
+        asl a
+        adc $0779
+        tay
+        lda $E2AE,y
+        ldy $070F
+        beq e2f4_2f
+        lsr a
+e2f4_2f:
+        sta $0C
+        lda $0774
+        sec
+        sbc $0C
+        sta $0774
+        lda $074F
+        ora #$40
+        sta $074F
+        bcs e2f4_4c
+        lda #$00
+        sta $0774
+        inc $0494
+e2f4_4c:
+        lda #$20
+        sta $050C
+        lda #$04
+        sta $0518
+        lda #$00
+        sta $0400
+        lda $A7
+        and #$FB
+        sta $A7
+        lda #$FE
+        sta $057D
+        sec
+        rts
+e2f4_68:
+        clc
+e2f4_69:
+        rts
+.incbin "build/rom.nes", $1C010 + $236A, $1C06
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
