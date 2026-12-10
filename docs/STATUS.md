@@ -253,6 +253,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Screen39 transition load wired (rel846-889) | done* | Two-pass builders (extra $8C54 + main $8D21, $C5DA tail staged buf0-1+buf2half/full), palette rot64, initial split upload, stage9 frames; ~3.7k diffs removed (PAL rel856 diffs kept: hardware writes on top of builder palette); golden green. *walk rel890+ still diffs (chain window ends rel507) |
 | Walk chain extended to screen39 walk (rel890-988) | done | walk_chain wired rel890-988 + render override + sprite X (rel891+); order per traced RAM series velocity→integrate→walk_scroll→sprite-capture; $D1=0 entry write at rel891 (f1351 traced, walk_scroll early-out, scroll $0100 all walk); $CC=relx per frame; render_next = frame-end scroll (uniform). next_screen golden PASSES full 2400f; FCEUX f1400-1449 NT/SRAM/PAL exact (diverges f1450 = post-rel988 transition, next unit) |
 | Trace search harness (Q2) | done* | z2-nes example `search_inputs`: seed replay + greedy direction hold/rotate-on-stall (walking stages only), screen/stage transition logging, town-candidate stop, record_golden-format script output; env knobs SEARCH_PROBE/STAGE5/STAGE5_PULSE/FIRST/JUMP_AT. Reproduces golden spawn->39 (f1305). *Town/third-screen still blocked: screen39 bird encounter kills Link ~f1632 under 12 tried policies (see Limitations) |
+| Bird-combat sweep (plan 3.2) | done* | search_inputs fine sweep: $CC thresholds step-8 $70-$F0, combos 02/03/11/21, atk delays 0-20f, held walk sword, stage5 21/82 (release runs) — death invariant ~f1632/f1645 across ~35 configs; SEARCH_FIRST39 Up/Left avoids bird (exits to spawn alive). Knobs SEARCH_JUMP_COMBO/ATK_DELAY/WALK_A/FIRST39 added. *Town still blocked; next hypotheses stage-9/10 window inputs (see Limitations) |
 | PC-watch entry evidence (plan item 4 cont.) | done | Runner::set_pc_watch (bank-keyed fetch counts + first-hit frame, off by default) + example `pc_watch`: 2400f minimal walk shows bank0 `$9678-$971E` heavily executed (entries `$96A8` f593, `$968D` f627) while bank0 `$962E`/`$9D7B`/`$A830` never fetch (same-addr hits are bank1/bank6). Debt list + Q5 updated |
 | Tools: checker hardening (segment totals + jmp-label scan) | done | check_asm_slice.py: per-PRG-segment emitted-byte totals must equal 16384 (catches short incbins the byte-compare cannot see) + jmp/jsr-to-label scan (segment-VMA trap). Negative tests: shortened incbin -> "segment total $3FF0 != $4000"; jmp label -> flagged. Real tree PASS |
 | Tools: splice helpers promoted + mirror_diff (plan Phase 0.2/0.3/1.1) | done | tools/{ff_chunk,splice_records,transplant_block,mirror_diff}.py committed with asserted arithmetic; AGENTS: FF runs = single .res slices, per-bank label prefixes (PRG2 g, PRG3 h, PRG4 i, PRG5 j, PRG6 k), jmp/jsr literals only. mirror_diff bank2-vs-bank1: 9883/16384 near-identical (incl. $A0FC-$BFFF 7940B) |
@@ -337,9 +338,15 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
   f1449 -> stages 16,1,2,3,4,5; $70->0 ~f1632) under every tried policy
   (passive, A-hold, Right+A, sword/walk pulses, B-jump hold, timed
   jump-attacks $CC=60..E0, Up+A variants, stage5 overrides 01/03/11/20/
-  40/81; zero/A input freezes stage 5). Town needs frame-timed combat
-  search (walk-stage B+A timing / stage-9 window study), not direction
-  rotation alone. Harness env knobs documented in its docstring.
+  40/81; zero/A input freezes stage 5). Fine sweep 2026-12-10 (17
+  thresholds step-8 $70-$F0 x combos 02/03/11/21 x atk delays 0-20f x
+  held walk sword x stage5 21/82): death frame invariant ~f1632/f1645
+  despite inputs differing — walk/battle-stage combat inputs do not
+  kill this bird under any tried timing. Avoidance found: first-dir
+  Up/Left on screen39 (SEARCH_FIRST39) exits back to spawn alive.
+  Remaining hypotheses: stage-9/10 window (entry positioning/speed)
+  inputs, pre-encounter state variants. Town/third-screen traces
+  stay blocked until one lands. Harness env knobs in its docstring.
 - **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
   bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
   are hand-kept as `.byte` rows pending entry analysis: `$962E-$9677`, `$9678-$971E`, `$9D7B-$9D90`, `$A830-$A859` (`$903A` decoded 2026-12-10 via xref: bank7 $D4F3 JSR entry). PC-watch evidence 2026-12-10 (`pc_watch` example, 2400f minimal walk): bank0 `$9678-$971E` executes heavily from f593 (entries `$96A8` 853 hits, `$968D` 845 — decode next); bank0 `$962E`/`$9D7B`/`$A830` have zero bank0 fetches in traced paths (hits at those CPU addrs are bank1/bank6) — remain debt pending other-scenario traces.
@@ -370,6 +377,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
    - Q4 [ASM] bank2 $88A0 cluster (bank1 COMPLETE)
    - Q5 [DEBT] `$9678` fragment decode (PC-watch proven entries $96A8/$968D), then `$962E`/`$9D7B`/`$A830` need other-scenario traces
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
+   - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; replace per-system, GAMEPLAY statics first)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state

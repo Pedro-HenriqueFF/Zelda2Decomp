@@ -19,7 +19,11 @@
 //!   SEARCH_STAGE5=<hex>   joypad byte forced during stage 5
 //!   SEARCH_STAGE5_PULSE=1 sword pulses during stage 5
 //!   SEARCH_FIRST=<hex>    first direction tried on each new screen
-//!   SEARCH_JUMP_AT=<hex>  Up+A strike once $CC crosses this in walk
+//!   SEARCH_JUMP_AT=<hex>  strike once $CC crosses this in walk
+//!   SEARCH_JUMP_COMBO=<hex>  joypad byte for that strike (default 11=Up+A)
+//!   SEARCH_ATK_DELAY=<n>  extra A-only strike n frames after jump
+//!   SEARCH_WALK_A=1       hold sword while walking with enemy active
+//!   SEARCH_FIRST39=<hex>  first direction on screen 39 (bird avoidance)
 //!
 //! Findings 2026-12-10 (screen39 bird): seed+hold reproduces the golden
 //! spawn->39 transition (f1305), then the bird encounter (stage 11
@@ -29,6 +33,13 @@
 //! 01/03/11/20/40/81. A-hold/zero-input freezes stage 5 forever (needs
 //! direction held). Town entry needs frame-timed combat search or a
 //! stage-9-window study — see STATUS Limitations.
+//!
+//! Update 2026-12-10 (fine sweep): $CC thresholds step-8 (70..F0),
+//! combos 02/03/11/21, attack delays 0-20f, held walk sword, stage5
+//! 21/82 — death frame invariant (~f1632/f1645). Avoidance works:
+//! SEARCH_FIRST39=10/40 exits screen39 back to spawn alive. Remaining
+//! hypotheses: stage-9/10 window inputs, entry-state variants, beam
+//! search. See STATUS Limitations.
 
 use std::path::PathBuf;
 use z2_nes::rom::Rom;
@@ -95,10 +106,25 @@ fn main() -> Result<(), String> {
     let mut dead_frames = 0u32;
     let probe = std::env::var("SEARCH_PROBE").is_ok();
     let stage5_pulse = std::env::var("SEARCH_STAGE5_PULSE").is_ok();
+    // Per-screen first direction override (screen 39 bird-avoidance tests).
+    let first39_idx = std::env::var("SEARCH_FIRST39")
+        .ok()
+        .and_then(|s| u8::from_str_radix(&s, 16).ok())
+        .and_then(|b| DIRS.iter().position(|d| *d == b));
+    let jump_combo: u8 = std::env::var("SEARCH_JUMP_COMBO")
+        .ok()
+        .and_then(|s| u8::from_str_radix(&s, 16).ok())
+        .unwrap_or(0x11);
     let jump_at: Option<u8> = std::env::var("SEARCH_JUMP_AT")
         .ok()
         .and_then(|s| u8::from_str_radix(&s, 16).ok());
     let mut jump_fired = false;
+    let mut jump_frame: u64 = 0;
+    let walk_a_hold = std::env::var("SEARCH_WALK_A").is_ok();
+    let atk_delay: u64 = std::env::var("SEARCH_ATK_DELAY")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
     let stage5_override: Option<u8> = std::env::var("SEARCH_STAGE5")
         .ok()
         .and_then(|s| u8::from_str_radix(&s, 16).ok());
@@ -201,12 +227,19 @@ fn main() -> Result<(), String> {
             let enemy_active = (0xB6..=0xBB).any(|a| r.bus.ram_byte(a) != 0);
             if walking_now && enemy_active && !jump_fired {
                 if jump_at.is_some_and(|t| r.bus.ram_byte(0xCC) >= t) {
-                    inp |= 0x11; // Up+A upward thrust (anti-air)
+                    inp |= jump_combo; // default Up+A (0x11), env SEARCH_JUMP_COMBO
                     jump_fired = true;
+                    jump_frame = frame;
                     eprintln!("f{frame}: jump-attack at $CC={:02x}", r.bus.ram_byte(0xCC));
                 }
             } else if !enemy_active {
                 jump_fired = false;
+            }
+            if atk_delay > 0 && frame == jump_frame + atk_delay && walking_now {
+                inp |= 0x01; // delayed mid-air sword strike
+            }
+            if walk_a_hold && walking_now && enemy_active {
+                inp |= 0x01; // held sword during walk
             }
             input = inp;
             let _ = screen;
@@ -223,6 +256,11 @@ fn main() -> Result<(), String> {
                 eprintln!("f{frame}: screen {screen} (prev {prev_screen}) $0706={m0706} $0707={m0707} stage={stage}");
                 prev_screen = screen;
                 dir_idx = first_idx;
+                if screen == 39 {
+                    if let Some(i) = first39_idx {
+                        dir_idx = i;
+                    }
+                }
                 frames_no_progress = 0;
                 if m0706 == 1 || m0707 != 0 {
                     eprintln!(
