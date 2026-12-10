@@ -1309,5 +1309,33 @@ h9c99:  lda #$98
         dex
         bpl h9c99
         rts
-.incbin "build/rom.nes", $DCB1, $235F
+; --- Hand asm: bank3 $9CA1 routine + $9CC2 record blob ($9CA1-$9D09).
+; $9CA1 ldx-chain entries ($00/$01/$02; $9CA9-$9CAB table bytes read via lda $9CA9,x),
+; $9CAE body ($0730&$0F|$90 -> $0730, tay, jsr $C944, lda $9CA9,x sta ($0E),y) rts $9CC1;
+; $9CC2-$9D09 record-stream blob (.byte rows; $C755 stream extents TBD).
+        ldx #$00
+        beq h9cae
+        ldx #$01
+        bne h9cae
+; $9CA9-$9CAB table bytes:
+        .byte $95, $96, $97
+        ldx #$02
+h9cae:  lda $0730
+        and #$0F
+        ora #$90
+        sta $0730
+        tay
+        jsr $C944
+        lda $9CA9,x
+        sta ($0E),y
+        rts
+; $9CC2-$9D09 record blob:
+        .byte $48, $00, $18, $30, $F0, $00, $F1, $38, $52, $89, $71, $A0, $72, $A0, $A3, $05
+        .byte $F1, $45, $90, $08, $A2, $05, $F1, $03, $F3, $02, $F1, $38, $52, $89, $71, $A0
+        .byte $F4, $26, $F2, $44, $F3, $01, $F3, $00, $F1, $39, $52, $89, $71, $A0, $72, $A0
+        .byte $72, $A0, $A0, $09, $72, $A0, $F0, $44, $F3, $03, $F3, $02, $F1, $38, $52, $89
+        .byte $71, $A0, $F4, $26, $F2, $44, $F3, $01
+; --- Hand asm: bank3 $9D0A FF padding ($9D0A-$9FFF).
+        .res $2F6, $FF
+.incbin "build/rom.nes", $E010, $2000
 
