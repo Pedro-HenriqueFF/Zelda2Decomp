@@ -7109,7 +7109,69 @@ b9eaf:
         .res $200, $FF
 ; --- Hand asm: bank1 $BD33 FF padding ($BD33-$BF32).
         .res $200, $FF
-.incbin "build/rom.nes", $7F43, $CD
+; --- Hand asm: bank1 $BF33 FF remainder + $BF70 reset tail ($BF33-$BFFF).
+        .res $3D, $FF
+; $BF70 reset entry (RESET vector):
+        sei
+        cld
+        ldx #$00
+        stx $2000
+        inx
+bbf77:
+        lda $2002
+        bpl bbf77
+        dex
+        beq bbf77
+        txs
+        stx $8000
+        stx $A000
+        stx $C000
+        stx $E000
+        lda #$0F
+        jsr $BF9D
+        jsr $BFB1
+        lda #$07
+        jsr $BFCC
+        jmp $C000
+; $BF9D:
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        rts
+; $BFB1:
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        rts
+; $BFC5:
+        lda #$00
+        beq xbfcc
+        lda $0769
+xbfcc:
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+        .res $1A, $FF
+        .word $C07B, $BF70, $FFF0
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
