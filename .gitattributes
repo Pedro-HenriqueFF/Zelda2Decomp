@@ -1,0 +1,3 @@
+# Force LF in the repo on every platform (incl. Windows checkouts):
+# asm/Rust/Python/Makefile sources must stay byte-stable for Gate A.
+* text=auto eol=lf

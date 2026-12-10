@@ -21,6 +21,7 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `crates/z2-nes`  headless reference (6502/MMC1/PPU-state) generating/verifying traces from the ROM.
 - `crates/z2-app`  wgpu+winit window. Presentation only; must not influence simulation.
 - `docs/STATUS.md` work ledger (unit, bank/addr, state, evidence, next). `docs/MAP.md` labels/RAM map.
+- `docs/SETUP.md` machine setup (ROM placement, toolchains, Windows/WSL notes).
 - `tools/`         extraction/trace scripts. Golden tests store hashes, not ROM bytes.
 
 ## Commands
