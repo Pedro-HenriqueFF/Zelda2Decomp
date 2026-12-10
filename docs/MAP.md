@@ -42,6 +42,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
 | bank0 `$A0F1` routines | Gate/init routines (HAND ASM, $A0F1-$A26A): $0487/$0525 gates, $A144 writes, $A19B init, $A1DD scan/writes. Gate A PASS. |
 | bank0 `$A26B` routines | Tile-pack routines (HAND ASM, $A26B-$A328): $9AA8 ptr loops via $A2D4, $A301 call chain, $A31B/$A325 tails. Gate A PASS. |
+| bank0 `$A546` routines | Ptr/divide/copy routines (HAND ASM, $A546-$A642): $A558/$A56B/$A57E helpers, $A589 advance, $A5A4 div/mod, $A5E3 copy/scan. Gate A PASS. |
 | bank0 `$A3DF` routines | Stream/copy routines (HAND ASM, $A3DF-$A545): $055A stream, $A44C select chain, $A49F coord writes. Gate A PASS. |
 | bank0 `$A329` routines | Counter/copy routines (HAND ASM, $A329-$A3DE): $0566 countdown, $A345 copies, $A35F select chain, $A3B3 php-split. Gate A PASS. |
 | bank0 `$9FBD` routines | Min-tracking/fill routines (HAND ASM, $9FBD-$A0F0): $A088 wrapper, $9FC9 ptr/copy loops, $A056/$A0CE min loops. Gate A PASS. |

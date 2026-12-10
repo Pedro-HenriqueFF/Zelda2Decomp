@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 23001 / 131072 bytes (17.55%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$A545 in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 23254 / 131072 bytes (17.74%) | bank7 complete ($C07B-$FF6F + reset); bank0 $8000-$A642 in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -115,6 +115,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank0 $A26B routines ($A26B-$A328) | done | Hand ca65 asm (190 bytes): $A26B ($072C+$78 ptr via $9AA8, $00/$01/$02 nested loops via $A2D4 tile pack -> $0526,x, $0E/$0F+$D0 advance), $A2F5/$A2FB entries ($A647/$A5E3 -> $A301 $A35F call, inc $0525 cmp #$0A -> $A325), $A31B ($EA=1 / $0566=$88 variants -> $A325; $A31C $074F/$EE setup fallthrough), $A325 inc $0524 tail. Gate A PASS |
 | Asm: bank0 $A329 routines ($A329-$A3DE) | done | Hand ca65 asm (182 bytes): $A329 (dec $0566 cmp #$FF -> $A325 tail), $A336 clears, $A345 copy loops ($9C1A/$9D1A,y -> $7800/$7900,y), $A35F ($A546/$A3B3/$A558/$A56B chain, $05/$06/$04 select logic -> $0526,x via $A589), $A3B3 ($01+$78 php-split -> $03/$0363,y, inc $0525 -> $02), $A3D7 dec/bpl/jmp $A267 tail. Gate A PASS |
 | Asm: bank0 $A3DF routines ($A3DF-$A545) | done | Hand ca65 asm (359 bytes): $A3DF ($9AA8 ptr, $055A,x stream copy, $DFDB/$C24F pair loops), $A44C ($A3B3/$A558/$A56B chain, $06 selects via $072C/$04, $0526,x via $A589 -> jmp $A3A5), $A49F ($0362 loop, $072C/$072A coord math, $0525<<5 rol pack -> $0363-$0365,y writes, $053E,x copy loops). Gate A PASS |
+| Asm: bank0 $A546 routines ($A546-$A642) | done | Hand ca65 asm (253 bytes): $A546 ($A49F call, $072A/$072C -> $00/$01), $A558 ($0364/$0365,y writes), $A56B ($072C+$78 & $F0/$E0 vs $07), $A57E ptr add, $A589 ($0366,y + $20 advance), $A5A4 (div/mod loops $E8/$64/$0A -> $00/$01), $A5E3 ($0525 ptr pairs $9B5A/$9B6E,y -> $053E/$054C,y copies, $077B scan -> $054D=$FA). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
