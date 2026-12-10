@@ -4925,7 +4925,48 @@ ba88d:
         .byte $00, $FF, $FF, $FF, $01, $02, $01, $02, $FF, $FF, $FF, $FF, $00, $00, $00, $01
         .byte $02, $03, $12, $16, $2A, $16, $0F, $0F, $30, $01, $31, $01, $18, $01, $12, $21
         .byte $30, $21, $36, $21, $30, $01, $31, $01, $2A, $11
-.incbin "build/rom.nes", $2A18, $15F8
+; --- Hand asm: bank0 $AA08 routine + $AA40 FF slice ($AA08-$AB3F).
+        sta $0738
+        sta $0706
+        sta $0707
+        sta $0561
+        sta $0748
+        sta $073F
+        sta $075C
+        sta $0701
+        ldx #$01
+        stx $075D
+        stx $075F
+baa28:
+        jsr $CB18
+        dex
+        bpl baa28
+        stx $0708
+        jsr $A057
+        ldy #$88
+baa36:
+        lda $A97F,y
+        sta $6957,y
+        dey
+        bne baa36
+        rts
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+.incbin "build/rom.nes", $2B50, $14C0
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
