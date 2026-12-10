@@ -217,5 +217,139 @@ g82b6:
         dex
         bpl g82b6
         rts
-.incbin "build/rom.nes", $C2D9, $3D37
+; --- Hand asm: bank3 $82C9 routines ($82C9-$83C9).
+; $82C9 overlap/head bytes (lda $82C9,x table):
+        .byte $EA, $90, $8F, $EA, $8E, $8D
+; $82CF:
+        ldx #$05
+        lda $0730
+        and #$0F
+        ora #$90
+        sta $0730
+g82db:
+        jsr $C944
+g82de:
+        lda $82C9,x
+        sta ($0E),y
+        dex
+        jsr $DF58
+        and #$F0
+        cmp #$C0
+        bcc g82de
+        inc $0730
+        cpx #$FF
+        bne g82db
+        rts
+; $82F5:
+        jsr $C944
+g82f8:
+        lda #$49
+        sta ($0E),y
+        iny
+        lda #$49
+        jsr $DF4A
+        tay
+        and #$F0
+        cmp #$B0
+        bcc g82f8
+        rts
+; $830A:
+        lda $0730
+        and #$0F
+        ora #$B0
+        sta $0730
+        lda #$40
+        sta $00
+g8318:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+g8321:
+        lda $00
+        jsr $DEE7
+        dex
+        bpl g8321
+        lda #$92
+        sta $00
+        jsr $DF4C
+        and #$F0
+        cmp #$D0
+        bcc g8318
+        rts
+; $8337 table bytes:
+        .byte $D3, $CC, $CC
+; $833A:
+        lda $0731
+        and #$0F
+        sta $0731
+        lda $0730
+        and #$0F
+        ora #$40
+        sta $0730
+g834c:
+        ldx #$02
+        jsr $C944
+g8351:
+        lda $8337,x
+        sta ($0E),y
+        iny
+        dex
+        bpl g8351
+        jsr $DF4C
+        dec $0731
+        bpl g834c
+        rts
+; $8363 table bytes:
+        .byte $92, $56, $51
+; $8366:
+        lda #$02
+        sta $00
+        lda $0730
+        and #$0F
+        ora #$A0
+        sta $0730
+g8374:
+        ldx $00
+        lda $8363,x
+        sta $01
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+g8384:
+        lda $01
+        jsr $DEE7
+        dex
+        bpl g8384
+        jsr $DF4C
+        dec $00
+        bpl g8374
+        rts
+; $8393 table bytes (lda $8394,x):
+        .byte $53, $8B, $8A, $89, $54, $91, $91, $8C, $EA, $91, $91, $8C, $58, $91, $91, $8C
+; $83A3:
+        lda #$00
+        beq g83b3
+        lda #$01
+        bne g83b3
+        lda #$02
+        bne g83b3
+        lda #$03
+g83b3:
+        asl a
+        asl a
+        ora #$03
+        tax
+        lda #$03
+        sta $00
+        jsr $C944
+g83bd:
+        lda $8394,x
+        jsr $DF56
+        dex
+        dec $00
+        bpl g83bd
+        rts
+.incbin "build/rom.nes", $C3DA, $3C36
 
