@@ -565,7 +565,96 @@ b8512:
         sta $0568
 b8527:
         rts
-.incbin "build/rom.nes", $538, $3AD8
+; --- Hand asm: bank0 $8528 tables + $8558 encounter ($8528-$8600).
+        .byte $3D, $07, $4D, $34, $34, $20, $40, $62, $36, $24, $59, $5B, $4B, $4C, $17, $3E
+        .byte $0B, $39, $2E, $02, $08, $08, $3C, $15, $FF, $3A, $3C, $66, $49, $3C, $21, $63
+        .byte $51, $FF, $FF, $3C, $3E, $2D, $04, $17, $03, $22, $3D, $FF, $43, $28, $28, $34
+; $8558:
+        lda #$00
+        sta $07AC
+        sta $07AD
+        inc $0729
+        jsr $8284
+        jsr $841B
+        jsr $8726
+        lda $7D
+        beq b8573
+        jmp $86AF
+b8573:
+        jsr $84BF
+        lda $70
+        bne b857d
+        jmp $8601
+b857d:
+        jsr $8A07
+        ldx #$3D
+b8582:
+        lda $6A00,x
+        and #$7F
+        cmp $73
+        bne b8594
+        lda $6A3F,x
+        and #$3F
+        cmp $74
+        beq b8599
+b8594:
+        dex
+        bpl b8582
+        .byte $30, $68
+b8599:
+        cpx #$29
+        bne b85a9
+        lda $0706
+        cmp #$01
+        beq b85a9
+        lda $0787
+        .byte $F0, $58
+b85a9:
+        stx $0748
+        ldx #$01
+b85ae:
+        lda $74
+        cmp $8528,x
+        bne b85d2
+        lda $73
+        cmp $852A,x
+        bne b85d2
+        inx
+        stx $07A9
+        lda #$C0
+        sta $EC
+        asl a
+        sta $81
+        asl a
+        sta $0729
+        lda #$17
+        sta $0736
+        bne b85fb
+b85d2:
+        dex
+        bpl b85ae
+        ldy $0706
+        beq b85eb
+        lda $73
+        cmp $8553,y
+        bne b85eb
+        lda $74
+        cmp $8555,y
+        bne b85eb
+        sta $07AD
+b85eb:
+        lda #$00
+        sta $0729
+        inc $0726
+        inc $0736
+        lda #$06
+        sta $0768
+b85fb:
+        lda #$00
+        sta $074C
+b8600:
+        rts
+.incbin "build/rom.nes", $611, $39FF
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000

@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$8528`/`$8558` | Tables + encounter (HAND ASM, $8528-$8600): $8528-$8557 tables, $8558 probes, $857D $6A00 scan, $85A9 pair scan/encounter setup. Gate A PASS. |
 | bank0 `$841B`/`$84BF` | Velocity logic (HAND ASM, $841B-$8527): clear loop, chase windows -> $056D/$0575, $051B split, $84AD/$84B6 tables, $84BF spell gates. Gate A PASS. |
 | bank0 `$8332` slot updater | Slot loop (HAND ASM, $8332-$841A): integrate/OAM writes, tile select tables, hit window via $870F, cull/dex loop. Gate A PASS. |
 | bank0 `$8229`/`$8284` | Tables + tile spawn (HAND ASM, $8229-$8331): overlapping indexed tables, $8284 $DFEF probe/match, $82B0 setup, $82ED slot scan/spawn writes. Gate A PASS. |
