@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$8E9C`/`$8ED8` | Data + routine (HAND ASM, $8E9C-$8F57): ptr/data tables, $8ED8 gates, $8EEB setup, $8F0F countdown loop via $8F58, $8EBA copy. Gate A PASS. |
 | bank0 `$8D7B`/`$8DC3` | Tables + routine (HAND ASM, $8D7B-$8E9B): data/bit tables, $8DC3 counter/table adjust, $8E1F bit loop, $8E44/$8E5D/$8E73 tails. Gate A PASS. |
 | bank0 `$8C48` routines | Ptr helper + stream + init (HAND ASM, $8C48-$8D7A): $6000,y ptr, $8C57 row stream, $8CDD table/zero-fill/field copies -> $99D4 -> jmp $C72D. Gate A PASS. |
 | bank0 `$8B3A` build loop | Build loop (HAND ASM, $8B3A-$8C47): $8B42 row loop, $8B76 header, $8BA8 stream pack, $8BEF shift helpers, $8BFE fill/scan. Gate A PASS. |
