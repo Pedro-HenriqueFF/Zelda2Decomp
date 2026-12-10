@@ -3031,7 +3031,122 @@ b98fb:
         ora #$40
         sta $ED
         rts
-.incbin "build/rom.nes", $1918, $26F8
+; --- Hand asm: bank0 $9908 routines ($9908-$99E5).
+        jsr $98A6
+        ldy $9D,x
+        lda $8D,x
+        jsr $D55E
+        lda $36,x
+        sta $0200,y
+        lda $5A,x
+        sbc $072C
+        sta $0203,y
+        inc $8D,x
+        inc $8D,x
+        rts
+b9924:
+        rts
+; $9925:
+        ldy $D1
+        beq b9924
+        lda $0728
+        bne b9924
+        sta $05C9
+        .byte $AD, $14, $00
+        sta $00
+        ldx $5F
+        lda $072A
+        cmp $69C1,y
+        bmi b9949
+        bne b9955
+        lda $072C
+        cmp #$04
+        bcs b9955
+b9949:
+        dex
+        bne b9971
+        lda $CC
+        clc
+        adc #$20
+        cmp #$90
+        bcc b9971
+b9955:
+        lda $072C
+        clc
+        adc #$02
+        lda $072A
+        adc #$00
+        cmp $69C4,y
+        bne b9977
+        dex
+        beq b9971
+        lda $CC
+        sec
+        sbc #$20
+        cmp #$51
+        bcc b9977
+b9971:
+        inc $05C9
+        jmp $99D4
+b9977:
+        ldy $00
+        tya
+        beq b99e5
+        clc
+        adc $0721
+        sta $0721
+        ldx #$01
+        stx $071F
+        dex
+        tya
+        pha
+        bpl b9991
+        dex
+        inc $071F
+b9991:
+        stx $00
+        ldy $071F
+        cpy $0720
+        beq b99bd
+        lda $0721
+        bmi b99a4
+        cmp #$20
+        bcc b99bd
+b99a4:
+        sty $0720
+        lda $0740
+        cmp #$06
+        bcs b99b8
+        cmp #$02
+        bcs b99b5
+        jsr $9A30
+b99b5:
+        jsr $9A30
+b99b8:
+        lda #$00
+        sta $0740
+b99bd:
+        pla
+        clc
+        adc $072C
+        sta $072C
+        sta $FD
+        lda $072A
+        adc $00
+        sta $072A
+        and #$01
+        sta $0746
+b99d4:
+        lda $072C
+        clc
+        adc #$FF
+        sta $072D
+        lda $072A
+        adc #$00
+        sta $072B
+b99e5:
+        rts
+.incbin "build/rom.nes", $19F6, $261A
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
