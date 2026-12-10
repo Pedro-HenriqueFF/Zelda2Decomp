@@ -132,6 +132,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank1 `$9E0A` routines | $9E0C OAM-fill routine + $9EB2 routine; $FF run to $9FFF (HAND ASM, $9E0A-$9FFF). Gate A PASS. |
 | bank1 `$A000` pointer tables | idx2 main (63w) + extra (63w) record-pointer tables (HAND ASM, $A000-$A0FD). Gate A PASS. |
 | bank1 `$A0FE` data | Byte tables + zero run before first idx2 record $A26C (HAND ASM, $A0FE-$A26B). Gate A PASS. |
+| bank1 `$A26C` idx2 records | Records $A26C-$A408 (12 records, HAND ASM, $A26C-$A431). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
