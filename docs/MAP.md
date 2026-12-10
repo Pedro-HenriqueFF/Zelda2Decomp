@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank7 `$FD00` sprite data | Sprite pattern data slice 11 (HAND ASM, $FD00-$FDFF): 256B .byte data; 368B remain to $FF70. Gate A PASS. |
 | bank7 `$FC00` sprite data | Sprite pattern data slice 10 (HAND ASM, $FC00-$FCFF): 256B .byte data; 624B remain to $FF70. Gate A PASS. |
 | bank7 `$FB00` sprite data | Sprite pattern data slice 9 (HAND ASM, $FB00-$FBFF): 256B .byte data; region continues beyond $FC00. Gate A PASS. |
 | bank7 `$FA00` sprite data | Sprite pattern data slice 8 (HAND ASM, $FA00-$FAFF): 256B .byte data; region continues beyond $FB00. Gate A PASS. |
