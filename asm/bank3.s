@@ -543,5 +543,14 @@ g8698:
         .byte $60
 ; --- Hand asm: bank3 $8BB1 FF padding ($8BB1-$90EF).
         .res $53F, $FF
-.incbin "build/rom.nes", $D100, $2F10
+; --- Hand asm: bank3 $90F0 idx0 records ($90F0-$9133).
+; Records $90F0; next $9134.
+        .byte $44, $20, $18, $30, $F0, $00, $F1, $3F, $52, $8F, $71, $A0, $72, $A0, $F4, $26
+        .byte $74, $A0, $A1, $05, $F1, $4E, $70, $A0, $90, $08, $A2, $05, $51, $89, $F1, $26
+        .byte $F9, $01, $F3, $00, $F1, $3F, $52, $8C, $A1, $09, $72, $A0, $74, $A0, $74, $A0
+        .byte $A1, $05, $F1, $4E, $50, $8C, $90, $08, $72, $A0, $A0, $05, $F4, $26, $F0, $04
+        .byte $A3, $09, $F4, $03
+; --- Hand asm: bank3 $9134 FF padding ($9134-$93FF).
+        .res $2CC, $FF
+.incbin "build/rom.nes", $D410, $2C00
 
