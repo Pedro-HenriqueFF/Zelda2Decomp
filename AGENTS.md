@@ -26,7 +26,11 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `cargo test --workspace`
 - `cargo test -p z2-core --test golden_boot <name>`  # single port-golden test (boot_zero / start_file_select)
 - `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
-- `tools/check_asm_slice.py [--segment PRG0]`     # incbin arithmetic + listing-vs-ROM diff (run before Gate A on asm slices)
+- `tools/check_asm_slice.py [--segment PRG0]`     # incbin arithmetic + listing-vs-ROM diff + segment totals + jmp-label scan (run before Gate A on asm slices)
+- `tools/ff_chunk.py <start_hex> <len_hex> <old_incbin_line> [base_hex]`  # $FF run slice (.res) with asserted arithmetic
+- `tools/splice_records.py <start_hex> <end_hex> <old_incbin_line> [tag] [bank]`  # .byte-row record slices from ROM
+- `tools/transplant_block.py <header_substr> <old_incbin_line> <resume_hex> <label_prefix> [OLD>NEW ...]`  # mirror-bank block transplant (bounded extraction)
+- `tools/mirror_diff.py [bankN]`                  # identical-range map vs reference bank (Phase 1)
 - Tiered verification: asm-only commits need Gate A + checker + `cargo test --workspace` + `next_screen` golden; clippy/fmt only when Rust changes; full golden set + FCEUX cross-check per bank/system milestone.
 - `tools/oracle/run_cross_check.sh [frames] [start_frame]`  # z2-nes vs FCEUX oracle (local `tools/fceux/`; see STATUS)
 - `cargo run -p z2-nes --example record_golden -- <out.txt> <frames> <pulse_at|-1> [len]`  # re-record goldens (needs STATUS root-cause note)
@@ -57,6 +61,11 @@ Done = code + passing gate + ledger updated + committed. No manual playtest is a
 - Keep original addresses/banks in labels (e.g. `Bank3_B800_Name`) until a name is verified.
 - Byte-identical skeleton first: untouched banks assembled via `.incbin` of the local ROM
   (gitignored) so gate A never drifts as routines are replaced with real asm.
+- `$FF` padding runs: one `.res` for the whole run in a single slice (no 512B chunking);
+  always compute end addresses in-script with asserts (off+len == segment end), never
+  by hand hex arithmetic. Per-bank label prefixes for new slices: PRG2 `g`, PRG3 `h`,
+  PRG4 `i`, PRG5 `j`, PRG6 `k` (banks 0/1/7 keep existing labels); `jmp`/`jsr` operands
+  are always literals, labels only for relative branches.
 
 ## Rust safety & determinism
 - `#![forbid(unsafe_code)]` in our crates. No unwrap/expect/panic on ROM/game data — return errors.
