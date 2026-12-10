@@ -3555,7 +3555,72 @@ dbfd_08:
         sta $0584,y
 dc44:
         rts
-.incbin "build/rom.nes", $1C010 + $1C45, $232B
+; --- Hand asm: $DC45 tables + $DC4F writer + $DC91 facing.
+        .byte $0C, $F4, $03, $13, $F3, $E3, $D3, $C3
+        .byte $03, $13
+; $DC4F:
+        lda $12
+        and #$1F
+        bne dc4f_90
+        jsr $DBFB
+        bcs dc4f_90
+        lda $051B,x
+        and #$07
+        tax
+        lda $29
+        adc $DC47,x
+        sta $30,y
+        txa
+        and #$01
+        sta $044C,y
+        tax
+        lda $072C
+        adc $DC45,x
+        sta $54,y
+        lda $072A
+        adc #$00
+        sta $42,y
+        lda $DBF9,x
+        sta $77,y
+        inx
+        stx $66,y
+        ldx $10
+        lda #$01
+        sta $87,y
+dc4f_90:
+        rts
+; $DC91:
+        ldy #$01
+        lda $4D
+        adc #$08
+        pha
+        lda $3B
+        adc #$00
+        sta $0E
+        pla
+        sbc $4E,x
+        sta $0F
+        lda $0E
+        sbc $3C,x
+        bpl dc91_aa
+        iny
+dc91_aa:
+        sty $60,x
+        dey
+        rts
+; $DCAE:
+        lda $0504,x
+        bne dc91_c2
+        lda #$20
+        ldy $0414,x
+        bpl dc91_bc
+        lda #$00
+dc91_bc:
+        sta $0504,x
+        inc $B6,x
+        rts
+dc91_c2:
+.incbin "build/rom.nes", $1C010 + $1CC2, $22AE
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

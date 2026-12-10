@@ -32,6 +32,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | Address (bank) | Fact |
 |---|---|
 | bank7 `$CE77` | Generic-copy tail (HAND ASM, $CE77-$CF20): $9400/$A900 -> $6D00 x673 copy loop, $9624-table -> $6DE2 fill, stage tails ($0736/$075F). Completes boot_copy_chunk. Gate A PASS. |
+| bank7 `$DC45`/`$DC91`/`$DCAE` | Tables + facing (HAND ASM, $DC45-$DCC1): $DC45/$DC47 offset tables, $DC4F $DBFB-probe writer, $DC91 facing helper, $DCAE arm head. Gate A PASS. |
 | bank7 `$DA54`/`$DACD`/`$DB4F`/`$DBCE` | Type-16/17 tails + helpers (HAND ASM, $DA54-$DC44): $DA54 pattern/snap logic, $DACD bounce via $70+$DACD table, $DB4F $20E0 dispatch + altitude writer, $DBCE/$DBFD slot search helpers, $DC15 counter. Gate A PASS. |
 | bank7 `$D91E`/`$DA02` | Type-0 body + dead-check (HAND ASM, $D91E-$DA53): $C9/$81 arm gate, $DE40 tail, touch/release paths, $E371 hit path, $DA02 pla/pla tail-jump to $DE40. Gate A PASS. |
 | bank7 `$D78B`/`$D7E1`/`$D886`/`$D8C0` | Type-15/16/17 updates (HAND ASM, $D78B-$D91D): spawn-child scan+init, despawn gates, gravity loops, $DBCE facing check, $E8EB hooks, stage tails. Gate A PASS. |
