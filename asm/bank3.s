@@ -1192,5 +1192,47 @@ h9b45:  ldx $10
         .byte $D8, $00, $DE, $0F, $18, $60, $90, $00, $14, $06, $32, $07, $21, $06, $0D, $07
         .byte $48, $06, $18, $06, $32, $07, $28, $06, $06, $07, $46, $06, $09, $20, $08, $7A
         .byte $E1, $00, $AB, $0F, $0E, $09, $20, $08, $7A, $E1, $00
-.incbin "build/rom.nes", $DB93, $247D
+; --- Hand asm: bank3 $9B83 data head + $9B86 twin routines + $D385 inline tables ($9B83-$9C10).
+; $9B83-$9B85 data bytes; twin1 $9B86 (txa>>4, dex, $0730&$F0 cmp #$F0 -> +$0F adjust,
+; txa, jsr $D385) + inline table1 $9B9F-$9BCA; twin2 $9BCB ($0730&$F0 cmp #$F0 -> +$10
+; adjust, txa, jsr $D385) + inline table2 $9BDD-$9C10. Tables are $D385 word tables
+; (byte0 dummy, words from +1).
+        .byte $AB, $0F, $07
+        txa
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tax
+        dex
+        lda $0730
+        and #$F0
+        cmp #$F0
+        bne h9b9b
+        txa
+        clc
+        adc #$0F
+        tax
+h9b9b:  txa
+        jsr $D385
+; $9B9F-$9BCA $D385 table1:
+        .byte $EE, $80, $EE, $80, $F2, $80, $F6, $80, $3B, $81, $3F, $81, $43, $81, $47, $81
+        .byte $55, $81, $7E, $81, $82, $81, $8C, $81, $02, $81, $6D, $9C, $8C, $9C, $95, $8B
+        .byte $3A, $83, $A8, $81, $D2, $81, $5B, $86, $66, $83, $0A, $83
+        lda $0730
+        and #$F0
+        cmp #$F0
+        bne h9bd9
+        txa
+        clc
+        adc #$10
+        tax
+h9bd9:  txa
+        jsr $D385
+; $9BDD-$9C10 $D385 table2:
+        .byte $A4, $83, $A8, $83, $AC, $83, $B0, $83, $F5, $82, $83, $86, $62, $86, $68, $86
+        .byte $B2, $82, $93, $86, $7C, $86, $56, $9C, $5C, $9C, $78, $86, $8E, $8B, $8E, $8B
+        .byte $6C, $82, $70, $82, $74, $82, $78, $82, $CF, $82, $32, $9C, $11, $9C, $A1, $9C
+        .byte $A5, $9C, $AC, $9C
+.incbin "build/rom.nes", $DC21, $23EF
 

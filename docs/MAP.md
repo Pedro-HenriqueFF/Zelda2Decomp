@@ -171,6 +171,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$99B0` routines | $99B9 contact check, $9A1D alt path, $9A50/$9A68/$9A8A/$9A9B helpers, $9ABD tail (HAND ASM, $99B0-$9AC7). Gate A PASS. |
 | bank3 `$9AC8` sprite gate | $049E countdown + $9AE8 builder select to jsr $F1F4/jmp $F0D7 (HAND ASM, $9AC8-$9B47). Gate A PASS. |
 | bank3 `$9B48` data tables | Pointer/pattern data pointed to by $856B table run (HAND ASM, $9B48-$9B82). Gate A PASS. |
+| bank3 `$9B86` twins | $9B86/$9BCB $D385-dispatch twins + inline tables (HAND ASM, $9B83-$9C10). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
