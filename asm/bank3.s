@@ -1234,5 +1234,37 @@ h9bd9:  txa
         .byte $B2, $82, $93, $86, $7C, $86, $56, $9C, $5C, $9C, $78, $86, $8E, $8B, $8E, $8B
         .byte $6C, $82, $70, $82, $74, $82, $78, $82, $CF, $82, $32, $9C, $11, $9C, $A1, $9C
         .byte $A5, $9C, $AC, $9C
-.incbin "build/rom.nes", $DC21, $23EF
+; --- Hand asm: bank3 $9C11 routine + $9C28 data + $9C32 routine ($9C11-$9C55).
+; $9C11 ($0730&$0F|$90 -> $0730, jsr $C944, lda #$E3 jsr $DF56, lda #$E4 sta ($0E),y) rts $9C27;
+; $9C28-$9C31 data (read via $9C28,x); $9C32 (ldx #$09 loop: $0730 update, jsr $C944,
+; lda $9C28,x jsr $DEE7, dex/bmi rts, cpx #$04 bne loop, jsr $DF4C/tay/jmp loop) rts $9C55.
+        lda $0730
+        and #$0F
+        ora #$90
+        sta $0730
+        jsr $C944
+        lda #$E3
+        jsr $DF56
+        lda #$E4
+        sta ($0E),y
+        rts
+; $9C28-$9C31 data:
+        .byte $DB, $D8, $DA, $D8, $D7, $40, $40, $D9, $40, $40
+        ldx #$09
+        lda $0730
+        and #$0F
+        ora #$90
+        sta $0730
+        jsr $C944
+h9c41:  lda $9C28,x
+        jsr $DEE7
+        dex
+        bmi h9c55
+        cpx #$04
+        bne h9c41
+        jsr $DF4C
+        tay
+        jmp $9C41
+h9c55:  rts
+.incbin "build/rom.nes", $DC66, $23AA
 
