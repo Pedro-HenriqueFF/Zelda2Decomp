@@ -603,5 +603,113 @@ g8698:
         .byte $3C, $00, $48, $34, $20, $34, $34, $34, $34, $34, $18, $34, $00, $18, $10, $08
         .byte $18, $00, $10, $08, $18, $3C, $28, $10, $20, $10, $08, $18, $10, $08, $18, $00
         .byte $00, $18, $10, $08, $18, $00, $10, $3C, $18, $00
-.incbin "build/rom.nes", $D6B8, $2958
+; --- Hand asm: bank3 $96A8 routines ($96A8-$9780).
+; $96A8 ($C9 gate -> jmp $DD3D/$DB53), $96B2 dedup scan ($B6,y/$A1,y vs $A1,x ->
+; $96C8 jsr $DD3D), $96D0-$96E3 overlap table bytes (read via $96D0/$96D3/$96DC/$96DE,y),
+; $96E4 free-slot scan, $96F0 spawn-init ($051B,x&3 -> $A1,x via $96D0,y; $072C/$072A +
+; $96DC/$96DE,y -> $4E,x/$3C,x; $60,x=y+1; $96D3,y -> $71,x; jsr $976B), $9740 shared
+; rts, $9741 table bytes, $9743 facing routine (jsr $DC91, $969A,y -> $71,x, jmp $976B),
+; $9757 ($2A,x-8, $AF,x=$80, $4E,x+$9740,y), $976B init tail to rts $9780.
+        lda $C9
+        beq h96af
+        jmp $DD3D
+h96af:  jmp $DB53
+        ldy #$05
+h96b4:  cpy $10
+        beq h96c4
+        lda $B6,y
+        beq h96c4
+        lda $A1,y
+        cmp $A1,x
+        beq h96c8
+h96c4:  dey
+        bpl h96b4
+        rts
+h96c8:  tya
+        tax
+        jsr $DD3D
+        ldx $10
+        rts
+; $96D0-$96E3 overlap table bytes:
+        .byte $19, $1A, $1B, $1C, $10, $F0, $0C, $F4, $08, $F8, $0C, $F4, $E0, $08, $FF, $01, $F6, $AF, $D0, $0B
+        ldx #$05
+h96e6:  lda $B6,x
+        beq h96f0
+        dex
+        bpl h96e6
+        ldx $10
+        rts
+h96f0:  lda $051B,x
+        sta $02
+        and #$03
+        tay
+        asl a
+        sta $00
+        lda $96D0,y
+        sta $A1,x
+        lda #$01
+        sta $B6,x
+        lda #$FF
+        sta $BC,x
+        lda #$01
+        sta $1A,x
+        lsr a
+        sta $AF,x
+        lda #$B0
+        sta $2A,x
+        lda $F7
+        and #$03
+        bne h971b
+        lda $02
+h971b:  and #$01
+        tay
+        lda $072C
+        clc
+        adc $96DC,y
+        sta $4E,x
+        lda $072A
+        adc $96DE,y
+        sta $3C,x
+        iny
+        sty $60,x
+        tya
+        adc $00
+        tay
+        lda $96D3,y
+        sta $71,x
+        jsr $976B
+        ldx $10
+        rts
+; $9741 table bytes (adc $9740,y at y=1/2):
+        .byte $F2, $0E
+h9743:  jsr $DC91
+        sty $00
+        lda $A1,x
+        asl a
+        adc $00
+        tay
+        lda $969A,y
+        sta $71,x
+        jmp $976B
+h9757:  lda $2A,x
+        sec
+        sbc #$08
+        sta $2A,x
+        lda #$80
+        sta $AF,x
+        ldy $60,x
+        lda $4E,x
+        clc
+        adc $9740,y
+        sta $4E,x
+h976b:  lda #$00
+        sta $05A5,x
+        sta $05B7,x
+        sta $05AB,x
+        lda #$10
+        sta $05B1,x
+        lda #$90
+        sta $05BD,x
+        rts
+.incbin "build/rom.nes", $D791, $287F
 
