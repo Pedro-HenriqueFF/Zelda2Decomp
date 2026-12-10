@@ -425,7 +425,147 @@ b8412:
         jmp $8336
 b841a:
         rts
-.incbin "build/rom.nes", $42B, $3BE5
+; --- Hand asm: bank0 $841B velocity logic ($841B-$8527).
+        lda $12
+        and #$0F
+        bne b8432
+        ldx #$07
+b8423:
+        lda #$00
+        sta $056D,x
+        sta $0575,x
+        lda $82,x
+        bne b8435
+b842f:
+        dex
+        bpl b8423
+b8432:
+        jmp $8332
+b8435:
+        lda $82,x
+        cmp #$03
+        bcs b8488
+        lda $12
+        cmp #$40
+        bcc b8488
+        lda #$70
+        sbc $2A,x
+        clc
+        adc $7F
+        clc
+        adc #$10
+        cmp #$20
+        bcs b8464
+        ldy #$01
+        lda $4E,x
+        sec
+        sbc $FD
+        cmp $0203
+        bcc b845d
+        ldy #$FF
+b845d:
+        tya
+        sta $0575,x
+        jmp $842F
+b8464:
+        lda $0203
+        sec
+        sbc $4E,x
+        clc
+        adc $FD
+        clc
+        adc #$10
+        cmp #$20
+        bcs b8488
+        ldy #$01
+        lda $2A,x
+        sec
+        sbc $7F
+        cmp #$70
+        bcc b8481
+        ldy #$FF
+b8481:
+        tya
+        sta $056D,x
+        jmp $842F
+b8488:
+        ldy #$01
+        lda $051B,x
+        bpl b8491
+        ldy #$FF
+b8491:
+        and #$04
+        bne b84a1
+        tya
+        sta $056D,x
+        clc
+        adc $2A,x
+        sta $2A,x
+        jmp $842F
+b84a1:
+        tya
+        sta $0575,x
+        clc
+        adc $4E,x
+        sta $4E,x
+        jmp $842F
+        .byte $00, $01, $FF, $00, $00, $00, $00, $00
+        .byte $00, $00, $00, $00, $00, $01, $00, $00
+        .byte $00, $FF
+; $84BF:
+        ldy $0562
+        lda $73
+        clc
+        adc $84B6,y
+        sta $75
+        sta $01
+        lda $74
+        clc
+        adc $84AD,y
+        sta $76
+        jsr $8A0D
+        lda $0568
+        beq b84f2
+        lda $0567
+        bne b84f1
+        lda $74
+        sta $00
+        lda $73
+        sta $01
+        jsr $DFF8
+        lda #$00
+        sta $0568
+b84f1:
+        rts
+b84f2:
+        lda $F5
+        and #$80
+        beq b8512
+        lda $0563
+        cmp #$0E
+        beq b8503
+        cmp #$06
+        bne b8512
+b8503:
+        lda $078B
+        beq b8512
+        lda #$04
+        sta $ED
+        jsr $E024
+        jmp $DFD2
+b8512:
+        lda $F5
+        and #$40
+        beq b8527
+        lda $0789
+        beq b8527
+        lda #$08
+        sta $EC
+        sta $0567
+        sta $0568
+b8527:
+        rts
+.incbin "build/rom.nes", $538, $3AD8
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
