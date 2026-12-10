@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 12579 / 131072 bytes (9.60%) | bank7 contiguous hand region $C07B-$FBFF + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 12835 / 131072 bytes (9.79%) | bank7 contiguous hand region $C07B-$FCFF + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -73,6 +73,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $F900 sprite data slice 7 ($F900-$F9FF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). Region continues past $FA00 (repeating frame data scanned). Gate A PASS |
 | Asm: bank7 $FA00 sprite data slice 8 ($FA00-$FAFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). Region continues past $FB00 (repeating frames). Gate A PASS |
 | Asm: bank7 $FB00 sprite data slice 9 ($FB00-$FBFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). Region continues past $FC00 (repeating frames). Gate A PASS |
+| Asm: bank7 $FC00 sprite data slice 10 ($FC00-$FCFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). 624 bytes remain to $FF70 reset block. Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
