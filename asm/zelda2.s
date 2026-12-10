@@ -7460,7 +7460,86 @@ y8387:
         .byte $F0, $01
 y838e:
         rts
-.incbin "build/rom.nes", $839F, $3C71
+; --- Hand asm: bank2 $838F routines + $8395/$8409 tables ($838F-$84FF) [mirror of bank1 slice; sole diff jsr $93BA @ $83E1; labels y-prefixed].
+        jsr $83A1
+        jmp $DF79
+        .byte $0A, $00, $00, $82, $6C, $6C, $00, $00, $82, $6C, $6C, $FF
+; $83A1:
+        jsr $DF01
+        lda #$00
+        sta $7D
+        ldy #$0B
+y83aa:
+        lda $8395,y
+        sta $0301,y
+        dey
+        bpl y83aa
+        lda $79
+        sta $0302
+        sta $0307
+        lda $7A
+        sta $0303
+        clc
+        adc #$01
+        sta $0308
+        lda $76
+        sta $00
+        lda $75
+        sta $01
+        rts
+; $83CF:
+        lda $00
+        cmp #$40
+        bcs y8404
+        lda $01
+        sec
+        sbc #$1E
+        sta $04
+        cmp #$4B
+        bcs y8404
+        jsr $93BA
+        inc $00
+        lda #$00
+        sta $03
+        ldx #$03
+y83eb:
+        lda ($0E),y
+        and #$0F
+        sta $02
+        lda ($0E),y
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sec
+        adc $03
+        sta $03
+        cmp $00
+        bcs y8408
+        iny
+        jmp $83EB
+y8404:
+        lda #$0C
+        sta $02
+y8408:
+        rts
+; $8409 table ($8409-$84E6):
+        .byte $5D, $5E, $62, $63, $67, $68, $6F, $70, $74, $75, $79, $7A, $7B, $7C, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $38, $39, $3A, $3B, $FD, $FD, $FD, $FD, $FF, $FF
+        .byte $FF, $FF, $53, $53, $54, $54, $3C, $3D, $F4, $F4, $3D, $3D, $F4, $F4, $3C, $3D
+        .byte $F4, $3E, $3D, $3D, $3F, $F4, $6E, $6E, $6F, $6F, $44, $45, $46, $47, $33, $45
+        .byte $34, $47, $F4, $7C, $F4, $7C, $28, $2C, $29, $2C, $2A, $2C, $2B, $2C, $7F, $FE
+        .byte $7F, $FE, $2C, $2D, $2E, $2F, $A1, $9F, $A2, $A0, $9D, $9E, $9F, $A0, $A1, $A3
+        .byte $A2, $A4, $9D, $A3, $9E, $A4, $88, $89, $8A, $8B, $8A, $8B, $8A, $8B, $8A, $8B
+        .byte $8C, $8D, $A7, $A8, $A9, $AA, $A8, $A8, $AA, $AA, $40, $40, $42, $42, $40, $41
+        .byte $42, $43, $7D, $F4, $7D, $F4, $87, $F4, $87, $F4, $87, $6D, $87, $6F, $92, $93
+        .byte $92, $93, $68, $69, $68, $69, $98, $99, $98, $99, $4E, $4F, $F4, $F4, $4E, $4F
+        .byte $4E, $4F, $4C, $4D, $4C, $4D, $78, $79, $78, $79, $A5, $A5, $A6, $A6, $8E, $8F
+        .byte $90, $91, $98, $99, $98, $99, $98, $99, $98, $99, $FE, $FE, $FE, $FE, $F4, $F4
+        .byte $F4, $35, $9A, $9B, $9A, $9B, $50, $51, $52, $53, $50, $54, $52, $55, $7A, $7F
+        .byte $7C, $81, $36, $36, $37, $37, $48, $49, $4A, $4B, $99, $99, $99, $99
+        .res $19, $FF
+.incbin "build/rom.nes", $8510, $3B00
 
 .segment "PRG3"
 .incbin "build/rom.nes", $C010, $4000
