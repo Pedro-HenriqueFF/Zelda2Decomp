@@ -1,12 +1,12 @@
 # STATUS — work ledger
 
-Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$9FFF; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$9FFF; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 57187 / 131072 bytes (43.63%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$9FFF; bank7 $C07B-$FFDF in `asm/zelda2.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~26419B, tables/pattern data ~17449B, `$FF` padding ~13319B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 65377 / 131072 bytes (49.88%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank7 $C07B-$FFDF in `asm/zelda2.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~26535B, tables/pattern data ~19752B, `$FF` padding ~19090B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -36,7 +36,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 |---|---|---|---|---|---|
 | PRG0 | 8789 | 1839 | 5756 | 0 | complete |
 | PRG1 | 2830 | 7111 | 6441 | 0 | complete |
-| PRG2 | 2983 | 4725 | 484 | 8192 | $8000-$9FFF |
+| PRG2 | 3099 | 7028 | 6255 | 0 | complete |
 | PRG3 | 0 | 0 | 0 | 16384 | — |
 | PRG4 | 0 | 0 | 0 | 16384 | — |
 | PRG5 | 0 | 0 | 0 | 16384 | — |
@@ -222,6 +222,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Asm: bank2 $8D52 records ($8D52-$8E61) | done | Hand ca65 asm (272 bytes): .byte rows for 7 records $8D52/$8D80/$8DA0/$8DB5/$8DDC/$8DF7/$8E2E via splice_records (bank2 $8523 boundaries). Gate A PASS (byte-identical) + checker PASS |
 | Asm: bank2 $8E62 records ($8E62-$8F9A) | done | Hand ca65 asm (313 bytes): .byte rows for 10 records $8E62/$8E7E/$8E96/$8EB4/$8EBF/$8F0B/$8F27/$8F71/$8F84/$8F8A via splice_records (bank2 $8523 boundaries). Gate A PASS (byte-identical) + checker PASS |
 | Asm: bank2 $8F9B records ($8F9B-$9018) | done | Hand ca65 asm (126 bytes): .byte rows for final 5 table-verified records $8F9B/$8FA6/$8FBA/$8FF9/$9004 via splice_records (bank2 $8523 boundaries; $9019 is last start). Gate A PASS (byte-identical) + checker PASS |
+| Asm: bank2 $A000 tables + bulk mirror transplant ($A000-$BFFF) | done | Hand ca65 asm (8192 bytes): $A000 idx2 pointer tables (splice_records; main table 2-byte diff $8C96->$8CBC x2, extra table $72xx variant), then bulk transplant of bank1-identical span $A0FE-$BFFF (data/records/blob blocks y->g labels, single .res $163D FF run, $BF70 tail code+vectors). **Bank2 COMPLETE**. Gate A PASS (byte-identical) + checker PASS |
 | Asm: bank2 $9019 blob + $938F/$93BA routines ($9019-$93FF) | done | Hand ca65 asm (999 bytes): $9019-$938E blob rows (886B), $938F routine (ldx #$0D loop head, jsr $821D, $0730/$0731/$0717 updates), $93BA pointer-fetch twin (jsr target from $83E1), .res $37,$FF. Gate A PASS (byte-identical) + checker PASS |
 | Asm: bank2 $9400 dispatch/data tables + $95AD rts ($9400-$95AD) | done | Hand ca65 asm (430 bytes): $9400-$95AC .byte rows (word tables $962F/$9637/$964A/$9627/$965B, byte tables, $95AD dispatch word runs), $95AD type33-init rts. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank2 $95AE data + $9610 routines ($95AE-$96B2) | done | Hand ca65 asm (261 bytes): $95AE-$960F data rows, $9610/$961B bodies, $9627/$9632/$9648 variants (beq back to $962F), $967E sprite routine (no $00/$01 writes vs bank1 twin; ora overlap bytes byte-encoded). Gate A PASS (byte-identical) + checker PASS |
@@ -390,10 +391,10 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
    then asm replacement per-system. Gameplay entry found: letters + Select-
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
-5. **Asm replacement** — banks bank0, bank1, bank7 COMPLETE; in progress: bank2; remaining banks interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
+5. **Asm replacement** — banks bank0, bank1, bank2, bank7 COMPLETE; in progress: none; remaining banks interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
 6. **Queue** (first unfinished = next unit; at least 1 PORT/TRACE/DEBT unit per 3 ASM units):
    - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization (needs passing screen39 bird encounter — see Limitations)
-   - Q4 [ASM] bank2 $A000 cluster (bank1 COMPLETE)
+   - Q4 [ASM] bank3 $8000 cluster (banks 0/1/2 COMPLETE)
    - Q5 [DEBT] `$9678` fragment decode (PC-watch proven entries $96A8/$968D), then `$962E`/`$9D7B`/`$A830` need other-scenario traces
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
    - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; replace per-system, GAMEPLAY statics first)

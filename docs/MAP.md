@@ -152,6 +152,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank2 `$8D52` records | Records $8D52-$8E2E (7 records, HAND ASM, $8D52-$8E61). Gate A PASS. |
 | bank2 `$8E62` records | Records $8E62-$8F8A (10 records, HAND ASM, $8E62-$8F9A). Gate A PASS. |
 | bank2 `$8F9B` records | Final table-verified records $8F9B-$9004 (HAND ASM, $8F9B-$9018). Gate A PASS. |
+| bank2 `$A000` tables + mirror span | idx2 pointer tables + bulk-transplanted $A0FE-$BFFF identical span (HAND ASM, $A000-$BFFF). **Bank2 COMPLETE**. Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
