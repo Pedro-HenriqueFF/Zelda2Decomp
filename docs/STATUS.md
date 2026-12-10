@@ -248,7 +248,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   stage sequences identical but FCEUX one frame ahead from
   f1447 ($0736 0B->10->01->02->03 shifted; transient NT/SRAM
   diffs on wipe/staging frames only; port matches golden).
-  Next: $C4CB selection for other screens, palette variant
+  Next: $C4CB tail-constant generalization (needs a third-screen trace), palette variant
   mode>=3, z2-nes transition phase lag root-cause, $EEB2 death
   sprite builder + $EC02/$CF30/$DE00-transform tails. Live walk updates verified frame-by-
   frame vs probe seeds: type34 f1842->1843 (slot2: $4E/$2A/
@@ -289,14 +289,11 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
 5. **Asm replacement** — banks 7 (`$C000-$FFFF`) and 0 (`$8000-$BFFF`) COMPLETE; next banks 1-6 interleaved with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.
-   in progress ($8000-$BA3F done): finish the `$FF` run to `$BF6F` in larger
-   generated slices, hand-decode the `$BF70-$BFFF` tail, then banks 1-6
-   interleaved with Gate B work (item 6). One routine/table per session
-   under Gate A + `tools/check_asm_slice.py`.
-6. **Gate B / per-system decomp** (interleave with asm): `$C4CB` record
-   selection for other screens, palette mode>=3 variant, `$EEB2/$EC02/$CF30`
-   tails, live `$B6>=2` trace, f1447 transition phase-lag root-cause, town-entry
-   golden trace, then **APU state model**, towns/dungeons/bosses/endings.
+6. **Gate B / per-system decomp** (interleave with asm): `$C4CB` tail-constant
+   generalization (third-screen trace needed), palette mode>=3 variant,
+   `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447 transition phase-lag
+   root-cause, town-entry golden trace, overlap-debt burn-down (`$88B3` first),
+   then **APU state model**, towns/dungeons/bosses/endings.
 
 ## Blockers
 
