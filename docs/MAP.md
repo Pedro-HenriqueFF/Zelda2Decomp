@@ -162,6 +162,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$88A0` enemy table | Bank3 boot-copy table to $FF-run start $8BB1 (HAND ASM, $88A0-$8BB0). Gate A PASS. |
 | bank3 `$8BB1` FF padding | Whole $FF run to $90EF (HAND ASM, `.res $53F,$FF`). Gate A PASS. |
 | bank3 `$90F0` record + FF | $90F0 idx0-table record blob (68B) + $FF run to $93FF (HAND ASM, $90F0-$93FF). Gate A PASS. |
+| bank3 `$9400` tables + `$95AD` rts | Dispatch word runs ($95AD shared rts) + byte tables (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
