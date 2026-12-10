@@ -3853,7 +3853,113 @@ deb7:
         jsr $D1CE
         dex
         rts
-.incbin "build/rom.nes", $1C010 + $1EBE, $20B2
+; --- Hand asm: $DEBE integrator wrappers + $DF01 unpack.
+        jsr $DEC8
+        inc $057E,x
+        inc $057E,x
+        rts
+; $DEC8:
+        inx
+        jsr $D20A
+        dex
+        rts
+; $DECE:
+        inx
+        jsr $D19B
+        dex
+        rts
+; $DED4:
+        txa
+        clc
+        adc #$07
+        tax
+        jsr $D1CE
+        jsr $D20A
+        ldy #$02
+        jsr $F27D
+        ldx $10
+        rts
+; $DEE7:
+        sta ($0E),y
+        iny
+        tya
+        and #$0F
+        bne dee7_00
+        lda $0E
+        clc
+        adc #$D0
+        sta $0E
+        bcc dee7_fa
+        inc $0F
+dee7_fa:
+        lda $0730
+        and #$F0
+        tay
+dee7_00:
+        rts
+; $DF01:
+        lda $75
+        jsr $DF3F
+        sta $00
+        tya
+        asl a
+        asl a
+        asl a
+        asl a
+        ora $00
+        sta $0A
+        sta $77
+        lda #$08
+        sta $00
+        asl a
+        sta $7D
+        lda $0A
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        rol $00
+        asl a
+        rol $00
+        sta $01
+        lda $76
+        and #$0F
+        asl a
+        adc $01
+        sta $7A
+        lda $0A
+        and #$10
+        lsr a
+        ora $00
+        sta $79
+        lda #$00
+        sta $7E
+        rts
+; $DF3F:
+        ldy #$FF
+df3f_41:
+        iny
+        sec
+        sbc #$0F
+        bcs df3f_41
+        adc #$0F
+        rts
+; $DF4A:
+        sta ($0E),y
+        lda $0730
+        clc
+        adc #$10
+        sta $0730
+        rts
+; $DF56:
+        sta ($0E),y
+        tya
+        clc
+        adc #$10
+        tay
+        rts
+.incbin "build/rom.nes", $1C010 + $1F5E, $2012
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

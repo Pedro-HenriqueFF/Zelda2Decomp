@@ -39,6 +39,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D6DB` | Type-13 update body (HAND ASM, $D6DB-$D78A): jsr $08F0 + sed, $DA02/$D6C1 gates, $AF state machine with $D750 launched path. Mirrors staging upd_type13_d6df. Gate A PASS. |
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
+| bank7 `$DEBE`/`$DF01` | Integrator wrappers + unpack (HAND ASM, $DEBE-$DF5D): $DEC8/$DECE wrappers, $DED4 dual-integrate, $DEE7 stream tail, $DF01 coordinate unpack, $DF3F divide, store tails. Gate A PASS. |
 | bank7 `$D477`/`$D548`/`$D56D` | Death/anim cluster (HAND ASM, $D477-$D58E): $05E8 countdown + $074F bit, vblank-wait scroll latch, $CF30/$903A/$D5A7 call chain, $D548 sprite writer, $D56D dispatch tail. Gate A PASS. |
 | bank7 `$D39A`/`$D3CC`/`$D3E9` | Death-check cluster (HAND ASM, $D39A-$D476): $FF padding, $D3CA stub, $D3CC $0494 gate, $D3E9 anim timers, $D433 lifecounter chain. Gate A PASS. |
 | bank7 `$D346`/`$D367`/`$D382` | Joypad poll (HAND ASM, $D346-$D399): double-read debounce ($F5/$F7), controller shift reader, $D385 dispatcher entries ($D382 index=$073D*2, $D385 index=A). Gate A PASS. |
