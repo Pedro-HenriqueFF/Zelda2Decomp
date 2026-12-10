@@ -5364,7 +5364,114 @@ ea24:
         ldx $10
 ea31:
         rts
-.incbin "build/rom.nes", $1C010 + $2A32, $153E
+; --- Hand asm: $EA32 routine + $EAA0 tables + $EAE8 ($EA32-$EB24).
+        ldy $A1,x
+        lda $6E41,y
+        and #$0F
+        sta $09
+        inx
+        lda $A7,x
+        and #$F0
+        sta $A7,x
+        lda #$15
+        clc
+        adc $09
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        lda #$14
+        clc
+        adc $09
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        lda $02
+        sec
+        sbc #$10
+        sta $044B
+        lda $0E
+        sta $DA
+        lda $0F
+        sta $DB
+        lda #$01
+        ldy $70,x
+        bmi ea75
+        lsr a
+ea75:
+        clc
+        adc #$10
+        clc
+        adc $09
+        sta $00
+        pha
+        lda #$00
+        sta $01
+        jsr $E1BE
+        pla
+        clc
+        adc #$02
+        sta $00
+        lda #$00
+        sta $01
+        jsr $E1BE
+        dex
+        lda $0E
+        sta $DC
+        lda $0F
+        sta $DD
+        lda $03
+        sta $D9
+        rts
+; $EAA0 tables:
+        .byte $17, $09, $17, $09, $14, $0C, $14, $0C
+        .byte $15, $0B, $15, $0B, $12, $0E, $12, $0E
+        .byte $0E, $02, $0E, $02, $08, $08, $0E, $02
+        .byte $0E, $02, $08, $08, $00, $0F, $04, $04
+        .byte $E6, $E6, $FA, $FA, $00, $00, $E0, $E0
+        .byte $EC, $EC, $F0, $F0, $FA, $FA, $E8, $E8
+        .byte $E7, $E7, $F8, $F8, $00, $EA, $E5, $E5
+        .byte $EB, $EB, $F0, $E1, $E0, $00, $F0, $E8
+        .byte $00, $D0, $A0, $70, $60, $60, $61, $62
+; $EAE8:
+        sty $0C
+        lda $4D,x
+        clc
+        adc $EAA0,y
+        sta $0E
+        lda $3B,x
+        adc #$00
+        cmp #$04
+        bcs eb1d
+        tay
+        lda $0E
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc $EAE0,y
+        sta $0E
+        lda $EAE4,y
+        sta $0F
+        ldy $0C
+        lda $29,x
+        clc
+        adc $EAC0,y
+        and #$F0
+        sta $02
+        tay
+        cpy #$D0
+        bcc eb20
+eb1d:
+        lda #$40
+        .byte $2C
+eb20:
+        lda ($0E),y
+        sta $03
+        rts
+.incbin "build/rom.nes", $1C010 + $2B25, $144B
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

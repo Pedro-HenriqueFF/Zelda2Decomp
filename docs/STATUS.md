@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 8021 / 131072 bytes (6.12%) | bank7 contiguous hand region $C07B-$EA31 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 8264 / 131072 bytes (6.30%) | bank7 contiguous hand region $C07B-$EB24 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -54,6 +54,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $E870 table + $E880/$E8D5/$E8E7 routines ($E870-$E8F9) | done | Hand ca65 asm (138 bytes): $E870 16B table, $E880 $6DD5/$6DF9 type resolve ($0414,x, $05DE,x counter to 6, ror $0414,x, $051B,x&7 (+7 if y=2) indexed $E870 -> $048E,x) + $E8BF tail ($0504,x=$25, $B6=2, $EF=4, sec), $E8D5 box ($E9A2 -> jmp $E6A1), $E8E7 facing flip ($60,x^3, $71,x negate+1). Gate A PASS |
 | Asm: bank7 $E8FA tables + $E942 box builder ($E8FA-$E970) | done | Hand ca65 asm (119 bytes): $E8FA-$E941 72B tables (.byte data, read as $E8FA/$E8FB/$E8FC/$E8FD,y quartets), $E942 $6E1D,y<<2 index -> $CD/$2A,x + table adds -> $04/$06/$05/$07 box, $04+$06 carry -> $06=$04^$FF adjust. Gate A PASS |
 | Asm: bank7 $E971 table + $E975/$E9A2/$E9D8 box builders ($E971-$EA31) | done | Hand ca65 asm (193 bytes): $E971 4B table, $E975 box ($CC+9/$29+$E971,y), $E99C table + $E9A2 box ($047E vs $CC pha/iny, $80 bands), $E9D4/$E9D6 tables + $E9D8 box ($9F/$17 indexed), $E9F9 $04,x-$00,x+$06,x overlap scan, $EA14 $30,x cmp #$90 gate -> slot+7 $EAE8/$850C. Gate A PASS |
+| Asm: bank7 $EA32 routine + $EAA0 tables + $EAE8 ($EA32-$EB24) | done | Hand ca65 asm (243 bytes): $EA32 $6E41,y&$0F -> $09, $A7,x mask, $E1BE probes x3 ($15/$14/$70,x-sign $10-add pair) -> $044B/$DA/$DB/$DC/$DD/$D9 mirrors, $EAA0-$EAE7 72B tables (.byte data, $EAA0/$EAC0/$EAE0/$EAE4 indexed), $EAE8 ($4D,x+$EAA0,y -> $0E ptr, $3B,x page vs $EAE0/$EAE4, $29,x+$EAC0,y&$F0 -> $02, cpy #$D0 -> $40/bit-trick vs ($0E),y -> $03). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |

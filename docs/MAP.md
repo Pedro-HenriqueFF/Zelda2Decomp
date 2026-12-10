@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank7 `$EA32`/`$EAE8` | Probe builder + tables (HAND ASM, $EA32-$EB24): $EA32 $E1BE probes x3 + mirrors, $EAA0-$EAE7 tables, $EAE8 ptr builder ($EAA0/$EAE0/$EAE4/$EAC0 indexed, bit-trick $40 path). Gate A PASS. |
 | bank7 `$E971`/`$E975`/`$E9A2`/`$E9D8` | Box builders (HAND ASM, $E971-$EA31): $E971/$E99C/$E9D4 tables, $E975/$E9A2/$E9D8 box variants, $E9F9 overlap scan, $EA14 slot+7 probe gate. Gate A PASS. |
 | bank7 `$E8FA`/`$E942` | Tables + box builder (HAND ASM, $E8FA-$E970): 72B quartet tables, $E942 $6E1D,y<<2 -> $04/$05/$06/$07 box from $CD/$2A,x. Gate A PASS. |
 | bank7 `$E870`/`$E880` | Table + type resolve (HAND ASM, $E870-$E8F9): $E870 16B table, $E880 $6DD5/$6DF9 resolve ($05DE,x counter, $048E,x), $E8D5 box, $E8E7 facing flip. Gate A PASS. |
