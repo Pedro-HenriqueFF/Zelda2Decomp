@@ -40,6 +40,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank7 `$D625`/`$D6C1`/`$D6CA` | Spawn check (HAND ASM, $D625-$D6DA): $D6-table scan + activation (matches staging::enemy_spawn_check incl. (entry>>4)&7 $D5FB index), $D6C1 $E2EF gate, $D6CA $6D8D[type] dispatch to $D6D6 tail. Gate A PASS. |
 | bank7 `$D58F`/`$D5A7`/`$D603` | Frame loop (HAND ASM, $D58F-$D624): $D58F/$D59B pattern tables, $D5A7 loop ($0485 counter, $91/$97 writes, $D5DA $B6 dispatch), $D603 spawn guard. Gate A PASS. |
 | bank7 `$DF5E`/`$DF79` | Tables + search (HAND ASM, $DF5E-$E02C): $DF5E/$DF62/$DF66 tables, $DF79 ($0E)-stream search via $83CF, bank-dispatch stubs ($FFC9 tails). Gate A PASS. |
+| bank0 `$949E` routines | Advance/state routines (HAND ASM, $949E-$959B): table advance, $94C5 state machine via $D19B integrator tail. Gate A PASS. |
 | bank0 `$9341` routines | Counter/dispatch routines (HAND ASM, $9341-$949D): $9341 counter, $936B dispatch, $93BC table adjust, $942B gates, $9483 table select. Gate A PASS. |
 | bank0 `$92A9`/`$92BF` | Tables + routine (HAND ASM, $92A9-$9340): $92AA/$92B4 tables, $070E countdown, $92E9 nibble dispatch via $E070/$9610. Gate A PASS. |
 | bank0 `$918E` routines | Stage/spawn routines (HAND ASM, $918E-$92A8): $93AC tail, $91AF/$91E3 slot loops via $F27D, $9245 spawn writes. Gate A PASS. |
