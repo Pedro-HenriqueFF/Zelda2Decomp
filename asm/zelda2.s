@@ -7087,7 +7087,9 @@ b9eaf:
         .byte $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB
         .byte $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC
         .byte $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C, $BB, $FC, $FC, $FC, $3C
-.incbin "build/rom.nes", $6943, $16CD
+; --- Hand asm: bank1 $A933 FF padding ($A933-$AB32).
+        .res $200, $FF
+.incbin "build/rom.nes", $6B43, $14CD
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
