@@ -79,6 +79,12 @@ def check_listing(asm: pathlib.Path, rom: bytes, only_segment: str | None) -> li
                 continue
             addr = int(m.group(1), 16)
             for j, tok in enumerate(m.group(2).split()):
+                if addr + j >= BANK_SIZE:
+                    errors.append(
+                        f"PRG{bank} segaddr ${addr + j:04X} overflows "
+                        f"segment (size ${BANK_SIZE:X})"
+                    )
+                    continue
                 fileoff = PRG_BASE + bank * BANK_SIZE + addr + j
                 if fileoff >= ROM_SIZE:
                     errors.append(
