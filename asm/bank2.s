@@ -1799,5 +1799,90 @@ g9dd1:
         sta $01F4,y
 g9ddd:
         rts
-.incbin "build/rom.nes", $9DEE, $2222
+; --- Hand asm: bank2 $9DDE routines ($9DDE-$9E7B).
+; $9DDE:
+        lda $0504,x
+        ldx #$0A
+        asl a
+        beq g9de8
+        ldx #$08
+g9de8:
+        jmp $F0D7
+; $9DEB:
+        ldx #$02
+        stx $02
+        lda #$23
+        sta $03
+        lda #$0C
+        jsr $F0CC
+        lda $01FE,y
+        ora #$40
+        sta $01FE,y
+        rts
+; $9DFC:
+        ldx #$10
+        lda $12
+        lsr a
+        bcc g9e05
+        inx
+        inx
+g9e05:
+        jmp $F0D7
+; $9E08 overlap entry bytes (bpl $9E02) + table bytes:
+        .byte $10, $F8, $FF, $01, $02, $08
+; $9E0E:
+        lda $03
+        ora $0753
+        sta $03
+        lda $0504,x
+        .byte $D0, $5D
+        lda $00
+        clc
+        adc #$10
+        sta $00
+        lda $71,x
+        ldx #$14
+        cmp #$00
+        beq g9e3f
+        bpl g9e32
+        eor #$FF
+g9e32:
+        cmp #$09
+        lda #$04
+        bcs g9e39
+        asl a
+g9e39:
+        and $12
+        bne g9e3f
+        ldx #$16
+g9e3f:
+        jsr $F0D7
+        ldx $02
+        lda $C9
+        and $9E10,x
+        bne g9e79
+        lda $00
+        sec
+        sbc #$10
+        sta $0200,y
+        lda $01FE,y
+        sta $0202,y
+        lda #$DC
+        sta $0201,y
+        lda $01
+        clc
+        adc $9E0C,x
+        sta $0203,y
+        ldx $10
+        lda $81,x
+        beq g9e79
+        ldx $02
+        lda $0203,y
+        clc
+        adc $9E0E,x
+        sta $0203,y
+g9e79:
+        ldx $10
+        rts
+.incbin "build/rom.nes", $9E8C, $2184
 
