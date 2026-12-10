@@ -3736,7 +3736,124 @@ dd6b_b5:
         sta $0204,y
 dd6b_bf:
         rts
-.incbin "build/rom.nes", $1C010 + $1DC0, $21B0
+; --- Hand asm: $DDC0 tables + $DDEC/$DE20/$DE3D cluster.
+        .byte $00, $02, $03, $05, $0A, $14, $1E, $32
+        .byte $46, $64, $96, $C8, $2D, $F4, $BC, $E8
+        .byte $00, $01, $02, $05, $0A, $14, $32, $64
+        .byte $C8, $F4, $E8, $D0, $00, $00, $00, $00
+        .byte $00, $00, $00, $00, $00, $00, $00, $00
+        .byte $01, $01, $02, $03
+; $DDEC:
+        lda $0414,x
+        bmi de20
+        tay
+        lda $DDC0,y
+        clc
+        adc $0756
+        sta $0756
+        lda $DDDC,y
+        adc $0755
+        sta $0755
+        ldy $A1,x
+        lda $6E1D,y
+        cmp #$FF
+        bne de1d
+        lda #$80
+        sta $4E,x
+        lsr a
+        sta $2A,x
+        jsr $DE20
+        lda #$08
+        sta $AF,x
+        rts
+de1d:
+        jmp $DD34
+de20:
+        jsr $DD34
+        lda #$02
+        sta $EF
+        lda $048E,x
+        sta $AF,x
+        lda #$FF
+        sta $BC,x
+        lda #$01
+        sta $B6,x
+        sta $A1,x
+        lsr a
+        sta $057E,x
+        sta $C2,x
+        rts
+; $DE3D:
+        jsr $EA32
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $1A,x
+        cmp #$02
+        bcc de51
+        jmp $DD3D
+de51:
+        jsr $EF11
+        lda $C9
+        and #$FC
+        beq de63
+        lda $A8,x
+        and #$0F
+        sta $A8,x
+        jmp $DE6C
+de63:
+        jsr $E48B
+        jsr $E677
+        jmp $E4D9
+de6c:
+        lda $A1,x
+        cmp #$13
+        beq deb7
+        cmp #$03
+        bcc deb7
+        ldy #$01
+        sty $0F
+        lda $072C
+        sec
+        sbc #$60
+        sta $01
+        lda $072A
+        sbc $0F
+        sta $00
+        inc $00
+        lda $072D
+        clc
+        adc #$60
+        sta $03
+        lda $072B
+        adc $0F
+        sta $02
+        inc $02
+        lda $4E,x
+        cmp $01
+        ldy $3C,x
+        iny
+        tya
+        sbc $00
+        bmi deb4
+        lda $4E,x
+        cmp $03
+        ldy $3C,x
+        iny
+        tya
+        sbc $02
+        bmi deb7
+deb4:
+        jsr $DD3D
+deb7:
+        rts
+; $DEB8:
+        inx
+        jsr $D1CE
+        dex
+        rts
+.incbin "build/rom.nes", $1C010 + $1EBE, $20B2
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
