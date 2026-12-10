@@ -1620,5 +1620,75 @@ g9c84:
         asl a
         ror $71,x
         rts
-.incbin "build/rom.nes", $9C9A, $2376
+; --- Hand asm: bank2 $9C8A routines ($9C8A-$9D0C).
+; $9C8A:
+        lda $AF,x
+        lsr a
+        bcs g9ca3
+        lda $0504,x
+        bne g9c9b
+        inc $AF,x
+        lda #$40
+        sta $0504,x
+g9c9b:
+        ldy $60,x
+        lda $9B8A,y
+        sta $71,x
+        rts
+; $9CA3:
+g9ca3:
+        lda #$00
+        sta $71,x
+        lda $0504,x
+        bne g9cb9
+        inc $AF,x
+        lda #$80
+        sta $0504,x
+        lda $60,x
+        eor #$03
+        sta $60,x
+g9cb9:
+        rts
+; $9CBA overlap bytes (bpl $9CB4) + pad:
+        .byte $10, $F8, $00, $FF
+; $9CBE:
+        lda $81,x
+        beq g9d07
+        lda $0504,x
+        bne g9d07
+        inc $81,x
+        lda $81,x
+        cmp #$04
+        beq g9d08
+        cmp #$02
+        bne g9d02
+        jsr $EF11
+        jsr $E558
+        lda $A1,x
+        cmp #$1C
+        bne g9d02
+        jsr $DBCE
+        bcs g9d02
+        ldx $66,y
+        lda $54,y
+        adc $9CB9,x
+        sta $54,y
+        lda $42,y
+        adc $9CBB,x
+        sta $42,y
+        lda #$07
+        sta $87,y
+        ldx $10
+        jmp $9D08
+g9d02:
+        lda #$05
+        sta $0504,x
+g9d07:
+        rts
+; $9D08:
+g9d08:
+        lda #$00
+        sta $81,x
+        rts
+.incbin "build/rom.nes", $9D1D, $22F3
 
