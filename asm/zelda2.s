@@ -4859,7 +4859,49 @@ ba809:
         sta $0796
 ba829:
         rts
-.incbin "build/rom.nes", $283A, $17D6
+; --- Hand asm: bank0 $A82A routines ($A82A-$A89D).
+        lda $073D
+        jsr $D385
+        .byte $66, $D2, $5A, $A8, $69, $A8, $3F, $00, $20, $0F, $2C, $1C, $0C, $0F, $2C, $1C
+        .byte $0C, $0F, $2C, $1C, $0C, $0F, $2C, $1C, $0C, $0F, $18, $36, $2A, $0F, $0F, $0F
+        .byte $0F, $0F, $0F, $0F, $0F, $0F, $30, $0F, $0F, $FF
+; $A85A:
+        jsr $D24C
+        lda #$06
+        sta $0725
+        inc $073D
+        rts
+        .byte $FF
+; $A867:
+        inc $A9FD,x
+        .byte $02
+        jsr $BFB1
+        lda $FF
+        and #$FB
+        sta $2000
+        lda $2002
+        lda #$20
+        ldy #$00
+        sta $2006
+        sty $2006
+        lda #$09
+        sta $00
+ba886:
+        ldx #$02
+ba888:
+        ldy #$1F
+        lda $A866,x
+ba88d:
+        sta $2007
+        dey
+        bpl ba88d
+        dex
+        bpl ba888
+        dec $00
+        bpl ba886
+        inc $0736
+        rts
+.incbin "build/rom.nes", $28AE, $1762
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
