@@ -147,6 +147,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank2 `$85A1` pointer table | 63-word $70xx/$71xx table (one $8CF4 embedded), parallel to bank1 $85A1 (HAND ASM, $85A1-$861E). Gate A PASS. |
 | bank2 `$861F` blob/routine | $861F data blob + $879B variant routine (HAND ASM, $861F-$87D2). Gate A PASS. |
 | bank2 `$87D3` FF run | Single .res $CD,$FF run to $889F (HAND ASM, $87D3-$889F). Gate A PASS. |
+| bank2 `$88A0` enemy table | 1K boot-copy source table, bank2-specific data (HAND ASM, $88A0-$8C9F). Gate A PASS. |
 | bank1 `$8107`/`$81A7` | Data + routine (HAND ASM, $8107-$81F5): pointer/pattern data, $81A7 attr-row fetch via $819B,x ptr. Gate A PASS. |
 | bank1 `$8000`/`$80EE` | Extra table + routine (HAND ASM, $8000-$8106): $8000 pointer table, pattern data, $80EE $0730 gate -> $D385. Gate A PASS. |
 | bank0 `$8000`/`$80E5` | Data + routine (HAND ASM, $8000-$813F): 229B data ($80D5,x table), $80E5 gate/copy/$58-$A0 chain -> $0250-$025F. Gate A PASS. |
