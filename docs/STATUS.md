@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 7056 / 131072 bytes (5.38%) | bank7 contiguous hand region $C07B-$E66C + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 7316 / 131072 bytes (5.58%) | bank7 contiguous hand region $C07B-$E770 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -49,6 +49,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $E36A knockback tables + $E371/$E3B9/$E442 ($E36A-$E468) | done | Hand ca65 asm (255 bytes): $E36A knockback tables, $E371/$E399 $DC91-facing handlers (php/eor carry flip at $E3B9), $E3B9 collision dispatch ($E469/$E9D8/$E9F9, $0710/$D9 gates), $E413/$E431 handlers via $E42E,y table ($60/$F8/$08 head bytes), $E442 tail ($E975/$6D17 gates, $E30D, jmp $E3B1). Gate A PASS |
 | Asm: bank7 $E469 box setup + $E490 scan + $E4D9 dispatch ($E469-$E555) | done | Hand ca65 asm (237 bytes): $E469 $87/$6D17 box setup ($06/$05/$07/$04), $E48A $B6/$040E scan loop ($8D,y gate, $E4BC box params -> $E694 -> $E38C), $E4D9 $A1/$0707 dispatch with carry-flip, $E942/$E975/$E9F9 probes, $A8 bit4 set/clear paths, $E538 $E771 + $049C/$057D/$70/$049D writes. Gate A PASS |
 | Asm: bank7 $E556 dispatch + $E5BA box builder ($E556-$E66C) | done | Hand ca65 asm (279 bytes): $E556 $0710/$A1 dispatch ($E5F3 box, $E9D8/$E975 probes, $E2EF hit, $E556,y overlapping table -> $70), $E59C/$E5A3/$E5AA/$E5B1/$E5B7 tables + $E5BA builder, $E5F3 $91,x box, $E617 $C8/$C9 scan ($E4BC/$E9F9/$E6E8 loop, pla/pla, $80 cmp #$09 -> $057D/$E371). Gate A PASS |
+| Asm: bank7 $E66D table + $E677 dispatcher ($E66D-$E770) | done | Hand ca65 asm (260 bytes): $E66D 10B table (also $E66C,y overlapping jmp tail), $E677 $0480/$6E41/$B6 gates -> $E9A2/$E942/$E9F9 probes, $E6AE $0B/$6DD5/$6DF9 paths ($E654 jmp, $05CA/$7D,y/$8D,y release), $E6F3 $80 bands ($057D), $E723 touch timer ($0777 index $E66C,y sbc -> $C2,x, $E371/$E880 exits), $E755 $AF band clears (outward branches to $E771 byte-encoded). Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |

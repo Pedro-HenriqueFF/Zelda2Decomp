@@ -4875,7 +4875,144 @@ e649:
         rts
 e66a:
         jmp $E371
-.incbin "build/rom.nes", $1C010 + $266D, $1903
+; --- Hand asm: $E66D table + $E677 dispatcher ($E66D-$E770).
+        .byte $02, $03, $04, $06, $09, $0C, $12, $18
+        .byte $32, $E0
+; $E677:
+        lda $0480
+        cmp #$F8
+        beq e6a6
+        ldy $A1,x
+        lda $6E41,y
+        and #$10
+        bne e6a6
+        lda $B6,x
+        cmp #$01
+        bne e6a6
+        jsr $E9A2
+        lda #$00
+        sta $0B
+        ldy $A1,x
+        cpy #$13
+        beq e6ac
+        cpy #$02
+        beq e6ac
+        jsr $E942
+        jsr $E9F9
+        bcs e6ae
+e6a6:
+        lda $A8,x
+        and #$DF
+        sta $A8,x
+e6ac:
+        clc
+e6ad:
+        rts
+e6ae:
+        ldy $A1,x
+        lda $0B
+        bne e6be
+        lda $6DD5,y
+        and #$20
+        beq e6be
+        jmp $E654
+e6be:
+        lda $0B
+        bne e6cb
+        cpy #$01
+        bne e6cb
+        lda $040E,x
+        bne e6ac
+e6cb:
+        lda $0B
+        beq e6f3
+        lda $6DD5,y
+        and #$20
+        beq e6dd
+        ldy $11
+        lda $05CA,y
+        bne e6e6
+e6dd:
+        ldy $A1,x
+        lda $6DF9,y
+        and #$20
+        beq e6f3
+e6e6:
+        ldy $11
+        lda #$00
+        sta $7D,y
+        lda #$F2
+        sta $8D,y
+        rts
+e6f3:
+        lda $80
+        cmp #$08
+        bne e708
+        lda $0B
+        bne e708
+        lda $29
+        cmp $2A,x
+        bcc e6a6
+        lda #$00
+        sta $057D
+e708:
+        lda $A8,x
+        and #$20
+        bne e6ad
+        lda $A8,x
+        ora #$20
+        sta $A8,x
+        lda $80
+        cmp #$09
+        bne e723
+        lda $0B
+        bne e723
+        lda #$FE
+        sta $057D
+e723:
+        ldy $0777
+        lda #$30
+        sta $040E,x
+        lda #$10
+        sta $ED
+        lda $C2,x
+        sec
+        sbc $E66C,y
+        sta $C2,x
+        beq e74c
+        bcc e74c
+        lda $A1,x
+        cmp #$01
+        beq e755
+        lda $80
+        cmp #$09
+        beq e74a
+        jsr $E371
+e74a:
+        sec
+        rts
+e74c:
+        ldy $A1,x
+        cpy #$01
+        beq e755
+        jmp $E880
+e755:
+        lda $AF,x
+        and #$7F
+        cmp #$08
+        bcc e769
+        cmp #$0E
+        .byte $90, $10
+        cmp #$10
+        .byte $F0, $0C
+        cmp #$11
+        .byte $F0, $08
+e769:
+        lda #$00
+        sta $040E,x
+        sta $ED
+        rts
+.incbin "build/rom.nes", $1C010 + $2771, $17FF
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.
