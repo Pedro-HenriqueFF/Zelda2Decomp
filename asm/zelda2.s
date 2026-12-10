@@ -5712,7 +5712,123 @@ b87c2:
         .byte $95, $F6, $9D, $FB, $9D, $0C, $9E, $AD, $95, $43, $9C, $00, $00
 ; $95AD: type33 init body = rts (ported enemy_init_dispatch)
         rts
-.incbin "build/rom.nes", $55BE, $2A52
+; --- Hand asm: bank1 $95AE data + $9620 init bodies ($95AE-$96EA).
+        .byte $AE, $AA, $AE, $84, $00, $0D, $F6, $00, $00, $02, $01, $02, $01, $03, $01, $01
+        .byte $00, $00, $00, $00, $59, $97, $7B, $97, $6D, $97, $6D, $97, $89, $97, $A9, $97
+        .byte $C0, $97, $AD, $95, $AD, $95, $01, $03, $EA, $EC, $05, $07, $F2, $F4, $01, $03
+        .byte $EA, $0B, $05, $09, $F2, $F4, $F6, $F8, $F6, $F8, $FA, $F5, $E6, $E8, $EA, $EC
+        .byte $EE, $F0, $F2, $F4, $0F, $11, $17, $19, $25, $27, $0F, $11, $13, $15, $25, $27
+        .byte $1B, $1D, $1F, $21, $25, $27, $1B, $23, $1F, $21, $25, $27, $1B, $23, $1F, $21
+        .byte $F5, $F5, $DE, $E0, $E2, $E0, $D6, $D8, $DA, $DC, $D0, $D2, $D0, $D4, $25, $27
+        .byte $FC, $FE
+; $9660 table bytes FF 01 FC 04 sit between routines (below, inline).
+; $9620:
+        lda #$11
+        sta $AF,x
+        rts
+; $9625:
+        lda $2A,x
+        sta $05DD
+        clc
+        adc #$60
+        sta $05DC
+        rts
+; $9631:
+        dec $AF,x
+        rts
+; $9634:
+        jsr $9EB2
+        bne b9639
+b9639:
+        lda #$FE
+        sta $0584,x
+        inc $0584,x
+        inc $0584,x
+        jmp $96FF
+; $9647:
+        ldy #$04
+        inc $044C,x
+        lda $044C,x
+        and #$10
+        beq b9655
+        ldy #$FC
+b9655:
+        sty $77,x
+        jmp $96FF
+; $965A:
+        jsr $96EB
+        jmp $9639
+; $9660 table:
+        .byte $FF, $01, $FC, $04
+; $9664:
+        jsr $96EB
+        lda $12
+        lsr a
+        bcc b9680
+        lda #$80
+        sta $ED
+        lda $0584,x
+        bmi b967d
+        beq b9680
+        dec $0584,x
+        dec $0584,x
+b967d:
+        inc $0584,x
+b9680:
+        lda $044C,x
+        bmi b96b4
+        bne b96b1
+        ldy $0458,x
+        lda $9662,y
+        sta $0584,x
+        ldy $0452,x
+        lda $77,x
+        clc
+        adc $965F,y
+        sta $77,x
+        ldy #$02
+        cmp #$00
+        bmi b96a2
+        dey
+b96a2:
+        sty $66,x
+        and #$3F
+        cmp #$20
+        bne b96b4
+        lda #$FF
+        sta $044C,x
+        bne b96b4
+b96b1:
+        dec $044C,x
+b96b4:
+        jsr $96FF
+        ldy $044C,x
+        dey
+        bpl b96ea
+        lda $045E,x
+        tax
+        lda $B6,x
+        cmp #$01
+        bne b96ea
+        lda $4E,x
+        sbc $072C
+        ldy #$00
+        jsr $E94C
+        ldy #$03
+b96d3:
+        lda $04,y
+        sta $00,y
+        dey
+        bpl b96d3
+        ldx $10
+        jsr $E469
+        jsr $E9F9
+        bcc b96ea
+        lda #$00
+        sta $87,x
+b96ea:
+        rts
+.incbin "build/rom.nes", $56FB, $2915
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
