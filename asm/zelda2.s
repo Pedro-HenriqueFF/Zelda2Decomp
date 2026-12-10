@@ -6481,7 +6481,98 @@ b9b66:
         ldx $10
         clc
         rts
-.incbin "build/rom.nes", $5BA4, $246C
+; --- Hand asm: bank1 $9B94 routines ($9B94-$9C42).
+; $9B94:
+        jsr $DA02
+        lda $2A,x
+        cmp $29
+        bcc b9ba7
+        ldy $60,x
+        lda $9B2A,y
+        sta $71,x
+        jsr $DAC7
+b9ba7:
+        jsr $DEC8
+        jsr $DEB8
+        jsr $DE40
+        jmp $D6C1
+; $9BB3 table bytes:
+        .byte $FF, $01
+; $9BB5:
+        lda $AF,x
+        bne b9bee
+        ldy $60,x
+        bne b9bca
+        lda $2A,x
+        clc
+        adc $9BB3,y
+        sta $2A,x
+        lda $0504,x
+        bne b9c35
+b9bca:
+        lda $2A,x
+        clc
+        adc $9BB3,y
+        sta $2A,x
+        lda #$05
+        sta $0504,x
+        lda $81,x
+        sec
+        sbc $2A,x
+        bne b9be6
+        lda #$80
+        sta $0504,x
+        jmp $9C2C
+b9be6:
+        cmp #$40
+        bne b9c3d
+        lda #$01
+        sta $AF,x
+b9bee:
+        lda $C9
+        bne b9c3d
+        lda $2A,x
+        adc #$08
+        sta $05
+        lda $81,x
+        sec
+        sbc $2A,x
+        sta $07
+        lda $CD
+        sta $04
+        lda #$08
+        sta $06
+        jsr $E9A2
+        jsr $E9F9
+        bcc b9c1e
+        lda #$00
+        sta $AF,x
+        lda #$01
+        sta $0504,x
+        lda #$10
+        sta $ED
+        bne b9c2c
+b9c1e:
+        jsr $E975
+        jsr $E9F9
+        bcc b9c29
+        jsr $E2EF
+b9c29:
+        jmp $9C3D
+b9c2c:
+        lda $60,x
+        eor #$01
+        sta $60,x
+        jmp $9C3D
+b9c35:
+        lda $2A,x
+        sec
+        sbc $9BB3,y
+        sta $2A,x
+b9c3d:
+        jsr $DE40
+        jmp $D6C1
+.incbin "build/rom.nes", $5C53, $23BD
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
