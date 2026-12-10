@@ -5148,7 +5148,169 @@ b8257:
 b8262:
         sta $00
         rts
-.incbin "build/rom.nes", $4275, $3D9B
+; --- Hand asm: bank1 $8265 routines ($8265-$838E).
+        jsr $C947
+        lda $0730
+        and #$0F
+        ora #$90
+        sta $0730
+        tay
+        lda $0731
+        and #$0F
+        tax
+b8279:
+        lda #$47
+        sta ($0E),y
+        tya
+        sec
+        sbc #$10
+        tay
+        dex
+        bne b8279
+        lda #$46
+        sta ($0E),y
+        rts
+; $828B:
+        lda $0730
+        and #$0F
+        ora #$A0
+        sta $0730
+        lda #$80
+        sta $0112
+b8299:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+b82a2:
+        lda $0112
+        jsr $DEE7
+        dex
+        bpl b82a2
+        lda #$89
+        sta $0112
+        jsr $DF4C
+        and #$F0
+        cmp #$D0
+        bcc b8299
+        rts
+; $82B6:
+        lda $010A
+        sta $0757
+        rts
+; $82BA:
+        lda $010A
+        sta $0758
+        rts
+; $82BE:
+        jsr $C944
+        lda #$5B
+        jsr $DF56
+        lda #$5C
+        sta ($0E),y
+        rts
+; $82C9:
+        jsr $C947
+        lda $0730
+        and #$0F
+        ora #$90
+        tay
+        lda #$49
+        sta ($0E),y
+        tya
+        sec
+        sbc #$10
+        tay
+        lda #$48
+        sta ($0E),y
+        rts
+; $82E9:
+        ldx #$00
+        beq b82fb
+        ldx #$01
+        bne b82fb
+        .byte $C6, $C7, $C5, $A2, $02
+b82fb:
+        jsr $C944
+        lda $82F6,x
+        sta ($0E),y
+b8303:
+        rts
+        .byte $56, $57, $57, $58, $FF, $59, $40, $40, $59, $FF, $5A, $40, $40, $5A, $FF
+; $8313:
+        ldx #$00
+b8315:
+        jsr $C944
+b8318:
+        lda $8304,x
+        cmp #$FF
+        beq b8326
+        jsr $DEE7
+        inx
+        jmp $8318
+b8326:
+        cpx #$0E
+        beq b8303
+        jsr $DF4C
+        inx
+        jmp $8315
+; $8332:
+        jsr $C944
+b8334:
+        lda #$40
+        jsr $DF56
+        and #$F0
+        cmp #$D0
+        bcc b8334
+        rts
+; $8342:
+        jsr $C944
+        ldx #$01
+        lda #$4E
+        bne b834b
+b8349:
+        lda #$4F
+b834b:
+        sta ($0E),y
+        iny
+        dex
+        bpl b8349
+        rts
+; $8354:
+        ldx #$00
+        beq b835c
+        .byte $C3, $C4
+        ldx #$01
+b835c:
+        jsr $C944
+        lda #$C2
+        sta ($0E),y
+        iny
+        lda $8356,x
+        sta ($0E),y
+        rts
+; $836C:
+        lda $0706
+        cmp #$02
+        bne b838e
+        lda $73
+        cmp #$64
+        bne b8387
+        lda $74
+        cmp #$2D
+        bne b8387
+        lda #$0B
+        sta $0725
+        inc $01
+        inc $01
+        jmp $DF79
+b8387:
+        lda $0563
+        cmp #$0F
+        .byte $F0, $01
+b838e:
+        rts
+.incbin "build/rom.nes", $439F, $3C71
 
 .segment "PRG2"
 .incbin "build/rom.nes", $8010, $4000
