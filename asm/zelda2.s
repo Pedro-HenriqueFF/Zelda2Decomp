@@ -2761,7 +2761,121 @@ b962d:
         .byte $64, $05, $4A, $4A, $4A, $4A, $4A, $85, $00, $C6, $00, $30, $09, $A9, $C6, $99
         .byte $0C, $03, $C8, $4C, $01, $97, $AD, $50, $07, $49, $C0, $8D, $50, $07, $68, $A8
         .byte $88, $8C, $01, $03, $4C, $BB, $97
-.incbin "build/rom.nes", $172F, $28E1
+; --- Hand asm: bank0 $971F routines ($971F-$97F0).
+        .byte $30, $96, $50, $F9
+; $9723:
+        lda $074F
+        and #$BF
+        sta $074F
+        ldy $0301
+b972e:
+        lda $9641,x
+        sta $0302,y
+        iny
+        inx
+        cpx #$18
+        bcc b972e
+        tya
+        pha
+        ldy $0301
+        lda $0779
+        clc
+        adc #$D0
+        sta $0305,y
+        lda $0775
+        sta $00
+        lda $0776
+        jsr $A5A4
+        pha
+        tya
+        ldy $0301
+        sta $0313,y
+        lda $00
+        sta $0312,y
+        lda $01
+        sta $0311,y
+        pla
+        sta $0314,y
+        lda $0770
+        sta $00
+        lda $0771
+        jsr $A5A4
+        tya
+        ldy $0301
+        sta $0318,y
+        lda $00
+        sta $0317,y
+        lda $01
+        sta $0316,y
+        ldy $0301
+        lda $0784
+        tax
+        clc
+        adc $0301
+        tay
+        dey
+        lda #$C8
+b9794:
+        sta $0309,y
+        dey
+        dex
+        bne b9794
+        iny
+        lda $0774
+        sta $0565
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $00
+b97a9:
+        dec $00
+        bmi b97b6
+        lda #$C7
+        sta $0309,y
+        iny
+        jmp $97A9
+b97b6:
+        jmp $970E
+; $97B9:
+        sed
+        .byte $02
+        ldx #$01
+        lda $97B9
+        sta $00
+        lda $97BA
+        sta $01
+b97c7:
+        txa
+        pha
+        asl a
+        asl a
+        tay
+        txa
+        and #$01
+        tax
+        lda #$0F
+        sta ($00),y
+        iny
+        lda $9689,x
+        sta ($00),y
+        iny
+        lda #$21
+        sta ($00),y
+        iny
+        lda $0564,x
+        lsr a
+        lsr a
+        clc
+        adc $968B,x
+        sta ($00),y
+        pla
+        tax
+        dex
+        bpl b97c7
+        rts
+.incbin "build/rom.nes", $1801, $280F
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
