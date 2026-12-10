@@ -1403,5 +1403,76 @@ g9af0:
         sta $87,y
 g9b08:
         rts
-.incbin "build/rom.nes", $9B19, $24F7
+; --- Hand asm: bank2 $9B09 routines ($9B09-$9B87).
+; $9B09:
+        inc $AF,x
+        ldy $60,x
+        lda $AF,x
+        and #$C0
+        bne g9b18
+        lda $9A23,y
+        bne g9b21
+g9b18:
+        asl a
+        bne g9b23
+        lda $9A23,y
+        asl a
+        eor #$FF
+g9b21:
+        sta $71,x
+g9b23:
+        rts
+; $9B24:
+        lda $043E,x
+        beq g9b39
+        dec $043E,x
+        bpl g9b34
+        inc $043E,x
+        inc $043E,x
+g9b34:
+        sta $71,x
+        jsr $EA32
+g9b39:
+        lda $A8,x
+        and #$03
+        bne g9b23
+        jmp $DEB8
+; $9B3F:
+        jsr $EA32
+        lda $057E,x
+        bmi g9b53
+        lda $A8,x
+        and #$04
+        beq g9b53
+        jmp $DAC1
+g9b53:
+        jmp $DEBE
+; $9B56:
+        jsr $EF11
+        lda $81,x
+        beq g9b7e
+        cmp #$02
+        beq g9b65
+        cmp #$05
+        bne g9b68
+g9b65:
+        jsr $E563
+g9b68:
+        lda $0504,x
+        bne g9b7e
+        inc $81,x
+        lda $81,x
+        cmp #$04
+        beq g9b81
+        cmp #$07
+        bcs g9b81
+        lda #$0C
+        sta $0504,x
+g9b7e:
+        jmp $9B85
+g9b81:
+        lda #$00
+        sta $81,x
+        jmp $9B96
+.incbin "build/rom.nes", $9B98, $2478
 
