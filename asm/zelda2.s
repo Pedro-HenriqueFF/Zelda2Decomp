@@ -3367,7 +3367,24 @@ b9b56:
         .byte $EC, $E1, $E2, $DE, $E5, $DD, $CF, $CF, $CF, $CF, $CF, $CC, $CC, $F4, $E3, $EE
         .byte $E6, $E9, $CF, $CF, $CF, $CF, $CF, $CF, $CF, $CC, $CC, $F4, $E5, $E2, $DF, $DE
         .byte $CF, $CF, $CF, $CF, $CF, $CF, $CF, $CC, $CC, $F4, $DF, $DA, $E2, $EB, $F2, $CF
-.incbin "build/rom.nes", $1C6A, $23A6
+; --- Hand asm: bank0 $9C5A pattern data slice 2 ($9C5A-$9D4E).
+        .byte $CF, $CF, $CF, $CF, $CF, $CC, $CC, $F4, $DF, $E2, $EB, $DE, $CF, $CF, $CF, $CF
+        .byte $CF, $CF, $CF, $CC, $CC, $F4, $EB, $DE, $DF, $E5, $DE, $DC, $ED, $CF, $CF, $D1
+        .byte $D0, $CC, $CC, $F4, $EC, $E9, $DE, $E5, $E5, $CF, $CF, $CF, $CF, $CF, $CF, $CC
+        .byte $CC, $F4, $ED, $E1, $EE, $E7, $DD, $DE, $EB, $CF, $CF, $CF, $CF, $CC, $CC, $B9
+        .byte $FC, $D0, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $CD, $FC, $D0
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $D0, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $CC, $CC, $F4, $F4, $F4, $D0, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC
+        .byte $CC, $F4, $F4, $F4, $D0, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $D0, $F4, $F4, $F0
+        .byte $E2, $E5, $E5, $F4, $F4, $CC, $CC, $F4, $F4, $F4, $F4, $F4, $F4, $E0, $E8, $F4
+        .byte $EE, $E9, $F4, $CC, $9F
+.incbin "build/rom.nes", $1D5F, $22B1
 
 .segment "PRG1"
 .incbin "build/rom.nes", $4010, $4000
