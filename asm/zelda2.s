@@ -5852,7 +5852,76 @@ ee2a:
         adc #$0C
         tay
         rts
-.incbin "build/rom.nes", $1C010 + $2E51, $111F
+; --- Hand asm: $EE51 tables + $EEB2 sprite head ($EE51-$EF10).
+        .byte $86, $86, $88, $88, $DC, $DE, $AC, $AC
+        .byte $E4, $E6, $E8, $EA, $C0, $C2, $C0, $C4
+        .byte $BA, $BC, $C6, $C8, $CA, $CC, $50, $50
+        .byte $4E, $4E, $7C, $7E, $80, $82, $B6, $B8
+        .byte $BB, $BD, $BF, $C1, $C3, $C3, $B2, $B2
+        .byte $B4, $B4, $24, $24, $B0, $B0, $8C, $F5
+        .byte $8E, $F5, $90, $F5, $92, $F5, $94, $F5
+        .byte $96, $F5, $98, $F5, $9A, $F5, $66, $F5
+        .byte $00, $F5, $72, $F5, $72, $F5, $72, $F5
+        .byte $72, $F5, $83, $83, $81, $81, $8A, $F5
+        .byte $8A, $F5, $A8, $F5, $31, $31, $2F, $2F
+        .byte $31, $31, $67, $67, $00, $02, $02, $00
+        .byte $00
+; $EEB2:
+        cpy #$18
+        bcc eec7
+        tya
+        sta $040E,x
+        lda $91,x
+        pha
+        adc #$0F
+        sta $91,x
+        jsr $EF11
+        pla
+        sta $91,x
+eec7:
+        lda #$00
+        sta $040E,x
+        ldy $A1,x
+        lda $6E1D,y
+        pha
+        lda $2A,x
+        sta $00
+        lda $CD
+        sta $01
+        lda #$02
+        sta $02
+        lda $12
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        and #$80
+        ora #$01
+        sta $03
+        ldy $91,x
+        lda $0504,x
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda $EEAD,x
+        tax
+        jsr $F216
+        jsr $EF08
+        pla
+        bpl ef06
+        dex
+        dex
+        jsr $F216
+ef06:
+        ldx $10
+ef08:
+        lda $01FE,y
+        ora #$40
+        sta $01FE,y
+        rts
+.incbin "build/rom.nes", $1C010 + $2F11, $105F
 ; --- Hand asm: $FF70 RESET + MMC1 serial helpers ($FF70-$FFDF).
 ; Absolute jsr/jmp operands are literals (segments are file-offset
 ; based in the cfg); labels are used only for relative branches.

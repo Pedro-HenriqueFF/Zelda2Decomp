@@ -24,7 +24,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 9076 / 131072 bytes (6.92%) | bank7 contiguous hand region $C07B-$EE50 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
+| PRG decompiled to hand-written asm | 9268 / 131072 bytes (7.07%) | bank7 contiguous hand region $C07B-$EF10 + $FF70 reset block in `asm/zelda2.s`; Gate A PASS |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 75 passing (z2-core 37 incl. 3 port goldens + upload engine + staging tests, z2-nes 38) | `cargo test --workspace` |
@@ -58,6 +58,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Asm: bank7 $EB25 tables + $EBB8 OAM writer ($EB25-$EBEF) | done | Hand ca65 asm (203 bytes): $EB25-$EBB7 147B tables (.byte data, $F5-pattern pairs + $EBB0 8-entry table), $EBB8 ($C8&$06 gate -> $EBEF rts, $12&$38>>3 index $EBB0,y +$08 -> $0208, $CC+$0C -> $020B, $12&$04>>1+$68 -> $0209, $050C>>1&3 -> $020A). Gate A PASS |
 | Asm: bank7 $EBF0 sprite updater ($EBF0-$ED77) | done | Hand ca65 asm (392 bytes): $EBF0 $048D gate -> $F27D bank switch, $29,x/$0479/$80,x box ($00/$0480,x, $13 -> $EBB8 tail, $0752/$29/$70/$12 -> $EBB0,y adjust), $EC40 $EB97,x type dispatch ($C8/$0752/$070E/$ED7A calls), $EC6B $0209,y $F5 sweep, $EC96 $9F,x type 5/7/8 paths ($0219/$0218/$021B writes, $EBAB,x/$EBAD,y tables), $ED02 $80 cmp #$09/$0C paths ($ECEA, $EE7F/$EE80,y + $F0FC,y OAM $0220-$0227 writes), $ED67 $0218/$021B -> $0480/$047E tail jmp $ED02. Gate A PASS |
 | Asm: bank7 $ED78 tail + $ED7A OAM builder ($ED78-$EE50) | done | Hand ca65 asm (217 bytes): $ED78 $F8/$08 table tail ($ED77,x indexed), $ED7A sty/stx save, $EB25/$EB26/$EB27,x -> $0201/$0205/$0209,y, $C8/$CC/$9F/$80,x setup, $80==4 path ($ED77,x + $F2D3 >>3/dec $D9 -> $0B), $9F lsr flip path (asl $0B, swapped $0209/$0201, $02+8, $01=$40), $050C/$0752/$B5 attribute byte -> $0202/$0206/$020A/$020E,y + $00 tiles, $0B bit loop ($F8 cull, lsr $0A) -> $0203/$0207/$020B,y, inx3/$0C return. Gate A PASS |
+| Asm: bank7 $EE51 tables + $EEB2 sprite head ($EE51-$EF10) | done | Hand ca65 asm (192 bytes): $EE51-$EEB1 97B tables (.byte data incl. $EEAD,x OAM offsets), $EEB2 cpy #$18 gate (tya -> $040E,x, $91,x+15/$EF11 probe with pha restore), $EEC7 main ($6E1D,y pha, $2A,x/$CD/$02/$12-bit -> $00-$03, $0504,x>>3 $EEAD,x -> $F216 + $EF08, pla sign -> dex dex second $F216), $EF08 $01FE,y|$40 tail. Gate A PASS |
 | ROM loader (strict iNES, Mapper 1, SHA256 assert) + MMC1 serial/banking/mirroring | done | unit tests in `rom.rs`/`mmc1.rs` |
 | 6502 CPU (official opcodes, interrupts, cycle counts) | done* | unit tests; *cycle counts not yet validated vs hardware traces |
 | Bus: RAM mirrors, SRAM, joypad strobe/shift, PPU regs/VRAM state, APU write log | done* | unit tests; *see Limitations |
