@@ -54,7 +54,7 @@ cd Zelda2Decomp
 make setup                 # hooksPath + exact ROM/ca65/FCEUX presence report
 make baseline              # full session-start baseline (fails loudly without ROM)
 make -C asm check          # GATE A PASS (byte-identical rebuild)
-cargo test --workspace     # 98 passing
+cargo test --workspace     # 99 passing
 make verify-fast           # checker + Gate A + tests + next_screen golden
 python3 tools/check_docs.py            # STATUS-number drift checker
 python3 -m unittest discover -s tools -p 'test_*.py'   # tooling negative tests

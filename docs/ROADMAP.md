@@ -86,9 +86,10 @@ Audit item: 24 statics / ~62.9K lines remain after TITLE/OAM (2026-12-11).
 
 Order (each = one routine-port unit, goldens must stay green):
 
-1. FS group (1,555L/11): `FS_NT_PAGE0/PAGE2`, `FS_NT_6/8/9` via the bank5
-   stream machinery (`$A600[2]=$BBF5` family, same pattern as TITLE);
-   `FS_OAM_STAGE1/FINAL`.
+1. FS group: NT subgroup DONE 2026-12-11 (`FS_NT_PAGE0/PAGE2` were dead
+   statics; `FS_NT_6/8/9` replaced by `$D2BE` fill + patched bank5 `$BC19`
+   stream). Remaining: `FS_OAM_STAGE1/FINAL` (bank5 `$B574/$B596/$B5B5`
+   builders), then the `FS_CREATED_*` group.
 2. NAME group (1,475L/8): `NAME_NT_3/4/5`, `NAME_SRAM_3`, `NAME_OAM_FINAL`,
    sprite series, via bank5 `$B529`/`$BA40` builders + name routines.
 3. SRAM boot/transition (1,621L/3): `SRAM_BOOT_F1/F2`, `SRAM_TRANSITION`

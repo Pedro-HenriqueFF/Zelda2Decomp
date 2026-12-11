@@ -25,6 +25,75 @@ const BANK5_PRG_OFFSET: usize = 0x14000; // bank5 $8000-$BFFF in raw PRG
 const TITLE_STREAM_F8: u16 = 0xAF61;
 const TITLE_STREAM_F9: u16 = 0xAF75; // first block after the frame-8 partial upload
 const TITLE_STREAM_END: u16 = 0xB22D;
+// File-select NT stream in bank5 ($BC19, copied to SRAM $7F00 by $B24E and
+// run by $D2EC via $A600[5]; $FF terminator at $BCBE). The inc32 RLE $CC
+// column block starts at $BC37: frame sampling splits it 14 writes (rel8)
+// / 4 writes (rel9, resuming at $227D).
+const FS_STREAM_START: u16 = 0xBC19;
+const FS_STREAM_BLK5: u16 = 0xBC37;
+const FS_STREAM_BLK6: u16 = 0xBC3B;
+const FS_STREAM_END: u16 = 0xBCBF;
+
+/// `$B8D2` divmod unpack (bank5, `$00` preset 0 by caller `$B623`):
+/// repeated-subtract loops by `$E8`, `$64`, `$0A` producing decimal
+/// digits + `$D0`. Returns `(ones, tens, hundreds)` digit tiles, i.e.
+/// `(0xD0 + a%10, 0xD0 + (a/10)%10, 0xD0 + a/100)` (verified for all
+/// 256 inputs against this transliteration — see unit test).
+fn fs_b8d2(a_in: u8) -> (u8, u8, u8) {
+    let (mut a, mut z, mut y) = (a_in, 0u8, 0xD0u8);
+    loop {
+        y = y.wrapping_add(1);
+        let (v, carry) = a.overflowing_sub(0xE8);
+        a = v;
+        if carry {
+            // borrow (6502: carry clear after sbc) — extra dec $00
+            z = z.wrapping_sub(1);
+        }
+        z = z.wrapping_sub(3);
+        if z < 0x80 {
+            continue;
+        }
+        break;
+    }
+    let (v, carry) = a.overflowing_add(0xE8);
+    a = v;
+    if carry {
+        z = z.wrapping_add(1);
+    }
+    z = z.wrapping_add(3);
+    // (asm: dey/sty $01 here — dead store, $01 is reset by callers; omitted)
+    y = 0xD0;
+    loop {
+        loop {
+            y = y.wrapping_add(1);
+            let (v, carry) = a.overflowing_sub(100);
+            a = v;
+            if carry {
+                break;
+            }
+        }
+        z = z.wrapping_sub(1);
+        if z < 0x80 {
+            continue;
+        }
+        break;
+    }
+    a = a.wrapping_add(100);
+    y = y.wrapping_sub(1);
+    z = y;
+    y = 0xD0;
+    loop {
+        y = y.wrapping_add(1);
+        let (v, carry) = a.overflowing_sub(10);
+        a = v;
+        if carry {
+            break;
+        }
+    }
+    a = a.wrapping_add(0xDA);
+    y = y.wrapping_sub(1);
+    (a, y, z)
+}
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
@@ -140,6 +209,76 @@ impl Core {
                 .unwrap_or(0xFF)
         };
         self.m.upload_stream(cpu_start, &read);
+    }
+
+    /// Run an in-memory stream buffer through the `$D2EC` engine (reads at
+    /// or past the buffer end act as the `$FF` terminator).
+    fn upload_stream_slice(&mut self, bytes: &[u8]) {
+        let read = |a: u16| {
+            bytes
+                .get(usize::from(a.wrapping_sub(0x8000)))
+                .copied()
+                .unwrap_or(0xFF)
+        };
+        self.m.upload_stream(0x8000, &read);
+    }
+
+    /// `$B502` empty-slot mask: bit `slot` set iff the slot's 8-byte row at
+    /// its `$B23C` SRAM pointer is all `$F4` (uncreated).
+    fn fs_empty_mask(&self) -> u8 {
+        let off = BANK5_PRG_OFFSET + usize::from(0xB23Cu16 - 0x8000);
+        let ptrs = self.prg_slice(off, 6);
+        let mut mask = 0u8;
+        for slot in 0..3usize {
+            let base = u16::from_le_bytes([ptrs[slot * 2], ptrs[slot * 2 + 1]]);
+            let i = usize::from(base.wrapping_sub(0x6000));
+            if (0..8).all(|k| self.m.sram.get(i + k) == Some(&0xF4)) {
+                mask |= 1 << slot;
+            }
+        }
+        mask
+    }
+
+    /// Apply the `$7F00` stream-copy patches to a rel9 buffer (synthetic
+    /// 4-byte blk5b header + ROM bytes from `$BC3B`): `$B5EA` slot-name
+    /// bytes (`sram|$D0`), `$B623` divmod digits via `$B8D2`, then the
+    /// `$B663` `$F4` override for empty slots. Buffer offsets are stream
+    /// offsets from `$BC19` shifted by the 4-byte prefix (`-$BC3B+$BC19`).
+    fn fs_patch_stream(&self, buf: &mut [u8]) {
+        let idx =
+            |stream_off: usize| stream_off + 4 - usize::from(FS_STREAM_BLK6 - FS_STREAM_START);
+        for slot in 0..3usize {
+            let x = slot * 0x32;
+            let y = slot * 0x0E;
+            for (base, si) in [(0x3Ausize, 2usize), (0x3E, 3), (0x42, 4)] {
+                if let (Some(o), Some(&v)) = (buf.get_mut(idx(base + y)), self.m.sram.get(si + x)) {
+                    *o = v | 0xD0;
+                }
+            }
+            let (ones, tens, hundreds) =
+                fs_b8d2(self.m.sram.get(2 + 0x28 + x).copied().unwrap_or(0));
+            let b = 0x77 + slot * 6;
+            for (o, v) in [(b, hundreds), (b + 1, tens), (b + 2, ones)] {
+                if let Some(slot_b) = buf.get_mut(idx(o)) {
+                    *slot_b = v;
+                }
+            }
+        }
+        let mask = self.fs_empty_mask();
+        for slot in 0..3usize {
+            if mask & (1 << slot) != 0 {
+                for base in [0x3Ausize, 0x3E, 0x42] {
+                    if let Some(o) = buf.get_mut(idx(base + slot * 0x0E)) {
+                        *o = 0xF4;
+                    }
+                }
+                for base in [0x77usize, 0x78, 0x79] {
+                    if let Some(o) = buf.get_mut(idx(base + slot * 6)) {
+                        *o = 0xF4;
+                    }
+                }
+            }
+        }
     }
 
     fn upload_palette(&mut self, prg_offset: usize) {
@@ -397,20 +536,35 @@ impl Core {
                 self.m.ram[0x200] = 248; // sprite0 Y hidden during transition
             }
             6 => {
-                for (off, val) in assets::FS_NT_6 {
-                    self.m.vram_write(0x2000 + off, *val);
+                // $D2BE fill (via $D266): $F4 tile fill $2000-$23BF,
+                // attr area $23C0-$23FF zeroed. (Former FS_NT_6 static
+                // was exactly this diff vs the title NT; sim-proven.)
+                for addr in 0x2000..0x23C0 {
+                    self.m.vram_write(addr, 0xF4);
+                }
+                for addr in 0x23C0..0x2400 {
+                    self.m.vram_write(addr, 0x00);
                 }
             }
             7 => self.upload_palette(PALETTE_FS_PRG),
             8 => {
-                for (off, val) in assets::FS_NT_8 {
-                    self.m.vram_write(0x2000 + off, *val);
-                }
+                // $BC19 stream blocks 0-4 + first 14 writes of the blk5
+                // inc32 RLE $CC column (synthetic count-$0E header +
+                // $FF: the frame boundary falls mid-block here).
+                let off = BANK5_PRG_OFFSET + usize::from(FS_STREAM_START - 0x8000);
+                let mut buf = self.prg_slice(off, usize::from(FS_STREAM_BLK5 - FS_STREAM_START));
+                buf.extend_from_slice(&[0x20, 0xBD, 0xCE, 0xCC, 0xFF]);
+                self.upload_stream_slice(&buf);
             }
             9 => {
-                for (off, val) in assets::FS_NT_9 {
-                    self.m.vram_write(0x2000 + off, *val);
-                }
+                // Remaining 4 column writes (header resumes at $227D)
+                // + blocks 6-end, with the $7F00-copy patches applied
+                // ($B5EA/$B623 slot bytes, $B663 $F4 for empty slots).
+                let off = BANK5_PRG_OFFSET + usize::from(FS_STREAM_BLK6 - 0x8000);
+                let mut buf = vec![0x22, 0x7D, 0xC4, 0xCC];
+                buf.extend(self.prg_slice(off, usize::from(FS_STREAM_END - FS_STREAM_BLK6)));
+                self.fs_patch_stream(&mut buf);
+                self.upload_stream_slice(&buf);
                 self.set_shadow(&assets::FS_OAM_FINAL);
             }
             _ => {}
@@ -1427,5 +1581,19 @@ impl Core {
 
     pub fn observable_digest(&self) -> u64 {
         self.m.observable_digest()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fs_b8d2;
+
+    #[test]
+    fn fs_b8d2_matches_digit_closed_form_all_inputs() {
+        for a in 0u16..=255 {
+            let a = a as u8;
+            let expected = (0xD0 + (a % 100) % 10, 0xD0 + (a % 100) / 10, 0xD0 + a / 100);
+            assert_eq!(fs_b8d2(a), expected, "input {a}");
+        }
     }
 }
