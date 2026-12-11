@@ -59,7 +59,7 @@ fn main() -> Result<(), String> {
             }
             let pc_before = runner.cpu.pc;
             for (s, &wa) in watch.iter().enumerate() {
-                prev[s] = if wa < 0x8000 && wa < 0x2000 {
+                prev[s] = if wa < 0x2000 {
                     runner.bus.sram()[wa as usize]
                 } else {
                     runner.bus.ppu.oam[(wa as usize) - 0x2000]

@@ -1408,6 +1408,7 @@ impl Core {
         // Death->reload cycle: the rel1247-1290 load mirrors the
         // rel846-889 screen39 load at +401 (traced stage sequence
         // 06/12/14/15/09 identical, $0561=39 throughout).
+        let orig_rel = rel;
         let rel = if (1249..=1256).contains(&rel) {
             rel - 403
         } else if (1258..=1291).contains(&rel) {
@@ -1584,10 +1585,39 @@ impl Core {
                 self.stage9_upload_frame();
             }
             1248 => {
-                // Death->reload $D280 RAM wipe (traced ref f1708;
-                // the one reload frame outside the +402/+403
-                // normalization).
+                // Death->reload stage18 $C690 (pre-wipe, $071F still
+                // battle value 1 -> $69BE=1) + $D280 wipe + $C4CB
+                // head (record selection) + $40 fill and first
+                // extra-pass chunk (hardware rel1248; block006 §1-2).
+                self.m.ram[0x75C] = 4;
+                staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
                 staging::ram_wipe_d280(&mut self.m.ram);
+                self.m.ram[0x75C] = 4;
+                self.m.ram[0x561] = 39;
+                if let Some(sel) = &s39 {
+                    self.m.ram[0xD4] = sel.main_ptr as u8;
+                    self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
+                    self.m.ram[0xD6] = sel.data_ptr as u8;
+                    self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
+                }
+                // $075A=1 from stage-5 exit (rel1246 hardware);
+                // $C4CB head clears consumed spawn marks.
+                self.m.ram[0x75A] = 1;
+                staging::c4cb_clear_spawn_marks(&mut self.m.ram, &mut self.m.sram);
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    12,
+                    false,
+                    0,
+                    0,
+                    false,
+                    0,
+                    0,
+                );
             }
             846 => {
                 // Screen39 load init (mirrors spawn rel124).
@@ -1598,6 +1628,9 @@ impl Core {
                     self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
                 }
                 self.m.ram[0x561] = 39;
+                // $C4CB head spawn-mark clear (no-op at first load:
+                // $075A=0 there, traced f1306).
+                staging::c4cb_clear_spawn_marks(&mut self.m.ram, &mut self.m.sram);
                 let slot = self.fs_slot;
                 let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
                 self.m.ram[0x72A] = 1;
@@ -1605,9 +1638,12 @@ impl Core {
                 self.m.ram[0xFD] = 0;
                 // $071F=1 before $C690 (hardware $C4CB tail sets
                 // $071F before $C690 reads it; matters post-$D280
-                // wipe at reload where $071F starts 0).
+                // wipe at reload where $071F starts 0). Reload runs
+                // $C690 pre-wipe at rel1248 instead (block006 §2).
                 self.m.ram[0x71F] = 1;
-                staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
+                if orig_rel != 1249 {
+                    staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
+                }
                 self.m.ram[0x732] = self.m.sram[0x97B + 4];
                 self.m.ram[0x733] = self.m.sram[0x97B + 4];
                 self.m.ram[0x734] = self.m.sram[0x982 + 4];
@@ -1642,20 +1678,24 @@ impl Core {
                 // Jump-physics ground reference reset (reload reuses
                 // this arm; first load y_q is already 176).
                 self.y_q = 176;
-                let _ = staging::build_screen_buffers_two_pass(
-                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
-                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
-                    0,
-                    &mut self.m.sram,
-                    &mut self.m.ram,
-                    12,
-                    false,
-                    0,
-                    0,
-                    false,
-                    0,
-                    0,
-                );
+                // First buffer chunk: reload already ran it at
+                // rel1248 (after the wipe); first load runs here.
+                if orig_rel != 1249 {
+                    let _ = staging::build_screen_buffers_two_pass(
+                        Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                        s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
+                        0,
+                        &mut self.m.sram,
+                        &mut self.m.ram,
+                        12,
+                        false,
+                        0,
+                        0,
+                        false,
+                        0,
+                        0,
+                    );
+                }
             }
             847 => {
                 let _ = staging::build_screen_buffers_two_pass(

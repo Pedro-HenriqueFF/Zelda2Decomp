@@ -2127,6 +2127,39 @@ fn de6c_clamp(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     }
 }
 
+/// `$C4CB` head spawn-mark clear (bank7:553-580): when
+/// `$075A >= 2`, advance the ($D6) base by the count byte; then
+/// while `$075A != 0`, clear bit7 of entry bytes at base+1,+3,...
+/// until `$075A >= entry` (unsigned). Traced reload: $075A=1
+/// clears consumed marks $93/$97/$80 -> $13/$17/$00 at f1708.
+/// ($075A=1 is set by the stage-5 exit at rel1246 in hardware;
+/// port sets it in the rel1248 arm until the rel1247 slice lands.)
+pub fn c4cb_clear_spawn_marks(ram: &mut [u8], sram: &mut [u8]) {
+    let a75a = ram_get(ram, 0x75A);
+    let base0 = usize::from(ram_get(ram, 0xD6)) | (usize::from(ram_get(ram, 0xD7)) << 8);
+    let mut base = base0.wrapping_sub(0x6000);
+    if a75a >= 2 {
+        base = base.wrapping_add(sram.get(base).copied().unwrap_or(0) as usize);
+        let nb = (base + 0x6000) as u16;
+        ram_set(ram, 0xD6, nb as u8);
+        ram_set(ram, 0xD7, (nb >> 8) as u8);
+    }
+    if a75a == 0 {
+        return;
+    }
+    // Loop bound is the count byte at base+0 (asm: tya; cmp
+    // ($D6),0; bcs exit): clear entry bytes at +1,+3,... while
+    // y < count.
+    let count = sram.get(base).copied().unwrap_or(0) as usize;
+    let mut y = 1usize;
+    while y < count {
+        if let Some(b) = sram.get_mut(base + y) {
+            *b &= 0x7F;
+        }
+        y += 2;
+    }
+}
+
 /// Bank7 `$D280` RAM wipe (death->reload load, traced ref f1708 =
 /// port rel1248): zero pages $0700/$0600/$0500/$0400/$0300, then
 /// $00-$DF, then $0302=$0363=$FF (x=$FF store after the $00-$DF
