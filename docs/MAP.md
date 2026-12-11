@@ -181,6 +181,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$A6D1` records cont. | 11 more $FF-terminated stream records (HAND ASM, $A6D1-$A84C). Gate A PASS. |
 | bank3 `$A84D` records cont. | 10 more $FF-terminated stream records (HAND ASM, $A84D-$A9C3). Gate A PASS. |
 | bank3 `$A9C4` records cont. | 15 more $FF-terminated stream records (HAND ASM, $A9C4-$AB38). Gate A PASS. |
+| bank3 `$AB39` records cont. | 11 more $FF-terminated stream records (HAND ASM, $AB39-$ACA3). Gate A PASS. |
 | bank4 `$8000` opening | Data + $80EE/$812F $D385 dispatchers + $816A routine (HAND ASM, $8000-$817A). Gate A PASS. |
 | bank4 `$817B` selector | $817B table + $8199 entries + $81F0 selector + $820E routine (HAND ASM, $817B-$823D). Gate A PASS. |
 | bank4 `$823E` clusters | $823E stubs + $8259/$8297/$82CF clusters (HAND ASM, $823E-$82E4). Gate A PASS. |
