@@ -106,6 +106,17 @@ def listing_code_counts(asm: pathlib.Path):
             if src.startswith(".incbin"):
                 in_incbin = True
                 continue
+            if src.startswith(".word") or src.startswith(".addr"):
+                # Listing abbreviates long emits: a 3-operand .word shows
+                # only 4 of 6 bytes; span must come from operand count.
+                in_incbin = False
+                parts = src.split(None, 1)
+                body = parts[1].split(";", 1)[0] if len(parts) > 1 else ""
+                span = 2 * sum(1 for v in body.split(",") if v.strip())
+                code[bank] += span
+                hand_min[bank] = min(hand_min.get(bank, addr), addr)
+                hand_max[bank] = max(hand_max.get(bank, 0), addr + span - 1)
+                continue
             if src.startswith(".byte") or src.startswith(".res"):
                 in_incbin = False
                 span = n
@@ -188,8 +199,8 @@ def main() -> int:
     t = status.read_text()
     t = re.sub(r"Last updated:.*?\. ROM:",
                f"Last updated: hand asm {ranges_str} (auto-synced by `tools/sync_status.py`). ROM:", t, count=1)
-    t = re.sub(r"\(hand ranges:.*?untouched regions `.incbin` the local ROM\)",
-               f"(hand ranges: {ranges_str}; untouched regions `.incbin` the local ROM)", t, count=1, flags=re.S)
+    t = re.sub(r"\(hand ranges:.*?\)",
+               f"(hand ranges: {ranges_str}; no PRG incbin remains; header/CHR incbin only)", t, count=1, flags=re.S)
     new_row = (
         f"| PRG decompiled to hand-written asm | {hand_total} / 131072 bytes ({pct:.2f}%) | "
         f"{ranges_str} in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): "
@@ -224,9 +235,11 @@ def main() -> int:
         t = "\n".join(lines[: idx + 1] + [""] + table + [""] + lines[idx + 1:]) + "\n"
     complete = [f"bank{b}" for b, c, _s in rows if c["incbin"] == 0 or (b == 7 and c["incbin"] <= 256)]
     inprog = [f"bank{b}" for b, c, _s in rows if 0 < c["code"] + c["data"] + c["padding"] and not (c["incbin"] == 0 or (b == 7 and c["incbin"] <= 256))]
+    tail = ("remaining banks interleaved with Gate B work (item 6), one routine/table per session "
+            "under Gate A + `tools/check_asm_slice.py`." if inprog else
+            "no asm remaining between sessions; Gate A + `tools/check_asm_slice.py` guard any future asm touch.")
     item5 = (f"5. **Asm replacement** — banks {', '.join(complete) if complete else 'none'} COMPLETE; "
-             f"in progress: {', '.join(inprog) if inprog else 'none'}; remaining banks interleaved "
-             f"with Gate B work (item 6), one routine/table per session under Gate A + `tools/check_asm_slice.py`.")
+             f"in progress: {', '.join(inprog) if inprog else 'none'}; {tail}")
     t2 = re.sub(r"^5\. \*\*Asm replacement\*\*.*$", item5, t, count=1, flags=re.M)
     if t2 != t:
         t = t2

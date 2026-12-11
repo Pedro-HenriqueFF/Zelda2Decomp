@@ -38,6 +38,8 @@ prg = rom[16:16 + 131072]
 bank = (base - 16) // 16384
 b = prg[bank * 16384:(bank + 1) * 16384]
 assert all(x == 0xFF for x in b[start_cpu - 0x8000:end_cpu - 0x8000]), 'run check: not all $FF'
+if end_cpu < 0xC000 and b[end_cpu - 0x8000] == 0xFF:
+    print(f'warning: $FF run continues past ${end_cpu:04X} (chunk may be short)', file=sys.stderr)
 off = base + (end_cpu - 0x8000)
 ln = 0x4000 - (end_cpu - 0x8000)
 assert off + ln == base + 0x4000, (hex(off), hex(ln))

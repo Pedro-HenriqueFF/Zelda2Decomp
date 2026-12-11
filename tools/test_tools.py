@@ -107,6 +107,14 @@ class FFChunkTests(unittest.TestCase):
         self.assertIn(".res $100, $FF", text)
         self.assertIn('.incbin "build/rom.nes", $4110, $3F00', text)
 
+    def test_run_continuation_warns(self):
+        # Fake bank1 is all-$FF: a short chunk must warn (not fail) that
+        # the run continues past the chunk end (regression: $10F/$1BF slip).
+        r = self.run_ff("8000", "100", '.incbin "build/rom.nes", $4010, $4000', "4010")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("warning", r.stderr)
+        self.assertIn("continues past $8100", r.stderr)
+
     def test_non_ff_span_rejected(self):
         # Bank1 span at $8000 is $FF in the fake ROM; $8100 in bank0 terms is
         # not in any $FF bank — use a span crossing into bank1 offset 0 from
