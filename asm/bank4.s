@@ -1520,5 +1520,141 @@ i9de6:
         sta $0504,x
 i9ded:
         rts
-.incbin "build/rom.nes", $11DFE, $2212
+; --- Hand asm: bank4 $9DEE variants + $9E17 sprite builder ($9DEE-$9EDF).
+; $9DEE (entry via jmp at $9D4F):
+        lda $AF,x
+        lsr a
+        bcs i9e03
+        lda $0504,x
+        bne i9dfb
+        jsr $9E0F
+i9dfb:
+        ldy $60,x
+        lda $9C7F,y
+        sta $71,x
+        rts
+; $9E03:
+i9e03:
+        lda #$00
+        sta $71,x
+        lda $0504,x
+        bne i9e16
+        jsr $E8EB
+; $9E0F (entry via jsr at $9DF8):
+        lda #$50
+        sta $0504,x
+        inc $AF,x
+i9e16:
+        rts
+; $9E17 (sprite builder; entry via jsr $9E17 sites):
+        lda $043E,x
+        beq i9e2c
+        dec $043E,x
+        bpl i9e27
+        inc $043E,x
+        inc $043E,x
+i9e27:
+        sta $71,x
+        jsr $EA32
+i9e2c:
+        lda $A8,x
+        and #$03
+        bne i9e16
+        jmp $DEB8
+; $9E35-$9E44 data (lda $9E34,x/$9E38,x/$9E40,x tables overlap jmp operand byte):
+        .byte $10, $12, $14, $12, $05, $F8, $04, $F8, $FB, $08, $FC, $08, $E0, $E0, $F0, $F0
+; $9E45 (mid-routine dispatch entry):
+        lda $0444,x
+        ldy #$00
+        asl a
+        bne i9e4f
+        ldy #$08
+i9e4f:
+        lda $A8,x
+        and #$04
+        beq i9e6c
+        lda $71,x
+        beq i9e6c
+        bpl i9e5d
+        eor #$FF
+i9e5d:
+        cmp #$0F
+        lda #$08
+        bcc i9e64
+        lsr a
+i9e64:
+        and $12
+        bne i9e6c
+        iny
+        iny
+        iny
+        iny
+i9e6c:
+        tya
+        ldy $91,x
+        tax
+        jsr $F1F4
+        jsr $F0D7
+        lda $C9
+        bne i9e16
+        lda $81,x
+        beq i9e16
+        sta $06
+        tax
+        lda $00
+        adc $9E40,x
+        sta $00
+        lda $02
+        lsr a
+        bcc i9e91
+        inx
+        inx
+        inx
+        inx
+i9e91:
+        lda $9E38,x
+        ldx $10
+        sty $07
+        ldy $0504,x
+        cpy #$03
+        bcc i9ea4
+        cpy #$0D
+        bcs i9ea4
+        asl a
+i9ea4:
+        adc $01
+        sta $01
+        ldy $07
+        ldx $06
+        cpx #$04
+        bne i9eb6
+        lda $03
+        ora #$80
+        sta $03
+i9eb6:
+        lda $9E34,x
+        tax
+        jmp $F0D7
+; $9EBD-$9EC0 data (lda $9EBC,y table tail overlap):
+        .byte $0C, $F4, $14, $EC
+; $9EC1 (mid-routine dispatch entry):
+        jsr $B861
+        bcs i9edf
+        ldx $00
+        lda #$B0
+        sta $2A,x
+        lda #$0C
+        sta $A1,x
+        lda $051B,x
+        and #$02
+        adc $60,x
+        tay
+        lda $9EBC,y
+        sta $71,x
+        ldx $10
+i9edf:
+        rts
+; --- Hand asm: bank4 $9EE0 FF padding ($9EE0-$9FFF).
+        .res $120, $FF
+.incbin "build/rom.nes", $12010, $2000
 
