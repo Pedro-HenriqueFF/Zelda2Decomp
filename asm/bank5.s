@@ -1904,5 +1904,166 @@ j9bba:
         lda #$F4
         sta $87,x
         rts
-.incbin "build/rom.nes", $15BE2, $242E
+; --- Hand asm: bank5 $9BD2 routines ($9BD2-$9CFA).
+; $9BD2 (entry unproven: no jsr/jmp xref):
+        ldy #$02
+        lda $77,x
+        bmi j9bd9
+        dey
+j9bd9:
+        tya
+        cmp $66,x
+        bne j9c42
+        jmp $9C3D
+; $9BE1 (entry unproven: no jsr/jmp xref):
+        jsr $EA18
+        bcc j9c45
+        lda $ED
+        ora #$40
+        sta $ED
+        lda $30,x
+        and #$F0
+        sta $30,x
+        lda $045E,x
+        bne j9c23
+        sta $77,x
+        ldy #$30
+        lda $051B,x
+        and #$03
+        bne j9c15
+        ldy #$F0
+        lda $CE
+        cmp $CC
+        lda #$02
+        bcs j9c0f
+        lsr a
+        ldy #$10
+j9c0f:
+        sta $66,x
+        sty $77,x
+        ldy #$FF
+j9c15:
+        tya
+        sta $044C,x
+        inc $045E,x
+        lda #$F0
+        sta $0584,x
+        bne j9c45
+j9c23:
+        lda $044C,x
+        beq j9c5b
+        dec $044C,x
+        beq j9c5b
+        and #$07
+        bne j9c3d
+        lda $77,x
+        beq j9c3d
+        bpl j9c3b
+        inc $77,x
+        inc $77,x
+j9c3b:
+        dec $77,x
+j9c3d:
+        lda #$FE
+        sta $0584,x
+j9c42:
+        inc $0584,x
+j9c45:
+        inc $0584,x
+        jsr $DED4
+        lda $CA
+        and #$FC
+        beq j9c60
+        and #$F0
+        bne j9c5b
+        lda $87,x
+        cmp #$07
+        beq j9c5f
+j9c5b:
+        lda #$00
+        sta $87,x
+j9c5f:
+        rts
+; $9C60:
+j9c60:
+        jsr $9C99
+        jsr $E48A
+        jmp $E3B9
+; $9C69 (entry unproven: no jsr/jmp xref):
+        dec $77,x
+        beq j9c5b
+        ldy $97,x
+        lda $30,x
+        sta $00
+        lda #$02
+        sta $02
+        lsr a
+        sta $03
+        lsr a
+        sta $C9
+        lda $54,x
+        sbc $072C
+        sta $01
+        lda $77,x
+        ldx #$00
+        cmp #$08
+        bcs j9c8e
+        ldx #$02
+j9c8e:
+        jsr $F0C6
+        lda #$41
+        sta $01FE,y
+        rts
+; $9C97-$9C98 data (ora $9C96,y table base is rts byte at $9C96):
+        .byte $40, $00
+; $9C99:
+        lda $87,x
+        pha
+        asl a
+        tay
+        lda $6EC0,y
+        sta $0E
+        lda $6EC1,y
+        sta $0F
+        ldy $97,x
+        lda $30,x
+        sta $0200,y
+        lda $CE
+        sta $0203,y
+        pla
+        tay
+        lda $6EAD,y
+        pha
+        lda $6EB6,y
+        ldy $66,x
+        ora $9C96,y
+        ldy $97,x
+        sta $0202,y
+        pla
+        sta $0201,y
+        jmp ($0E)
+; $9CC9 (entry unproven: no jsr/jmp xref):
+        jsr $9D18
+        lda $045E,x
+        beq j9cfa
+        ldy $044C,x
+        cpy #$20
+        bcs j9ceb
+        lda $12
+        and #$02
+        beq j9ceb
+        ldy $97,x
+        lda #$F8
+        sta $0200,y
+        rts
+j9ceb:
+        ldy $97,x
+        lda $0202,y
+        and #$43
+        sta $0202,y
+        lda #$52
+        sta $0201,y
+j9cfa:
+        rts
+.incbin "build/rom.nes", $15D0B, $2305
 
