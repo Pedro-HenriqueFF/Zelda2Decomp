@@ -413,5 +413,116 @@ j82b9:
         .byte $D0, $0D, $A2, $02, $A9, $A0, $95, $38, $A9, $78, $95, $3B, $CA, $10, $F5, $A5
         .byte $12, $29, $07, $D0, $06, $C6, $38, $E6, $3C, $C6, $3D, $A2, $02, $8A, $0A, $0A
         .byte $0A, $A8, $B5, $38, $99, $30, $02, $99, $34, $02, $A9, $D6, $99, $31, $02, $99
-.incbin "build/rom.nes", $14CB0, $3360
+; --- Hand asm: bank5 $8CA0 sta tail + $8CA2 routines ($8CA0-$8D8C).
+; $8CA0-$8CA1 are the operand bytes of sta $0235,y (opcode $99 is last .byte of page 3 at $8C9F):
+        .byte $35, $02
+; $8CA2 (mid-instruction resume, sta $0235,y tail):
+        lda #$03
+        sta $0232,y
+        ora #$40
+        sta $0236,y
+        lda $3B,x
+        sta $0233,y
+        clc
+        adc #$08
+        sta $0237,y
+        dex
+        .byte $10, $D3
+; $8CBA:
+        rts
+; $8CBB (entry unproven: no jsr/jmp xref):
+        jsr $8C8B
+        jsr $8C38
+        lda $33
+        bne j8cd0
+        lda #$04
+        sta $EC
+        lda #$E0
+        sta $074B
+        inc $33
+j8cd0:
+        lda $0751
+        sta $69CC
+        lda $074B
+        asl a
+        bne j8ce3
+        sta $074B
+        jmp $8C44
+j8ce2:
+        rts
+j8ce3:
+        ldx $0301
+        cpx #$19
+        bcs j8ce2
+        dec $074B
+        lda #$3F
+        sta $0302,x
+        lda #$10
+        sta $0303,x
+        lda #$04
+        sta $0304,x
+        ldy #$03
+        lda ($D4),y
+        iny
+        and #$38
+        cmp #$08
+        bne j8d10
+        lda $0707
+        ora $0785
+        bne j8d10
+        iny
+j8d10:
+        lda $074B
+        and #$7F
+        beq j8d1a
+        and #$03
+        tay
+j8d1a:
+        lda $69CE,y
+        sta $0306,x
+        lda $69D4,y
+        sta $0307,x
+        lda $69DA,y
+        sta $0308,x
+        lda $074B
+        asl a
+        bcs j8d34
+        ldy #$04
+j8d34:
+        lda $69C8,y
+        sta $0305,x
+        lda #$FF
+        sta $0309,x
+        txa
+        clc
+        adc #$07
+        sta $0301
+        lda $074B
+        bne j8d8c
+        jmp $8C44
+; $8D4E table (lda $8D4E,y at $8D69):
+        .byte $22, $0F, $02, $00, $0A, $22, $2F, $02, $01, $0B, $22, $4E, $03, $F4, $0C, $0D
+        .byte $23, $E3, $02, $AA, $AA, $FF
+; $8D64 (entry unproven: no jsr/jmp xref):
+        ldy #$00
+        ldx $0301
+j8d69:
+        lda $8D4E,y
+        sta $0302,x
+        inx
+        iny
+        cpy #$16
+        bne j8d69
+        dex
+        stx $0301
+        jsr $8C8B
+        jsr $8C38
+        jsr $8C44
+        lda $37
+        bne j8d8c
+        sta $2001
+        sta $0736
+j8d8c:
+        rts
+.incbin "build/rom.nes", $14D9D, $3273
 
