@@ -89,7 +89,9 @@ Order (each = one routine-port unit, goldens must stay green):
 1. FS group: NT subgroup DONE 2026-12-11 (`FS_NT_PAGE0/PAGE2` were dead
    statics; `FS_NT_6/8/9` replaced by `$D2BE` fill + patched bank5 `$BC19`
    stream); OAM subgroup DONE 2026-12-11 (`$D250` hide + `$B384` builders
-   replace `FS_OAM_STAGE1/FINAL`). Remaining: the `FS_CREATED_*` group.
+   replace `FS_OAM_STAGE1/FINAL`); FS_CREATED NT/OAM/rel12 DONE 2026-12-11
+   (fill + patched `$BC19` stream + `$B529` blocks). Remaining in FS group:
+   SRAM marker writes rel2-9 (`$B960/$BA18` sequence, 11 entries).
 2. NAME group (1,475L/8): `NAME_NT_3/4/5`, `NAME_SRAM_3`, `NAME_OAM_FINAL`,
    sprite series, via bank5 `$B529`/`$BA40` builders + name routines.
 3. SRAM boot/transition (1,621L/3): `SRAM_BOOT_F1/F2`, `SRAM_TRANSITION`

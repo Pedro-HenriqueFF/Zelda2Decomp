@@ -123,7 +123,6 @@ pub struct Core {
     created: bool,
     press3_frame: u64,
     diff_cursor: usize,
-    fa_cursor: usize,
     a_taps: u8,
     pending_tap: u8,
     applied_taps: u8,
@@ -162,7 +161,6 @@ impl Core {
             created: false,
             press3_frame: 0,
             diff_cursor: 0,
-            fa_cursor: 0,
             a_taps: 0,
             pending_tap: 0,
             applied_taps: 0,
@@ -239,19 +237,18 @@ impl Core {
         mask
     }
 
-    /// Apply the `$7F00` stream-copy patches to a rel9 buffer (synthetic
-    /// 4-byte blk5b header + ROM bytes from `$BC3B`): `$B5EA` slot-name
-    /// bytes (`sram|$D0`), `$B623` divmod digits via `$B8D2`, then the
-    /// `$B663` `$F4` override for empty slots. Buffer offsets are stream
-    /// offsets from `$BC19` shifted by the 4-byte prefix (`-$BC3B+$BC19`).
-    fn fs_patch_stream(&self, buf: &mut [u8]) {
-        let idx =
-            |stream_off: usize| stream_off + 4 - usize::from(FS_STREAM_BLK6 - FS_STREAM_START);
+    /// The `$BC19` stream as copied to SRAM `$7F00` by `$B24E`, with the
+    /// setup patches applied: `$B5EA` slot-name bytes (`sram|$D0`),
+    /// `$B623` divmod digits via `$B8D2`, then the `$B663` `$F4` override
+    /// for empty slots (mask from `$B502`). Offsets are from `$BC19`.
+    fn fs_patched_stream(&self) -> Vec<u8> {
+        let off = BANK5_PRG_OFFSET + usize::from(FS_STREAM_START - 0x8000);
+        let mut buf = self.prg_slice(off, usize::from(FS_STREAM_END - FS_STREAM_START));
         for slot in 0..3usize {
             let x = slot * 0x32;
             let y = slot * 0x0E;
             for (base, si) in [(0x3Ausize, 2usize), (0x3E, 3), (0x42, 4)] {
-                if let (Some(o), Some(&v)) = (buf.get_mut(idx(base + y)), self.m.sram.get(si + x)) {
+                if let (Some(o), Some(&v)) = (buf.get_mut(base + y), self.m.sram.get(si + x)) {
                     *o = v | 0xD0;
                 }
             }
@@ -259,7 +256,7 @@ impl Core {
                 fs_b8d2(self.m.sram.get(2 + 0x28 + x).copied().unwrap_or(0));
             let b = 0x77 + slot * 6;
             for (o, v) in [(b, hundreds), (b + 1, tens), (b + 2, ones)] {
-                if let Some(slot_b) = buf.get_mut(idx(o)) {
+                if let Some(slot_b) = buf.get_mut(o) {
                     *slot_b = v;
                 }
             }
@@ -268,17 +265,37 @@ impl Core {
         for slot in 0..3usize {
             if mask & (1 << slot) != 0 {
                 for base in [0x3Ausize, 0x3E, 0x42] {
-                    if let Some(o) = buf.get_mut(idx(base + slot * 0x0E)) {
+                    if let Some(o) = buf.get_mut(base + slot * 0x0E) {
                         *o = 0xF4;
                     }
                 }
                 for base in [0x77usize, 0x78, 0x79] {
-                    if let Some(o) = buf.get_mut(idx(base + slot * 6)) {
+                    if let Some(o) = buf.get_mut(base + slot * 6) {
                         *o = 0xF4;
                     }
                 }
             }
         }
+        buf
+    }
+
+    /// `$B529`-built `$0302` stream with `$00/$01 = $21/$07` (the `$B384`
+    /// tail call): three 8-byte blocks at `$2107/$2167/$21C7` copied from
+    /// the `$B23C` SRAM row pointers, `$FF`-terminated.
+    fn fs0302_stream(&self) -> Vec<u8> {
+        let off = BANK5_PRG_OFFSET + usize::from(0xB23Cu16 - 0x8000);
+        let ptrs = self.prg_slice(off, 6);
+        let mut buf = Vec::new();
+        for g in 0..3usize {
+            let base = u16::from_le_bytes([ptrs[g * 2], ptrs[g * 2 + 1]]);
+            let i = usize::from(base.wrapping_sub(0x6000));
+            buf.extend_from_slice(&[0x21, 0x07 + (g as u8) * 0x60, 0x08]);
+            for k in 0..8 {
+                buf.push(self.m.sram.get(i + k).copied().unwrap_or(0));
+            }
+        }
+        buf.push(0xFF);
+        buf
     }
 
     /// `$B5B5` bit accumulator: for slots 2,1,0 (x=4,2,0): `$02 <<= 1`,
@@ -622,12 +639,10 @@ impl Core {
             }
             9 => {
                 // Remaining 4 column writes (header resumes at $227D)
-                // + blocks 6-end, with the $7F00-copy patches applied
-                // ($B5EA/$B623 slot bytes, $B663 $F4 for empty slots).
-                let off = BANK5_PRG_OFFSET + usize::from(FS_STREAM_BLK6 - 0x8000);
+                // + blocks 6-end of the patched $7F00 stream copy.
+                let patched = self.fs_patched_stream();
                 let mut buf = vec![0x22, 0x7D, 0xC4, 0xCC];
-                buf.extend(self.prg_slice(off, usize::from(FS_STREAM_END - FS_STREAM_BLK6)));
-                self.fs_patch_stream(&mut buf);
+                buf.extend_from_slice(&patched[usize::from(FS_STREAM_BLK6 - FS_STREAM_START)..]);
                 self.upload_stream_slice(&buf);
                 self.fs_build_oam_final();
                 self.m.oam_dma(0x02);
@@ -837,7 +852,6 @@ impl Core {
             self.press_frame = self.frame;
             self.created = true;
             self.fs_slot = 0;
-            self.fa_cursor = 0;
         }
     }
 
@@ -955,22 +969,44 @@ impl Core {
                 } else {
                     self.render_file_select();
                 }
-                // Transition diffs (rel 11/13/14) applied post-render.
-                while self.fa_cursor < assets::FS_CREATED_DIFFS.len()
-                    && assets::FS_CREATED_DIFFS[self.fa_cursor].0 < rel as u16
-                {
-                    self.fa_cursor += 1;
-                }
-                while self.fa_cursor < assets::FS_CREATED_DIFFS.len()
-                    && assets::FS_CREATED_DIFFS[self.fa_cursor].0 == rel as u16
-                {
-                    let (_, region, addr, val) = assets::FS_CREATED_DIFFS[self.fa_cursor];
-                    match region {
-                        0 => self.m.vram_write(0x2000 + addr, val),
-                        1 => self.m.vram_write(0x3f00 + addr, val),
-                        _ => self.m.oam[addr as usize] = val,
+                // Created-entry rebuild, applied post-render:
+                // rel11 $D2BE fill; rel12 patched $7F00 stream copy into
+                // SRAM; rel13/14 the $BC19 stream (mid-blk5 split as in
+                // FS entry, now with slot-0 patches live) + the $B529
+                // $0302 blocks + $B384 OAM build at rel14.
+                match rel {
+                    11 => {
+                        for addr in 0x2000..0x23C0 {
+                            self.m.vram_write(addr, 0xF4);
+                        }
+                        for addr in 0x23C0..0x2400 {
+                            self.m.vram_write(addr, 0x00);
+                        }
                     }
-                    self.fa_cursor += 1;
+                    12 => {
+                        let patched = self.fs_patched_stream();
+                        self.m.sram[0x1F00..0x1F00 + patched.len()].copy_from_slice(&patched);
+                    }
+                    13 => {
+                        let patched = self.fs_patched_stream();
+                        let mut buf =
+                            patched[..usize::from(FS_STREAM_BLK5 - FS_STREAM_START)].to_vec();
+                        buf.extend_from_slice(&[0x20, 0xBD, 0xCE, 0xCC, 0xFF]);
+                        self.upload_stream_slice(&buf);
+                    }
+                    14 => {
+                        let patched = self.fs_patched_stream();
+                        let mut buf = vec![0x22, 0x7D, 0xC4, 0xCC];
+                        buf.extend_from_slice(
+                            &patched[usize::from(FS_STREAM_BLK6 - FS_STREAM_START)..],
+                        );
+                        self.upload_stream_slice(&buf);
+                        let s0302 = self.fs0302_stream();
+                        self.upload_stream_slice(&s0302);
+                        self.fs_build_oam_final();
+                        self.m.oam_dma(0x02);
+                    }
+                    _ => {}
                 }
                 if rel == 1 {
                     for entry in [0usize, 3, 4, 5] {
