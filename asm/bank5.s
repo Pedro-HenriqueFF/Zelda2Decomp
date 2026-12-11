@@ -3814,5 +3814,134 @@ jaddd:  jmp $AD5E
         lda #$02
         sta $36
         rts
-.incbin "build/rom.nes", $16E25, $11EB
+; --- Hand asm: bank5 $AE15 routines + $AE4F $D385 table ($AE15-$AF18).
+; $AE15 head (fallthrough after prior slice rts $AE14; no xref hit -
+; decoded as reached; bne at $AE59 targets $AE14 rts, byte-encoded below);
+; $AE4A $D385 dispatch (lda $35 + jsr $D385 at $AE4C, table $AE4F-$AE54);
+; $AEC1/$AEEE jsr-proven helpers. Ends rts $AF18, next $AF19.
+; $AE15:
+        lda $0747
+        bne jae4a
+        lda $0504
+        beq jae30
+        jsr $AC07
+        lda #$01
+        sta $3F
+        lda $E8
+        cmp #$02
+        bne jae49
+        lda #$00
+        sta $3F
+jae30:  lda $31
+        bne jae4a
+        lda $35
+        bne jae4a
+        lda #$00
+        sta $0761
+        sta $35
+        sta $34
+        jsr $A8C1
+        lda #$03
+        sta $0736
+jae49:  rts
+jae4a:  lda $35
+        jsr $D385
+; $AE4F-$AE54 $D385 table:
+        .byte $55, $AE, $02, $AF, $19, $AF
+        lda $FC
+        and #$07
+        .byte $D0, $B9              ; bne $AE14
+        lda $FC
+        cmp #$F0
+        bne jae72
+        lda #$00
+        sta $FC
+        lda $0747
+        eor #$02
+        sta $0747
+        lda #$90
+        sta $0504
+jae72:  lda $34
+        asl a
+        tax
+        lda $AB5F,x
+        sta $00
+        lda $AB60,x
+        sta $01
+        lda $2B
+        sta $0302
+        lda $2C
+        sta $0303
+        lda #$20
+        sta $0304
+        lda #$FF
+        ldy #$1F
+        sta $0306,y
+jae96:  lda $AC11,y
+        sta $0305,y
+        dey
+        bpl jae96
+        lda $34
+        cmp #$07
+        beq jaebb
+        ldy #$00
+        lda ($00),y
+        cmp $2B
+        bne jaebb
+        iny
+        lda ($00),y
+        and #$F0
+        cmp $2C
+        bne jaebb
+        jsr $AEEE
+        inc $34
+jaebb:  jsr $AEC1
+        inc $35
+        rts
+; $AEC1:
+        lda $2C
+        clc
+        adc #$20
+        sta $2C
+        lda $2B
+        adc #$00
+        sta $2B
+        and #$03
+        cmp #$03
+        bne jaee6
+        lda $2C
+        cmp #$C0
+        bne jaee6
+        lda #$00
+        sta $2C
+        lda $2B
+        and #$28
+        eor #$08
+        sta $2B
+jaee6:  rts
+; $AEE7-$AEED table:
+        .byte $1B, $26, $1C, $15, $14, $25, $1A
+; $AEEE:
+        ldx $34
+        ldy $AEE7,x
+        lda #$FF
+        sta $0325,y
+        dey
+jaef9:  lda ($00),y
+        sta $0325,y
+        dey
+        bpl jaef9
+        rts
+; $AF02:
+        jsr $ACFA
+        lda $0761
+        beq jaf0f
+        inc $35
+        jmp $AF13
+jaf0f:  lda #$00
+        sta $35
+        lda #$05
+        sta $0761
+        rts
+.incbin "build/rom.nes", $16F29, $10E7
 
