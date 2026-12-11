@@ -3573,6 +3573,47 @@ pub fn status_sprites_97bb(ram: &mut [u8]) {
     }
 }
 
+/// Bank0 `$80E5` shadow sprite init (called from `$D477` every
+/// frame): gated on `$0707|$0561|$0706==0` (spawn screen only);
+/// copies the 16B `$80D5` table to $0250, `$12&4==0` forces attr
+/// $41 at $0252/$025A, then scroll X-chain hides ($58/$A0-$072C)
+/// when $072A!=1. (Watch evidence: bank0 $80F5/$8103/$8106.)
+pub fn oam_init_80e5(ram: &mut [u8]) {
+    const T80D5: [u8; 16] = [
+        0x7F, 0x52, 0x01, 0x58, 0x8F, 0x7B, 0x03, 0x58, 0x7F, 0x52, 0x01, 0xA0, 0x8F, 0x7B, 0x03,
+        0xA0,
+    ];
+    if ram_get(ram, 0x707) | ram_get(ram, 0x561) | ram_get(ram, 0x706) != 0 {
+        return;
+    }
+    for (i, &b) in T80D5.iter().enumerate() {
+        ram_set(ram, 0x250 + i as u16, b);
+    }
+    if ram_get(ram, 0x12) & 4 == 0 {
+        ram_set(ram, 0x252, 0x41);
+        ram_set(ram, 0x25A, 0x41);
+    }
+    let lo = ram_get(ram, 0x72C);
+    let hi = ram_get(ram, 0x72A);
+    // Chained sbc: the $072C borrow carries into the `1-$072A`
+    // hide test (asm: lda #$58/$A0; sec; sbc $072C; lda #$01;
+    // sbc $072A; beq skip-hide).
+    let (x58, b1) = 0x58u8.overflowing_sub(lo);
+    ram_set(ram, 0x253, x58);
+    ram_set(ram, 0x257, x58);
+    if 1u8.wrapping_sub(hi).wrapping_sub(u8::from(b1)) != 0 {
+        ram_set(ram, 0x250, 0xF8);
+        ram_set(ram, 0x254, 0xF8);
+    }
+    let (xa0, b2) = 0xA0u8.overflowing_sub(lo);
+    ram_set(ram, 0x25B, xa0);
+    ram_set(ram, 0x25F, xa0);
+    if 1u8.wrapping_sub(hi).wrapping_sub(u8::from(b2)) != 0 {
+        ram_set(ram, 0x258, 0xF8);
+        ram_set(ram, 0x25C, 0xF8);
+    }
+}
+
 /// Bank0 `$968D` score-threshold check: when score16
 /// $0775:$0776 >= threshold16 $0771:$0770, set $074C=1 (closes
 /// the next NMI tail gate — frozen frame).

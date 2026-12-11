@@ -1360,12 +1360,16 @@ impl Core {
                 }
                 // Shadow->machine copy for DMA-proven entries
                 // (Link 2-7, status 62/63; shadow probe same-frame
-                // exact) after walk_chain builders. Full $4014 DMA
-                // waits on enemy-group builder fidelity (entries
-                // 20-23+ remain diff-carried below).
+                // exact) after walk_chain builders. Walk1 also
+                // copies entries 20-23 ($80E5-owned on spawn).
+                // Full $4014 DMA waits on enemy-group builder
+                // fidelity (walk2 groups remain diff-carried).
                 if (167..=507).contains(&rel) || (891..=988).contains(&rel) {
                     self.m.oam[8..32].copy_from_slice(&self.m.ram[0x208..0x220]);
                     self.m.oam[248..256].copy_from_slice(&self.m.ram[0x2F8..0x300]);
+                }
+                if (167..=507).contains(&rel) {
+                    self.m.oam[80..96].copy_from_slice(&self.m.ram[0x250..0x260]);
                 }
                 self.apply_gameplay_diffs(rel);
                 if (167..=507).contains(&rel) || (891..=988).contains(&rel) {
@@ -2313,6 +2317,9 @@ impl Core {
                 }
             }
         }
+        // $80E5 shadow init (spawn screen; $D477 position after
+        // the $D5A7 loop).
+        staging::oam_init_80e5(&mut self.m.ram);
         // $D477 tail: $0497 dec -> $80=6, then $EBF0 Link sprite
         // builder (gated by $0518/$12 like hardware).
         if self.m.ram[0x497] != 0 {
