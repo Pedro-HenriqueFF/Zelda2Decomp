@@ -3980,7 +3980,7 @@ mod tests {
         sram[0x1919..0x1919 + 16].copy_from_slice(&src1);
         sram[0x19A9..0x19A9 + 16].copy_from_slice(&src2);
         let mut stream = [0u8; 64];
-        let outcome = build_palette_stream(&sram, &mut stream, 0).unwrap();
+        let outcome = build_palette_stream(&sram, &mut stream, 0, 0).unwrap();
         assert_eq!(outcome.ff_replacement, Some(0x0F));
         assert_eq!(&stream[2..5], &[0x3F, 0x00, 0x20]);
         let expected: [u8; 32] = [
