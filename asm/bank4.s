@@ -3435,5 +3435,239 @@ ib787:
         rts
 ; --- Hand asm: bank4 $B7A8 FF padding ($B7A8-$B7AF).
         .res $8, $FF
-.incbin "build/rom.nes", $137C0, $850
+; --- Hand asm: bank4 $B7B0 dispatch routine + $B7D6/$B815/$B85F tick blocks ($B7B0-$B96C).
+; $B7B0 dispatch word at $9571/$9581 ($9400 tables). Overlaps: $B7BE-$B7C4 table
+; (jmp $EF03 byte0 doubles as adc $B7BE,x base), $B85F php/sed also lda/adc $B85F,y
+; table, $B934-$B939 .byte zone (adc $B937,y / lda $B939,y bases; entry $B93A).
+; $B7B0:
+        lda #$02
+        sta $02
+        lda $12
+        and #$03
+        sta $03
+        ldx #$5A
+        jmp $EF03 ; $B7BE byte is also adc $B7BE,x table byte 0
+        .byte $08, $F8, $00, $FF, $0C, $F4 ; $B7BF-$B7C4 overlap table (adc $B7C0,x / lda $B7C2,x)
+; $B7C5:
+        jsr $DC91
+        dec $AF,x
+        lda $AF,x
+        cmp #$E0
+        bcc iB7d6
+        lsr a
+        bcc iB814
+        jmp $EF11
+iB7d6:
+        cmp #$D0
+        bne iB807
+        jsr $B9A4
+        bcs iB807
+        lda #$C0
+        sta $30,y
+        lda $60,x
+        sta $66,y
+        tax
+        lda $54,y
+        adc $B7BE,x
+        sta $54,y
+        lda $42,y
+        adc $B7C0,x
+        sta $42,y
+        lda $B7C2,x
+        sta $77,y
+        sta $045E,y
+        ldx $10
+iB807:
+        lda $AF,x
+        cmp #$A0
+        bcc iB81e
+        cmp #$C0
+        bcs iB815
+        lsr a
+        bcc iB81b
+iB814:
+        rts
+; $B815:
+iB815:
+        jsr $DE40
+        jmp $D6C1
+iB81b:
+        jmp $EF11
+iB81e:
+        lda $072C
+        adc $051B,x
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda #$00
+        sta $040E,x
+        rts
+        ldx #$82
+        lda $02
+        eor #$03
+        sta $02
+        jmp $F0D7
+        lda $C9
+        bne iB85e
+        jsr $E677
+        lda $A8,x
+        and #$20
+        beq iB85e
+        lda #$11
+        sta $AF,x
+        lda #$01
+        sta $A1,x
+        sta $C2,x
+        lsr $040E,x
+        lda $4E,x
+        adc #$03
+        sta $4E,x
+iB85e:
+        rts
+; $B85F:
+        php
+        sed
+        lda $12
+        asl a
+        ora $05C9
+        bne iB872
+        ldx #$05
+iB86b:
+        lda $B6,x
+        beq iB876
+        dex
+        bpl iB86b
+iB872:
+        ldx $10
+        sec
+        rts
+iB876:
+        lda #$02
+        sta $C2,x
+        lsr a
+        sta $B6,x
+        sta $1A,x
+        lsr a
+        sta $040E,x
+        lda $29
+        sbc #$02
+        sta $2A,x
+        lda #$1C
+        sta $A1,x
+        lda $F7
+        and #$03
+        bne iB896
+        lda $051B,x
+iB896:
+        and #$01
+        tay
+        lda $072C
+        adc $B85F,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $B85F,y
+        sta $71,x
+        lda #$FF
+        sta $BC,x
+        sta $AF,x
+        iny
+        sty $60,x
+        stx $00
+        ldx $10
+        rts
+        jsr $DE40
+        jsr $D6C1
+        inc $AF,x
+        lda $AF,x
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        bcs iB8f0
+        lda $AF,x
+        and #$3F
+        bne iB8ed
+        lda $60,x
+        sta $05
+        pha
+        jsr $DC91
+        iny
+        cpy $05
+        bne iB8ea
+        jsr $DBCE
+        bcs iB8ea
+        lda #$01
+        sta $87,y
+iB8ea:
+        pla
+        sta $60,x
+iB8ed:
+        jmp $DEB8
+iB8f0:
+        and #$01
+        tay
+        lda $B85F,y
+        sta $057E,x
+        jmp $DEC8
+        lda $A1,x
+        sec
+        sbc #$15
+        sta $60,x
+        rts
+        ldx #$16
+        jmp $9EBA
+        lda $AF,x
+        and #$03
+        beq iB929
+        ldy #$04
+        lda $12
+        and #$10
+        bne iB919
+        ldy #$FC
+iB919:
+        tya
+        sta $057E,x
+        jsr $DEC8
+        jsr $DEB8
+        jsr $DE3D
+        jsr $D6C1
+iB929:
+        lda $AF,x
+        and #$03
+        jsr $D385
+        .byte $3C ; $D385 index
+        lda $B96D,y
+        .byte $7C, $B9, $91, $B9, $F0, $00 ; $B934-$B939 overlap zone (adc $B937,y / lda $B939,y)
+; $B93A:
+        cpx #$20
+        lda $0504,x
+        bne iB96c
+        ldy $5F
+        lda $072C
+        adc $B937,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $B939,y
+        sta $71,x
+        lda #$7D
+        sta $2A,x
+        sty $81,x
+        sty $60,x
+        lda #$10
+        ldy $70
+        bne iB967
+        lda #$50
+iB967:
+        sta $0504,x
+        inc $AF,x
+iB96c:
+        rts
+.incbin "build/rom.nes", $1397D, $693
 
