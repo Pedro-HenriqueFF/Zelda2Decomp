@@ -1739,12 +1739,12 @@ impl Core {
                 self.stage3_tail_frame(5900);
             }
             1587 => self.stage3_tail_frame(15500),
-            1588 => self.stage3_tail_frame(15500),
-            1589 => self.stage3_tail_frame(15500),
+            1588 => self.stage3_tail_frame(16700),
+            1589 => self.stage3_tail_frame(16460),
             1590 => self.stage3_tail_frame(15500),
             1591 => self.stage3_tail_frame(15500),
             1592 => self.stage3_tail_frame(15500),
-            1593 => self.stage3_tail_frame(15500),
+            1593 => self.stage3_tail_frame(17140),
             1594 => self.stage3_tail_frame(15500),
             1595 => self.stage3_tail_frame(15500),
             1596 => self.stage3_tail_frame(15500),
