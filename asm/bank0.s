@@ -4930,7 +4930,8 @@ ba829:
 ; --- Hand asm: bank0 $A82A routines ($A82A-$A89D).
         lda $073D
         jsr $D385
-; DEBT: $A830-$A859 interleaved fragment kept as data pending entry analysis
+; $A830-$A835 $D385 dispatch table (3 words $D266/$A85A/$A869 by $073D; lda $073D +
+; jsr $D385 at $A82A, never returns here), $A836-$A859 data:
         .byte $66, $D2, $5A, $A8, $69, $A8, $3F, $00, $20, $0F, $2C, $1C, $0C, $0F, $2C, $1C
         .byte $0C, $0F, $2C, $1C, $0C, $0F, $2C, $1C, $0C, $0F, $18, $36, $2A, $0F, $0F, $0F
         .byte $0F, $0F, $0F, $0F, $0F, $0F, $30, $0F, $0F, $FF
