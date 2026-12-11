@@ -5144,5 +5144,108 @@ jba13:
         lda #$A5
         sta ($0C),y
         rts
-.incbin "build/rom.nes", $17A28, $5E8
+; --- Hand asm: bank5 $BA18 routines + $BAC5 tables/data ($BA18-$BB14).
+; $BA18:
+        jsr $BA6F
+        ldy #$00
+        lda #$69
+        sta ($0C),y
+        ldy #$31
+jba23:
+        lda ($08),y
+        sta ($00),y
+        dey
+        bpl jba23
+        iny
+jba2b:
+        lda ($0A),y
+        sta ($02),y
+        jsr $BAB8
+        lda $06
+        cmp #$F5
+        bne jba2b
+        lda $07
+        cmp #$BB
+        .byte $F0, $D5
+        bne jba2b
+        txa
+        jsr $BA6F
+        ldy #$00
+        lda #$5A
+        sta ($0C),y
+        ldy #$31
+jba4c:
+        lda ($00),y
+        sta ($08),y
+        dey
+        bpl jba4c
+        iny
+jba54:
+        lda ($02),y
+        sta ($0A),y
+        txa
+        pha
+        jsr $BAB8
+        pla
+        tax
+        lda $06
+        cmp #$F5
+        bne jba54
+        lda $07
+        cmp #$BB
+        bne jba54
+        rts
+; $BA6C:
+        lda $0772
+        asl a
+        tay
+        lda $BAC5,y
+        sta $00
+        lda $BAC6,y
+        sta $01
+        lda $BACB,y
+        sta $02
+        lda $BACC,y
+        sta $03
+        lda #$00
+        sta $04
+        lda #$06
+        sta $05
+        lda $B95E
+        sta $06
+        lda $B95F
+        sta $07
+        lda $BAD1,y
+        sta $08
+        lda $BAD2,y
+        sta $09
+        lda $BAD7,y
+        sta $0A
+        lda $BAD8,y
+        sta $0B
+        lda $BADD,y
+        sta $0C
+        lda $BADE,y
+        sta $0D
+        ldy #$31
+        rts
+; $BAB8:
+        ldx #$0A
+jbaba:
+        inc $00,x
+        bne jbac0
+        inc $01,x
+jbac0:
+        dex
+        dex
+        bpl jbaba
+        rts
+; --- Hand asm: bank5 $BAC5 tables/data records ($BAC5-$BB14).
+; Records ; next $BB15.
+        .byte $02, $74, $34, $74, $66, $74, $9A, $74, $7A, $75, $5A, $76, $02, $60, $34, $60
+        .byte $66, $60, $98, $60, $78, $61, $58, $62, $00, $74, $98, $74, $3A, $77, $01, $01
+        .byte $01, $00, $00, $00, $00, $00, $00, $00, $00, $00, $04, $04, $00, $00, $00, $00
+        .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $06, $00, $00, $00, $00
+        .byte $00, $00, $00, $00, $00, $00, $00, $00, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+.incbin "build/rom.nes", $17B25, $4EB
 
