@@ -5294,5 +5294,67 @@ jbac0:
 ; --- Hand asm: bank5 $BF60 data records ($BF60-$BF6F).
 ; Records ; next $BF70.
         .byte $0F, $30, $12, $16, $0F, $08, $28, $38, $0F, $08, $16, $30, $0F, $3C, $1C, $0C
-.incbin "build/rom.nes", $17F80, $90
+; --- Hand asm: bank5 $BF70 reset tail ($BF70-$BFFF).
+; Byte-identical mirror of the bank1 $BF70 tail (shared reset/vector code).
+; $BF70 reset entry (RESET vector):
+        sei
+        cld
+        ldx #$00
+        stx $2000
+        inx
+jbf77:
+        lda $2002
+        bpl jbf77
+        dex
+        beq jbf77
+        txs
+        stx $8000
+        stx $A000
+        stx $C000
+        stx $E000
+        lda #$0F
+        jsr $BF9D
+        jsr $BFB1
+        lda #$07
+        jsr $BFCC
+        jmp $C000
+; $BF9D:
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        rts
+; $BFB1:
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        rts
+; $BFC5:
+        lda #$00
+        beq jbfcc
+        lda $0769
+jbfcc:
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+        .res $1A, $FF
+        .word $C07B, $BF70, $FFF0
 
