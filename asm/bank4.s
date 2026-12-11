@@ -1196,5 +1196,93 @@ i9b55:
         ldx $10
 i9b88:
         rts
-.incbin "build/rom.nes", $11B99, $2477
+; --- Hand asm: bank4 $9B89 data + $9B95 writer + $9BCD routine ($9B89-$9C3E).
+; $9B89-$9B94 data (lda $9B89,y / lda $9B8D,y in $9B95 writer):
+        .byte $12, $30, $2A, $16, $3F, $0C, $04, $0F, $3C, $1C, $0C, $FF
+; $9B95 (entry via jsr at $9AD4):
+        lda $0767
+        beq i9bcc
+        dec $0767
+        ldy #$07
+i9b9f:
+        lda $9B8D,y
+        sta $0302,y
+        dey
+        bpl i9b9f
+        lda $0767
+        bne i9bbe
+        lda $7936
+        sta $0306
+        lda $7938
+        sta $0308
+        lda $7937
+        bne i9bc4
+i9bbe:
+        and #$03
+        tay
+        lda $9B89,y
+i9bc4:
+        sta $0307
+        lda #$07
+        sta $0301
+i9bcc:
+        rts
+; $9BCD-$9BD4 data (lda $9BCD,x table in $9BDD routine):
+        .byte $06, $0A, $0D, $0F, $11, $12, $13, $13
+; $9BD5-$9BDC data (lda $9BD5,x table in $9BDD routine):
+        .byte $16, $14, $13, $11, $0F, $0E, $0D, $0B
+; $9BDD (mid-routine dispatch entry):
+        lda $12
+        and #$1F
+        ora $C9
+        bne i9c3e
+        jsr $DBCE
+        bcs i9c3e
+        sty $05
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        ldy $05
+        cmp $60,x
+        .byte $D0, $42 ; bne $9C3F (next slice)
+        sta $66,y
+        lda $0F
+        bpl i9c06
+        eor #$FF
+i9c06:
+        sbc #$14
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp #$08
+        .byte $B0, $2F ; bcs $9C3F (next slice)
+        tax
+        lda $9BD5,x
+        sta $0584,y
+        lda $9BCD,x
+        ldx $66,y
+        dex
+        beq i9c21
+        eor #$FF
+i9c21:
+        sta $77,y
+        ldx $10
+        lda $2A,x
+        adc #$05
+        sta $30,y
+        lda $4E,x
+        adc #$04
+        sta $54,y
+        lda $3C,x
+        sta $42,y
+        lda #$01
+        sta $87,y
+i9c3e:
+        rts
+.incbin "build/rom.nes", $11C4F, $23C1
 
