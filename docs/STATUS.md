@@ -688,7 +688,13 @@ assets.rs scaffolding: 49718 lines, 2 statics (GAMEPLAY 49706L/2)
   builders byte-exact. Remaining reload-window diffs:
   rel1249-1254 buffer chunks (Stager replay desync, ~560
   entries) and rel1293+ second walk (~47K entries, walk_chain
-  extension unit).
+  extension unit). Sub-write partials landed (place() sub_limit;
+  rel1250 pairs=3, rel1251 pairs=255+main subs=2, rel1252 subs=2
+  swept builder-only); rel1250-1252 diffs deleted. rel1253/1254
+  parked: main $C89D pair1 ($81F3 dee7) writes $8C at $32 in
+  port but hardware leaves placement $8D until later pairs;
+  $84 tiles at buffer0 $A0+ from pairs/tail interaction —
+  dedicated Stager unit (164 diffs retained).
   Rel1247 slice pinned (watch_sram f1707): SRAM $6A7D from bank7
   `$CC35` ($CC0F link routine, $74->$6A3F,y; port never sets
   $73/$74 spawn-Y from $CCAF/$6A00 tables); OAM hides are the NMI
