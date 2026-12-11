@@ -343,5 +343,225 @@ k82e8:
         .byte $D0, $03 ; bne $8347 (out of slice)
 k8344:
         jmp $82EF
-.incbin "build/rom.nes", $18357, $3CB9
+; --- Hand asm: bank6 $8347 sound tick channels + $84D9 rts/table overlap ($8347-$84D9).
+; $8347 entry (jmp $8286, byte-encoded bne $8342 in prior slice); beq $8344 at $8396
+; byte-encoded below (k8344 in prior slice). $84D9 rts byte is also song-header
+; table byte 0, read via lda $84D9,y at $82F2 (loader in prior slice) - copy once.
+; $8347:
+        lda $07EE
+        beq k837f
+        lda $E9
+        bne k837f
+        inc $07ED
+        lda $07ED
+        cmp #$08
+        bne k837f
+        lda $07EC
+        jsr $8120
+        beq k837f
+        lda $E8
+        and #$01
+        beq k837a
+        lda $07EA
+        cmp #$5F
+        bcs k837a
+        inc $07E9
+        inc $07E9
+        lda $07E9
+        bne k837c
+k837a:
+        lda #$5F
+k837c:
+        sta $07FA
+k837f:
+        dec $EC
+        bne k83cf
+        lda #$00
+        sta $07ED
+        beq k8390
+k838a:
+        jsr $814F
+        sta $07FF
+k8390:
+        ldy $E2
+        inc $E2
+        lda ($E0),y
+        .byte $F0, $AC ; beq $8344 (out of slice)
+        bmi k838a
+        cmp #$02
+        beq k83a1
+        clc
+        adc #$04
+k83a1:
+        sta $07EC
+        ldy $E9
+        bne k83ca
+        jsr $8147
+        beq k83ca
+        lda $E8
+        and #$01
+        beq k83c5
+        lda $07EA
+        cmp #$5F
+        bcs k83c5
+        inc $07EA
+        inc $07EA
+        lda $07EA
+        bne k83c7
+k83c5:
+        lda #$5F
+k83c7:
+        sta $07FB
+k83ca:
+        lda $07FF
+        sta $EC
+k83cf:
+        lda $E9
+        bne k840a
+        lda $E8
+        and #$01
+        bne k83dc
+        jsr $816B
+k83dc:
+        lda $07FB
+        beq k83e6
+        lsr a
+        lsr a
+        dec $07FB
+k83e6:
+        clc
+        adc $07F1
+        tay
+        lda $8017,y
+        tax
+        ldy #$7F
+        jsr $8116
+        lda $07EE
+        beq k840a
+        lda $E9
+        bne k840a
+        lda $07FA
+        beq k8407
+        lsr a
+        lsr a
+        dec $07FA
+k8407:
+        jmp $844D
+k840a:
+        lda $E3
+        beq k845b
+        dec $ED
+        bne k843c
+        beq k841a
+k8414:
+        jsr $814F
+        sta $07FE
+k841a:
+        ldy $E3
+        inc $E3
+        lda ($E0),y
+        bmi k8414
+        cmp #$02
+        beq k8429
+        clc
+        adc #$04
+k8429:
+        ldy $E9
+        bne k8437
+        jsr $8120
+        beq k8437
+        lda #$5F
+        sta $07F9
+k8437:
+        lda $07FE
+        sta $ED
+k843c:
+        lda $E9
+        bne k845b
+        jsr $815E
+        lda $07F9
+        beq k844d
+        lsr a
+        lsr a
+        dec $07F9
+k844d:
+        clc
+        adc $07F0
+        tay
+        lda $8017,y
+        tax
+        ldy #$7F
+        jsr $810F
+k845b:
+        ldy $E4
+        beq k8496
+        dec $EE
+        beq k846b
+        bne k8490
+k8465:
+        jsr $814F
+        sta $07FD
+k846b:
+        ldy $E4
+        inc $E4
+        lda ($E0),y
+        bmi k8465
+        cmp #$02
+        beq k847a
+        clc
+        adc #$04
+k847a:
+        jsr $814B
+        bne k8486
+        lda #$00
+        sta $4008
+        beq k848b
+k8486:
+        lda #$81
+        sta $4008
+k848b:
+        lda $07FD
+        sta $EE
+k8490:
+        lda $EE
+        cmp #$04
+        bne k849b
+k8496:
+        lda #$00
+        sta $4008
+k849b:
+        lda $E5
+        beq k84d9
+        dec $EF
+        beq k84ab
+        bne k84d9
+k84a5:
+        jsr $814F
+        sta $07FC
+k84ab:
+        ldy $E5
+        inc $E5
+        lda ($E0),y
+        bmi k84a5
+        bne k84bc
+        lda $07F6
+        sta $E5
+        bne k84ab
+k84bc:
+        ldy $07EB
+        bne k84d4
+        tay
+        lda $805D,y
+        sta $400C
+        lda $805E,y
+        sta $400E
+        lda $805F,y
+        sta $400F
+k84d4:
+        lda $07FC
+        sta $EF
+; $84D9 rts, also song-header table byte 0:
+k84d9:
+        rts
+.incbin "build/rom.nes", $184EA, $3B26
 
