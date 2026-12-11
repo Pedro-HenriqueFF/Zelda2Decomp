@@ -613,5 +613,144 @@ k84d9:
         .byte $3E, $3E, $44, $44, $34, $34, $3C, $3C, $42, $42, $3C, $3C, $82, $02, $00
 ; --- Hand asm: bank6 $878C FF padding ($878C-$8FFF).
         .res $874, $FF
-.incbin "build/rom.nes", $19010, $3000
+; --- Hand asm: bank6 $9000 sound routines ($9000-$90E8).
+; $9000 (jsr $C06A/$C1C6 in bank7); tables read below at $914D/$918F/$9190 ($90E9+).
+; $9000:
+        lda $EA
+        beq k900b
+        lda #$00
+        sta $4015
+        beq k9030
+k900b:
+        lda #$FF
+        sta $4017
+        jsr $920B
+        jsr $990B
+        jsr $92F4
+        jsr $9408
+        jsr $95A7
+        jsr $9B18
+        lda #$00
+        sta $EF
+        sta $EE
+        sta $ED
+        sta $EC
+        sta $EB
+        sta $E9
+k9030:
+        rts
+; $9031:
+        stx $4000
+        sty $4001
+        rts
+; $9038:
+        stx $4004
+        sty $4005
+        rts
+; $903F:
+        jsr $9031
+; $9042:
+        ldx #$00
+k9044:
+        tay
+        lda $9190,y
+        beq k9063
+        sta $4002,x
+        cpx #$00
+        bne k9055
+        sta $E6
+        bne k905b
+k9055:
+        cpx #$04
+        bne k905b
+        sta $E7
+k905b:
+        lda $918F,y
+        ora #$08
+        sta $4003,x
+k9063:
+        rts
+; $9064:
+        jsr $9038
+        ldx #$04
+        bne k9044
+        ldx #$08
+        bne k9044
+        tax
+        ror a
+        txa
+        rol a
+        rol a
+        rol a
+        and #$07
+        clc
+        adc $E5
+        tay
+        lda $914D,y
+        rts
+; $907F:
+        lda $07F3
+        bne k908c
+        lda $07F9
+        bne k908c
+        lda $07E6
+k908c:
+        ldx #$00
+        ldy $E6
+        bne k909e
+        lda $07F7
+        bne k909a
+        lda $07E7
+k909a:
+        ldx #$04
+        ldy $E7
+k909e:
+        sty $E8
+        lsr a
+        lsr a
+        lsr a
+        bcs k90ac
+        lda #$FE
+        clc
+        adc $E8
+        bne k90b1
+k90ac:
+        lda #$02
+        clc
+        adc $E8
+k90b1:
+        sta $4002,x
+        rts
+; $90B5:
+        lda #$00
+        sta $07FF
+        sta $07FD
+        sta $07E1
+        sta $07E0
+        sta $07DF
+        jsr $9B3B
+        rts
+; $90CA:
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $07DE
+        bne k90d8
+        inc $07DE
+k90d8:
+        lda $07DC
+        beq k90e3
+        tya
+        clc
+        adc $07DE
+        rts
+k90e3:
+        tya
+        sec
+        sbc $07DE
+        rts
+.incbin "build/rom.nes", $190F9, $2F17
 

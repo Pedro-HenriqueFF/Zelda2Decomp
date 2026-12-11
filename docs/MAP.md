@@ -206,6 +206,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank6 `$8347` tick | $8347 channel tick + $84D9 rts/table overlap (HAND ASM, $8347-$84D9). Gate A PASS. |
 | bank6 `$84DA` song tables | Index stream + 8 records + stream head (HAND ASM, $84DA-$863C). Gate A PASS. |
 | bank6 `$863D` stream rest + FF | Stream spans to $878B + $FF run to $8FFF (HAND ASM, $863D-$8FFF). Gate A PASS. |
+| bank6 `$9000` routines | $9000 driver + $9031/$9042/$907F helpers (HAND ASM, $9000-$90E8). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
