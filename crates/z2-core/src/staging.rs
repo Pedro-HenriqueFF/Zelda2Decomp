@@ -1084,7 +1084,22 @@ pub fn build_initial_stream(ram: &mut [u8]) -> Result<()> {
     initial_stream_pass(ram, y)?;
     ram_set(ram, 0x74F, 0x40);
     let y = ram_get(ram, 0x301);
-    initial_stream_pass(ram, y)
+    initial_stream_pass(ram, y)?;
+    // $96A8 tail loop (bank0 $97C0-$97EE, ROM-verified): OAM shadow
+    // entries 62/63 for slots 1,0 at ptr $02F8: Y=$0F,
+    // tile=$9689[slot&1], attr=$21, X=($0564[slot&1]>>2)+$968B[slot&1].
+    const T9689: [u8; 2] = [0x70, 0x6E];
+    const T968B: [u8; 2] = [0x20, 0x68];
+    for slot in [1u16, 0] {
+        let base = 0x2F8 + slot * 4;
+        let i = usize::from(slot & 1);
+        ram_set(ram, base, 0x0F);
+        ram_set(ram, base + 1, T9689[i]);
+        ram_set(ram, base + 2, 0x21);
+        let x = (ram_get(ram, 0x564 + i as u16) >> 2).wrapping_add(T968B[i]);
+        ram_set(ram, base + 3, x);
+    }
+    Ok(())
 }
 
 /// `$99BD` scroll accumulator (walk camera): pull pushed delta,

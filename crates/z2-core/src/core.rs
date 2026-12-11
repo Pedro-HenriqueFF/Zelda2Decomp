@@ -2003,6 +2003,11 @@ impl Core {
         use crate::staging;
         self.m.ram[0x301] = 0;
         let _ = staging::build_initial_stream(&mut self.m.ram);
+        // $96A8 OAM-entry writes land in machine OAM via the next
+        // DMA; copy entries 62/63 now (frame-end digest state).
+        if let Some(dst) = self.m.oam.get_mut(0xF8..0x100) {
+            dst.copy_from_slice(&self.m.ram[0x2F8..0x300]);
+        }
         let mut page = [0u8; 256];
         page.copy_from_slice(&self.m.ram[0x300..0x400]);
         let rom = staging::ROM_STREAM_D0D1;
