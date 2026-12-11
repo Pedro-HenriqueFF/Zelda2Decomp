@@ -1097,5 +1097,104 @@ i9a82:
         sta $0203,y
 i9aa9:
         rts
-.incbin "build/rom.nes", $11ABA, $2556
+; --- Hand asm: bank4 $9AAA data + $9AD4/$9B2B routines ($9AAA-$9B88).
+; $9AAA-$9AD3 data (triplet byte table; exact base $9AAA vs $9AB2 unresolved, no direct reads found):
+        .byte $00, $00, $00, $01, $01, $01, $02, $02, $02, $03, $03, $03, $05, $05, $05, $09
+        .byte $09, $09, $0F, $0F, $0F, $32, $64, $64, $2C, $2C, $2C, $BC, $BC, $BC, $E8, $E8
+        .byte $E8, $DC, $DC, $DC, $C4, $C4, $C4, $A0, $A0, $A0
+; $9AD4 (dispatch entry via word at $94B5):
+        jsr $9B95
+        lda $81,x
+        beq i9ade
+        jsr $9A8B
+i9ade:
+        lda $AF,x
+        jsr $D385
+; $9AE3-$9AEA $D385 table (4 words $9AEB/$9B2B/$9B47/$9B56):
+        .byte $EB, $9A, $2B, $9B, $47, $9B, $56, $9B
+; $9AEB ($D385 idx0 fallthrough):
+        lda $C9
+        bne i9b2a
+        lda $0794
+        beq i9b2a
+        jsr $E4D9
+        lda $A8,x
+        and #$10
+        beq i9b2a
+        lda $A7
+        and #$04
+        beq i9b2a
+        inc $AF,x
+        inc $DE
+        lda #$03
+        sta $80
+        lda #$A0
+        sta $2A,x
+        dec $0794
+        lda #$08
+        sta $EF
+        lda #$80
+        sta $EB
+        lda $0706
+        beq i9b22
+        clc
+        adc #$02
+i9b22:
+        sec
+        adc $056C
+        tay
+        sta $078C,y
+i9b2a:
+        rts
+; $9B2B ($D385 idx1):
+        dec $2A,x
+        lda $2A,x
+        sta $81,x
+        cmp #$62
+        bne i9b46
+        sta $0767
+        inc $AF,x
+        lda #$40
+        sta $EB
+        lda #$02
+        sta $EC
+        lda #$00
+        sta $70
+i9b46:
+        rts
+; $9B47 ($D385 idx2):
+        ldy $07FB
+        bne i9b55
+        dey
+        sty $070C
+        sty $070D
+        inc $AF,x
+i9b55:
+        rts
+; $9B56 ($D385 idx3):
+        lda $070C
+        ora $070D
+        bne i9b88
+        sta $DE
+        lda $0771
+        sec
+        sbc $0776
+        sta $0756
+        lda $0770
+        sbc $0775
+        sta $0755
+        ldy $BC,x
+        iny
+        lda #$D5
+        sta ($D6),y
+        lda #$15
+        sta $A1,x
+        ldx #$02
+        stx $EB
+        inx
+        jsr $C295
+        ldx $10
+i9b88:
+        rts
+.incbin "build/rom.nes", $11B99, $2477
 
