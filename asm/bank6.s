@@ -1695,5 +1695,124 @@ k9a15:
         dec $07F1
 k9a1d:
         jmp $98E9
-.incbin "build/rom.nes", $19A30, $25E0
+; --- Hand asm: bank6 $9A20-$9B17 parallel tick blocks ($9A20-$9B17).
+; Entries via $9966 trampolines in prior slice: $9A20/$9A2C/$9A48/$9A54/$9A70/$9A7C/
+; $9A98/$9AD1 (jmp literals). Blocks end jmp $9805 (first three) / jmp $98E9 (last two).
+; $9A20:
+        lda #$7F
+        ldx #$06
+        jsr $97BA
+        lda #$7F
+        sta $4001
+; $9A2C:
+        lda $07F3
+        ldy $07F2
+        cmp $9644,y
+        bne k9a45
+        lda $964B,y
+        jsr $9042
+        lda $07F2
+        beq k9a45
+        dec $07F2
+k9a45:
+        jmp $9805
+; $9A48:
+        lda #$7F
+        ldx #$05
+        jsr $97BA
+        lda #$7F
+        sta $4001
+; $9A54:
+        lda $07F3
+        ldy $07F2
+        cmp $9652,y
+        bne k9a6d
+        lda $9658,y
+        jsr $9042
+        lda $07F2
+        beq k9a6d
+        dec $07F2
+k9a6d:
+        jmp $9805
+; $9A70:
+        lda #$9F
+        ldx #$08
+        jsr $97BA
+        lda #$7F
+        sta $4001
+; $9A7C:
+        lda $07F3
+        ldy $07F2
+        cmp $965E,y
+        bne k9a95
+        lda $9667,y
+        jsr $9042
+        lda $07F2
+        beq k9a95
+        dec $07F2
+k9a95:
+        jmp $9805
+; $9A98:
+        lda #$60
+        ldx #$8F
+        jsr $97BA
+        lda #$00
+        sta $07DC
+        ldx #$5D
+        ldy #$81
+        jsr $9031
+        lda $07F2
+        tay
+        jsr $90CB
+        sta $07F2
+        rol a
+        rol a
+        sta $4002
+        rol a
+        and #$03
+        ora #$08
+        sta $4003
+        lda $07F3
+        cmp #$0D
+        bcs k9ace
+        ora #$90
+        sta $4000
+k9ace:
+        jmp $98E9
+; $9AD1:
+        lda #$6B
+        ldx #$1B
+        jsr $9794
+        lda #$05
+        sta $07F1
+        lda $07F3
+        ldy $07F1
+        cmp $978E,y
+        bne k9af5
+        lda $07F1
+        beq k9af0
+        dec $07F1
+k9af0:
+        lda #$1B
+        sta $07F2
+k9af5:
+        lda $07F2
+        lsr a
+        tay
+        lda $9780,y
+        tax
+        and #$0F
+        sta $400E
+        txa
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        ora #$10
+        sta $400C
+        lda #$08
+        sta $400F
+        dec $07F2
+        jmp $98E9
+.incbin "build/rom.nes", $19B28, $24E8
 
