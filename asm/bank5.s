@@ -2243,5 +2243,201 @@ j9e1e:
         sta $0504,x
 j9e37:
         rts
-.incbin "build/rom.nes", $15E48, $21C8
+; --- Hand asm: bank5 $9E38 routines ($9E38-$9FC3).
+; $9E38:
+        lda $A8,x
+        and #$03
+        bne j9e41
+        jmp $DEB8
+j9e41:
+        rts
+; $9E42:
+        ldy $043E,x
+        beq j9e63
+        lda $A1,x
+        cmp #$1D
+        beq j9e53
+        lda $A8,x
+        and #$04
+        beq j9e5e
+j9e53:
+        dec $043E,x
+        bpl j9e5e
+        inc $043E,x
+        inc $043E,x
+j9e5e:
+        sty $71,x
+        jsr $EA32
+j9e63:
+        jmp $9E38
+        rts
+; $9E67 table (lda $9E67,y at $9EB2; lda $9E68,x at $9E8E):
+        .byte $04, $FC
+        php
+        sed
+; $9E6B:
+        jsr $9E42
+        jsr $DC91
+        inc $AF,x
+        lda $AF,x
+        and #$3F
+        bne j9e98
+        jsr $DBCE
+        bcs j9e98
+        lda #$07
+        sta $87,y
+        lda #$E0
+        sta $0584,y
+        ldx $66,y
+        lda $9E68,x
+        asl a
+        sta $77,y
+        lda #$00
+        sta $045E,y
+        ldx $10
+j9e98:
+        jsr $DEBE
+        jsr $DE3D
+        jsr $D6C1
+        lda $A8,x
+        and #$04
+        beq j9ebe
+        jsr $DAC1
+        lda $051B,x
+        lsr a
+        and #$03
+        tay
+        lda $9E67,y
+        sta $71,x
+        lda #$F0
+        bcc j9ebb
+        asl a
+j9ebb:
+        sta $057E,x
+j9ebe:
+        rts
+; $9EBF (entry unproven: no jsr/jmp xref):
+        lda $C2,x
+        ldx #$29
+        ldy #$02
+        cmp #$C0
+        beq j9ed7
+        bcs j9ed3
+        ldx #$2B
+        lda $12
+        and #$18
+        beq j9ed5
+j9ed3:
+        ldx #$19
+j9ed5:
+        ldy #$03
+j9ed7:
+        sty $03
+        stx $6F03
+        ldy #$50
+        lda #$02
+        sta $02
+        ldx #$2C
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F0D7
+        lda $C9
+        pha
+        asl a
+        asl a
+        and #$0F
+        sta $C9
+        lda $2A,x
+        sta $00
+        lda $01
+        clc
+        adc #$10
+        sta $01
+        dec $02
+        ldx #$2C
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F0D7
+        lda $12
+        and #$06
+        lsr a
+        adc #$0C
+        sta $00
+        lda $2A,x
+        sta $02A0
+        sta $02AC
+        adc $00
+        sta $02A4
+        sta $02B0
+        adc $00
+        sta $02A8
+        sta $02B4
+        lda $CD
+        sec
+        sbc #$08
+        sta $02A3
+        sta $02A7
+        sta $02AB
+        clc
+        adc #$28
+        sta $02AF
+        sta $02B3
+        sta $02B7
+        lda #$0F
+        sta $02A1
+        sta $02AD
+        lda #$15
+        sta $02A5
+        sta $02B1
+        lda #$1B
+        sta $02A9
+        sta $02B5
+        lda $0252
+        sta $02A2
+        sta $02A6
+        sta $02AA
+        ora #$40
+        sta $02AE
+        sta $02B2
+        sta $02B6
+        lda $4E,x
+        pha
+        sec
+        sbc #$08
+        sta $4E,x
+        lda $3C,x
+        pha
+        sbc #$00
+        sta $3C,x
+        inx
+        ldy #$01
+        jsr $F2D3
+        ldx $10
+        and #$84
+        beq j9fba
+        bpl j9fac
+        ldy #$F8
+        sty $02A0
+        sty $02A4
+        sty $02A8
+j9fac:
+        asl a
+        beq j9fba
+        ldy #$F8
+        sty $02AC
+        sty $02B0
+        sty $02B4
+j9fba:
+        pla
+        sta $3C,x
+        pla
+        sta $4E,x
+        pla
+        sta $C9
+        rts
+.incbin "build/rom.nes", $15FD4, $203C
 
