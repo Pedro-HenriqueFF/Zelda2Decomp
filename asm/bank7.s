@@ -1,4 +1,61 @@
-.incbin "build/rom.nes", $1C010, $7B
+; --- Hand asm: bank7 $C000 boot entry + $C032 bank-select routine + $C03D table ($C000-$C07A).
+; $C000 boot entry (jmp $C000 from every bank $BF70/$FF70 reset tail; PPU off, serial
+; bank5 $FFCC, jsr $A6A0, wait $0736=$08/$14 + $076C=$01 loop, jsr $C4CB between
+; $0100=$40/$C0); $C032 routine (jsr $C032 from bank5 $A682; serial bank6, jsr $8000,
+; jmp $C388); $C03D-$C05F table (lda $C03D,x in NMI handler); $C060 save-regs tail
+; (bpl target from NMI head) rti $C076; $C077 plp/jmp $A610 tail (bvc target from NMI).
+boot:
+        lda #$00
+        sta $2001
+        sta $2000
+        lda #$05
+        jsr $FFCC
+        jsr $A6A0
+boot_loop:
+        lda $0736
+        cmp #$08
+        beq boot_ready
+        cmp #$14
+        bne boot_loop
+boot_ready:
+        lda $076C
+        cmp #$01
+        bne boot_loop
+        lda #$40
+        sta $0100
+        jsr $C4CB
+        lda #$C0
+        sta $0100
+        jmp $C010
+; $C032:
+        lda #$06
+        jsr $FFCC
+        jsr $8000
+        jmp $C388
+; $C03D-$C05F table:
+        .byte $02, $03, $63, $03, $A4, $03, $BD, $D0, $6C, $69, $C9, $80, $36, $A8, $D1, $D0
+        .byte $CB, $FD, $00, $80, $58, $C4, $6A, $DF, $49, $C4, $7C, $C4, $90, $C4, $D3, $DC
+        .byte $00, $61, $A2
+; $C060:
+        pha
+        txa
+        pha
+        tya
+        pha
+        lda #$06
+        jsr $FFCC
+        jsr $9000
+        jsr $FFC9
+        pla
+        tay
+        pla
+        tax
+        pla
+        plp
+        rti
+; $C077:
+        plp
+        jmp $A610
 ; --- Hand asm: $C07B NMI handler ($C07B-$C1B5).
 ; The head's two outward branches (to the $C060 save-tail and
 ; the $C077 plp/jmp tail, both before this block) are encoded
