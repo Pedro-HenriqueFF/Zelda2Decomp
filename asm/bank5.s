@@ -2915,5 +2915,154 @@ ja349:
         lda #$08
         sta $057E,x
         rts
-.incbin "build/rom.nes", $1635F, $1CB1
+; --- Hand asm: bank5 $A34F overlap table + $A35E routines ($A34F-$A46B).
+; $A34F-$A35D overlap table (lda $A351,x at $A426; lda $A34F,y at $A465);
+; overlap entries in table bytes: $A34F bpl $A341, $A353 php, $A354 bpl $A354,
+; $A357 sed, $A358 beq $A307, $A35C bne $A36B (outward targets byte-encoded in table):
+        .byte $10, $F0, $02, $04, $08, $10, $FE, $FC, $F8, $F0, $AD, $28, $07, $D0, $0D
+; $A35E (entry unproven: no jsr/jmp xref):
+        lda $072A
+        beq ja3bd
+        inc $0728
+        lda #$90
+        sta $0504,x
+ja36b:
+        lda $6E3F
+        bpl ja3c2
+        ldy $040E,x
+        bne ja3bd
+        inc $B6,x
+        lda #$0A
+        sta $D9
+        lda $10
+        pha
+        ldx #$05
+ja380:
+        stx $10
+        lda #$00
+        sta $87,x
+        lda $B6,x
+        beq ja3b2
+        cmp #$01
+        bne ja3b2
+        inx
+        ldy #$01
+        jsr $F27D
+        ldx $10
+        ldy $D9
+        bne ja3af
+        lda $C9
+        and #$88
+        bne ja3b2
+        ldy $A1,x
+        lda $6E41,y
+        ldy #$09
+        and #$A0
+        bmi ja3b2
+        beq ja3af
+        ldy #$01
+ja3af:
+        jsr $E726
+ja3b2:
+        dex
+        bpl ja380
+        pla
+        sta $10
+        tax
+        lda #$80
+        sta $EB
+ja3bd:
+        pla
+        pla
+        jmp $EF11
+; $A3C2 (entry unproven: no jsr/jmp xref):
+ja3c2:
+        lda $0400
+        bne ja3cc
+        lda #$F8
+        sta $0480
+ja3cc:
+        lda $C2,x
+        cmp #$C0
+        bcc ja3d8
+        jsr $EF11
+        jmp $A3DB
+ja3d8:
+        jsr $DE40
+ja3db:
+        lda #$01
+        cmp $B6,x
+        beq ja3ef
+        sta $B6,x
+        lda #$FF
+        sta $6E3F
+        sta $0504,x
+        lsr a
+        sta $040E,x
+ja3ef:
+        lda $0504,x
+        beq ja3f5
+        rts
+ja3f5:
+        lda #$18
+        jsr $A4E9
+        lda $12
+        bne ja3fe
+ja3fe:
+        lda #$1F
+        ldy $C2,x
+        cpy #$60
+        bcs ja407
+        lsr a
+ja407:
+        and $12
+        bne ja436
+        jsr $DBCE
+        bcs ja436
+        lda #$08
+        sta $87,y
+        lda $4E,x
+        adc #$0C
+        sta $54,y
+        lda $3C,x
+        adc #$00
+        sta $42,y
+        lda $051C
+        and #$07
+        tax
+        lda $A351,x
+        sta $77,y
+        lda #$F0
+        sta $0584,y
+        ldx $10
+ja436:
+        jsr $DEB8
+        jsr $DEC8
+        lda $12
+        and #$03
+        bne ja45d
+        lda $057E,x
+        cmp #$10
+        beq ja44d
+        cmp #$F0
+        bne ja44f
+ja44d:
+        inc $AF,x
+ja44f:
+        lda $AF,x
+        lsr a
+        inc $057E,x
+        bcs ja45d
+        dec $057E,x
+        dec $057E,x
+ja45d:
+        lda $12
+        and #$1F
+        bne ja46b
+        jsr $DC91
+        lda $A34F,y
+        sta $71,x
+ja46b:
+        rts
+.incbin "build/rom.nes", $1647C, $1B94
 
