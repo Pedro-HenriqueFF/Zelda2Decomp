@@ -223,6 +223,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$A0FE` records + FF | Stream records + FF separator (HAND ASM, $A0FE-$A1F7). Gate A PASS. |
 | bank4 `$A1F8` small-int tables | FC/00-separated int tables to $A2F5 (HAND ASM, $A1F8-$A2F5). Gate A PASS. |
 | bank4 `$A2F6` records + FF | Stream records + FF run (HAND ASM, $A2F6-$A43F). Gate A PASS. |
+| bank4 `$A440` records + FF | Stream records + FF run to $A63F (HAND ASM, $A440-$A63F). Gate A PASS. |
 | bank4 `$9AAA` data/routines | Triplet data + $9AD4/$D385 bodies (HAND ASM, $9AAA-$9B88). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
