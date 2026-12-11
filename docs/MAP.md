@@ -231,6 +231,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$ABA1` init bodies | $ABA1 scan body + $ABE9 stubs + $AC00 main body (HAND ASM, $ABA1-$ACA1). Gate A PASS. |
 | bank4 `$ACA2` stub/bodies | $ACA2 stub + $ACAD/$ACDA/$AD0E/$AD90 bodies (HAND ASM, $ACA2-$ADD6). Gate A PASS. |
 | bank4 `$ADD7` variants/builder | $ADD7 stub + $ADE0/$AE11/$AE51 bodies (HAND ASM, $ADD7-$AED2). Gate A PASS. |
+| bank4 `$AED3` init/update bodies | $AED3/$AF12/$AF26/$AF53/$AF5F bodies (HAND ASM, $AED3-$AF90). Gate A PASS. |
 | bank4 `$9AAA` data/routines | Triplet data + $9AD4/$D385 bodies (HAND ASM, $9AAA-$9B88). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |

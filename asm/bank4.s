@@ -2265,5 +2265,104 @@ iaecc:
         lda #$01
         sta $3C,x
         rts
-.incbin "build/rom.nes", $12EE3, $112D
+; --- Hand asm: bank4 $AED3 init/update bodies ($AED3-$AF90).
+; $AED3 (entry via jsr at $AE6A/$AEA1):
+        sta $00
+        lda $C9
+        bne iaf11
+        jsr $DBCE
+        lda $00
+        bcs iaf11
+        adc $66,y
+        tax
+        sta $044C,y
+        lda $AE46,x
+        ldx $10
+        adc $4E,x
+        sta $54,y
+        lda $3C,x
+        ldx $66,y
+        adc $AE4A,x
+        sta $42,y
+        lda $AE4C,x
+        sta $77,y
+        lda #$09
+        sta $87,y
+        lda #$C0
+        sta $30,y
+        ldx $10
+        txa
+        sta $045E,y
+iaf11:
+        rts
+; $AF12 (entry via word at $AA79):
+        ldy #$80
+        sty $91,x
+        lda $6E27
+        bpl iaf1f
+        lda #$00
+        sta $71,x
+iaf1f:
+        jmp $9E45
+; $AF22-$AF25 data (before $AF26 entry):
+        .byte $F4, $0C, $40, $00
+; $AF26 (entry via word at $AAA1):
+        lda $A8,x
+        ldx #$22
+        and #$04
+        beq iaf36
+        lda $12
+        and #$10
+        beq iaf36
+        ldx #$26
+iaf36:
+        jsr $B477
+        lda $0504,x
+        beq iaf11
+        lda $C9
+        bne iaf11
+        lda $2A,x
+        sta $00
+        lda $60,x
+        tax
+        lda $CD
+        adc $AF21,x
+        sta $01
+        ldx #$2A
+        jmp $F0D7
+; $AF53:
+        lda #$F0
+        bne iaf5b
+        lda #$E0
+iaf5b:
+        sta $71,x
+        sta $057E,x
+        rts
+; $AF5F:
+        lda $C9
+        bne iaf90
+        jsr $E677
+        lda $A8,x
+        and #$20
+        beq iaf90
+        lda #$11
+        sta $AF,x
+        lda #$00
+        sta $C2,x
+        ldy #$01
+        lda $051B,x
+        bpl iaf83
+        lda #$18
+        sta $C2,x
+        ldy #$19
+iaf83:
+        sty $A1,x
+        lda #$08
+        sta $040E,x
+        lda $4E,x
+        adc #$03
+        sta $4E,x
+iaf90:
+        rts
+.incbin "build/rom.nes", $12FA1, $106F
 
