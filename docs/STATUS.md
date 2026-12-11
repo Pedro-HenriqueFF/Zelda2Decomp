@@ -96,6 +96,11 @@ assets.rs scaffolding: 41401 lines, 2 statics (GAMEPLAY 41389L/2)
 | Asm: bank7 $FC00 sprite data slice 10 ($FC00-$FCFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). 624 bytes remain to $FF70 reset block. Gate A PASS |
 | Asm: bank7 $FD00 sprite data slice 11 ($FD00-$FDFF) | done | Hand ca65 asm (256 bytes): sprite pattern data (.byte rows generated from ROM dump, Gate A verifies byte-exact). 368 bytes remain to $FF70 reset block. Gate A PASS |
 | Asm: bank7 $FE00 final tail ($FE00-$FF6F) — bank7 COMPLETE | done | Hand ca65 asm (368 bytes): $FE00-$FE86 data (.byte rows incl. $FE82,x 5-byte table), $FE87 ($07B0 timer -> $FE82,x copy to $0302,x reversed, $04 mask -> $0305=$FF; else inc $0738), $FF padding, $FED0 ($FFC9 bank switch loop x13: $0464,x ptr build via $8500/$8501,y, $0740/$01/$05/$03 rotate-shift variants -> $03A7/$03A8,x + $0471,y|$03 accumulation, jmp $FFC5), $FF padding to $FF70. Bank7 PRG incbin tail removed. Gate A PASS |
+
+### Asm decompositions — bank0
+
+| Unit | State | Evidence |
+|---|---|---|
 | Asm: bank0 $8000 data + $80E5 routine ($8000-$813F) | done | Hand ca65 asm (320 bytes): $8000-$80E4 data (.byte rows generated from ROM dump, incl. $80D5,x 16B table), $80E5 ($0707|$0561|$0706 gate -> rts, $80D5,x copy loop $0250,x, $12&$04 -> $41 tiles, $58/$A0-$072C chain with $072A borrow -> $F8 culls at $0250-$025F). Gate A PASS |
 | Asm: bank0 $8140 routines ($8140-$8228) | done | Hand ca65 asm (233 bytes): $8140 stage set ($0725=5/inc $073D), $8149 ($BF9D/$BFB1/$E01B calls, $FC/$81, $74-$08/$73-$0B -> $76/$75, $DF01/$DF3F unpack -> $FC/$FD/$0747, zero clears, $71=$17/$0725=$0A/inc counters), $81AC table overlap, $81B1 ($8222/$81F6/$8728 probes, $0201/$0202/$0205/$0206 tiles via $81AE,y), $81F6 ($07A9-indexed $81AC,y add), $8206 sei/inc $80 chain ($8204,y compare), $8222 $12&$0F gate. Gate A PASS |
 | Asm: bank0 $8229 tables + $8284 tile spawn ($8229-$8331) | done | Hand ca65 asm (265 bytes): $8229-$8283 overlapping tables (.byte rows generated from ROM dump; $8229/$8231/$8238/$823F/$8246/$824D/$8265 indexed bases), $8284 ($0706/$73/$26/$0516 gates -> $DFEF probe, $8231,y match loop), $82B0 setup ($823F,y -> $0516, $051C&3, $8238,y<<2|3, $824D,y scan -> $08), $82ED free-slot scan + spawn writes ($8229,y nibbles -> $2A,x/$4E,x, $8246,y -> $050E,x, $8265,y -> $82,x). Gate A PASS |
@@ -161,6 +166,11 @@ assets.rs scaffolding: 41401 lines, 2 statics (GAMEPLAY 41389L/2)
 | Asm: bank0 $BC40 FF padding slice 18 ($BC40-$BE3F) | done | Hand ca65 asm (512 bytes): $FF padding (.byte rows; run continues to $BF6F). Gate A PASS + checker PASS |
 | Asm: bank0 $BE40 FF padding final slice ($BE40-$BF6F) | done | Hand ca65 asm (304 bytes): $FF padding completes run $AA40-$BF6F (5424B total). Code resumes $BF70. Gate A PASS + checker PASS |
 | Asm: bank0 $BF70 reset tail ($BF70-$BFFF) — bank0 COMPLETE | done | Hand ca65 asm (144 bytes): sei/cld, $2000=0, double-vblank wait, TXS, MMC1 soft-reset (X=0 to $8000-$E000), ctrl=$0F via $BF9D serial, PRG bank0 via $BFB1, CHR $E000=7 via $BFCC (0769 latch variant), jmp $C000; $FF padding + tail bytes to $BFFF. PRG0 incbin removed. Gate A PASS + checker PASS |
+
+### Asm decompositions — bank1/bank2 (mirror banks)
+
+| Unit | State | Evidence |
+|---|---|---|
 | Asm: bank1 $8000 data + $80EE routine ($8000-$8106) | done | Hand ca65 asm (263 bytes): $8000-$80ED data (.byte rows generated from ROM dump; $8000 extra-record pointer table $8C3C/$8C54/$8C68/$8C7C/$8C96/$8CA8), $80EE (txa>>4/dex, $0730&$F0 cmp #$F0 -> +$0F adjust, jsr $D385 dispatch). Gate A PASS + checker PASS |
 | Asm: bank1 $8107 data + $81A7 routine ($8107-$81F5) | done | Hand ca65 asm (239 bytes): pointer/pattern data (.byte rows generated; $81F3/$81F6/$8204 table bases), $81A7 (lda $819B,x -> $0C/$0D ptr, ($0C),y=$08 -> $010D attr row), following data. Entry at $81A6 corrected via checker diff. Gate A PASS + checker PASS |
 | Asm: bank1 $81F6 routines ($81F6-$8263) | done | Hand ca65 asm (110 bytes): $81F6 (lda $00->$0112, $DF4C, jmp $8204), $81FC/$8217/$8247 selector calls (txa<<1 indexes $81D5/$81B7,x + $81D6/$81B8,x carry-select -> $0112/$00), $8204/$8234 $0731&$0F loops via $C944/$DEE7/$DF56 -> $0112, $821D dec $0731 variant. Gate A PASS + checker PASS |
@@ -441,6 +451,11 @@ assets.rs scaffolding: 41401 lines, 2 statics (GAMEPLAY 41389L/2)
 | wgpu app shell (clear-colour window; no simulation wired yet) | done | builds; launches to event loop (manual smoke only, not a gate) |
 | Independent-oracle cross-check harness (FCEUX Lua dump + compare) | done | NT/PAL/SRAM match; see Gates |
 | CPU bugfix: stores no longer bus-read their operand (phantom $2007/$4016 side effects) | done | regression test `stores_do_not_read_operand_address`; found by cross-check |
+
+### Port — z2-core / z2-nes / z2-app
+
+| Unit | State | Evidence |
+|---|---|---|
 | PPU scanline renderer (BG tiles/attributes, sprites, sprite-0 hit, dot-256 Y-inc/X-copy, $2007-during-rendering Y quirk) + OAM DMA ($4014, 513-cycle stall) | done* | unit tests + FCEUX FB cross-check; *split-line fetch timing residual (see Limitations) |
 | Renderer bugfix: attribute byte index is coarseX>>2 | done | regression test `attribute_byte_index_uses_coarse_x_div_4`; found by FB cross-check |
 | Input-trace goldens: `boot_zero` (180f) + `start_file_select` (360f, Start pulse @150) | done | `tests/goldens/*.txt` + `golden_boot.rs`; Start transition cross-checked vs FCEUX (NT/PAL converge, SRAM transient-only diff) |
