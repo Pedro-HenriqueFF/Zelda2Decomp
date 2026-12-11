@@ -2640,5 +2640,78 @@ ja12d:
         sta $057E,x
 ja132:
         rts
-.incbin "build/rom.nes", $16143, $1ECD
+; --- Hand asm: bank5 $A133 routine + $A17A overlap table + $A180 routine ($A133-$A1C9).
+; $A133:
+        lda #$02
+        sta $02
+        lda $12
+        lsr a
+        and #$03
+        sta $03
+        ldx #$40
+        lda $C9
+        pha
+        asl $C9
+        lda $01
+        adc #$08
+        sta $01
+        jsr $F1F4
+        jsr $EF08
+        jsr $F1F4
+        jsr $EF08
+        pla
+        and #$09
+        bne ja178
+        lda $00
+        sec
+        sbc #$18
+        sta $00
+        lda $01
+        sbc #$08
+        sta $01
+        jsr $F0D7
+        jsr $EF08
+        lda $01FF,y
+        clc
+        adc #$10
+        sta $01FF,y
+ja178:
+        ldx $10
+        rts
+; $A17B table (adc $A17A,y at $A1B0; $A17A rts byte is table base):
+        .byte $04, $08, $00, $08, $04
+; $A180 (entry unproven: no jsr/jmp xref):
+        lda $C2,x
+        cmp #$30
+        .byte $B0, $44
+        ldy #$05
+ja188:
+        lda #$04
+        sta $A1,y
+        lda #$01
+        sta $B6,y
+        sta $040E,y
+        sta $1A,y
+        lsr a
+        sta $A8,y
+        lda $4E,x
+        adc $961F,y
+        sta $4E,y
+        lda $3C,x
+        adc $9624,y
+        sta $3C,y
+        lda $2A,x
+        adc $A17A,y
+        sta $2A,y
+        lda #$D0
+        sta $057E,y
+        sta $C2,y
+        lda $051C,y
+        and #$1F
+        adc #$F0
+        sta $71,y
+        dey
+        bne ja188
+        rts
+.incbin "build/rom.nes", $161DA, $1E36
 
