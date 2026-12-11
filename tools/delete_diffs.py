@@ -9,7 +9,7 @@ number can never be deleted (the 2026-12-11 scroll-row incident).
 Prints removed/remaining counts and asserts the scroll section
 is byte-identical afterwards. `--dry-run` reports without writing.
 
-Run: python3 tools/delete_diffs.py <rel> [<rel>...] [--dry-run]
+Run: python3 tools/delete_diffs.py <rel> [<rel>...] [--dry-run] [--region N]
 """
 import pathlib
 import re
@@ -26,7 +26,7 @@ def split_sections(lines):
     return start, end
 
 
-def delete(lines, rels, dry_run=False):
+def delete(lines, rels, dry_run=False, region=None):
     start, end = split_sections(lines)
     head, scroll = lines[:start], lines[start:end]
     tail = lines[end:]
@@ -35,6 +35,11 @@ def delete(lines, rels, dry_run=False):
     for line in head + scroll:
         m = ENTRY.match(line)
         if m and int(m.group(1)) in rels:
+            if region is not None:
+                rm = re.match(r"^\s*\(\d+, (\d+),", line)
+                if not rm or int(rm.group(1)) != region:
+                    kept.append(line)
+                    continue
             removed += 1
             continue
         kept.append(line)
@@ -49,13 +54,18 @@ def delete(lines, rels, dry_run=False):
 
 def main(argv):
     dry = "--dry-run" in argv
+    region = None
+    if "--region" in argv:
+        i = argv.index("--region")
+        region = int(argv[i + 1])
+        argv = argv[:i] + argv[i + 2:]
     args = [a for a in argv if a != "--dry-run"]
     if not args:
         print(__doc__)
         return 2
     rels = {int(a) for a in args}
     lines = ASSETS.read_text().splitlines()
-    removed, remaining = delete(lines, rels, dry_run=dry)
+    removed, remaining = delete(lines, rels, dry_run=dry, region=region)
     verb = "would remove" if dry else "removed"
     print(f"{verb} {removed} GAMEPLAY_DIFFS entries for rels {sorted(rels)}; "
           f"{remaining} remain")

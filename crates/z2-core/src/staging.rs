@@ -4569,6 +4569,25 @@ fn stage9_strip_block(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<()> {
 /// One `$9A04` call: `$0740` dec/reset (+ `$0471` zeroing), then
 /// dispatch: 8/4 desc copy, 7/6/3/2 strip block, 5/1 scroll
 /// counters, 0 sets `$07AE`.
+/// `$99E6` walk column step (block011): $0740==0 head gate on
+/// $0721 (sign/>= $20 adjust + $03A3=0, else stall), then ONE
+/// `stage9_call` dispatch. Returns false when stalled.
+pub fn walk_column_step(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<bool> {
+    if ram_get(ram, 0x740) == 0 {
+        let v = ram_get(ram, 0x721);
+        if (v as i8) < 0 {
+            ram_set(ram, 0x721, v.wrapping_add(0x20));
+        } else if v >= 0x20 {
+            ram_set(ram, 0x721, v.wrapping_sub(0x20));
+        } else {
+            return Ok(false);
+        }
+        ram_set(ram, 0x3A3, 0);
+    }
+    stage9_call(ram, sram, bank)?;
+    Ok(true)
+}
+
 fn stage9_call(ram: &mut [u8], sram: &[u8], bank: &[u8]) -> Result<()> {
     let decremented = ram_get(ram, 0x740).wrapping_sub(1);
     ram_set(ram, 0x740, decremented);

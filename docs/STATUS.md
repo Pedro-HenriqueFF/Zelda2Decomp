@@ -45,7 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG6 | 3964 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11911 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
-assets.rs scaffolding: 43947 lines, 2 statics (GAMEPLAY 43935L/2)
+assets.rs scaffolding: 43325 lines, 2 statics (GAMEPLAY 43313L/2)
 <!-- END GENERATED COVERAGE -->
 
 
@@ -467,6 +467,7 @@ assets.rs scaffolding: 43947 lines, 2 statics (GAMEPLAY 43935L/2)
 | $99BD walk scroll accumulator | done | staging::scroll_accumulate (pushed-delta entry, $00=0 traced); unit test vs traced f705-720 $FD series; delta source (bank6 object dispatch velocity) next |
 | Walk scroll step + Link velocity + integrator | done | staging::walk_scroll_step ($9928 edge limits/fraction/direction), link_velocity_step ($93BC ramp, tables embedded), integrate_object X/Y ($D1CE 8.4 fixed-point); all validated vs traced f700-729 series; wiring into render/sprite composition next |
 | Walk chain wired into render scroll (rel166-507) | done* | core.rs walk_chain (velocity->integrate->scroll step, $0742 joypad-lag) + computed (t,fine_x) from $072A:$072C/$FD with sub-frame phase rule ($0740==0 exit); mapping validated 342/342 vs probe; *Link sprite X + transitions still diffs (see Limitations) |
+| Walk column streamer ($99E6->$9A04) | done | staging::walk_column_step ($0740==0 gate on $0721>= $20/sign + $03A3=0, one stage9_call dispatch) wired in walk_chain after walk_scroll_step: mode1 drain, $FD82 attr upload on the attr-arm frame itself (probe rel302: $0471 cleared + NT updated same frame — next-frame-head upload lags NT 1f), mode2 $03A4 stream upload; $075C=4 before stage10 at walk entries. Scout block011: $A35F/$A546 family refuted (0 pc_watch hits in 2400f). 622 rel166-507 NT GAMEPLAY_DIFFS deleted (delete_diffs --region); 1315 OAM diffs retained in-window. next_screen golden PASSES all 2400f |
 | Link sprite X from integrator | done | core.rs link_sprite_x (entries 2,5 +0/+8, 3,6 +8/+16 by moving state, rel167-507); X diffs removed in window; golden green. Y/tile still diffs+jump arc |
 | Link Y integrator (jump arc retired) | done | staging::{link_y_update,integrate_y_gravity} ($94C5 manager/$952D frac select/$D19B integrator with frac-carry gravity); unit test exact vs probe jump series f801-834; core walk_chain drives it ($0741 edge lag, $A7-contact via $479/ground sync); sprite Y from $29. next_screen golden green (no-jump script); overworld_walk port replay remains superseded (script-specific diffs) |
 | Enemy spawn: $C9A5 record spawn + $D625 check + init dispatch | done* | staging::{spawn_object_c9a5,enemy_spawn_check,enemy_init_dispatch,dd3d_release} wired ($C89D $0F path; $D120 loop in stage9_frame and per-frame in walk_chain rel166-507/890-988); $6D45[type] bank1 init bodies ported ($95AD rts, $9620, $9625, $9631, $984E dedup+$DD3D, $986C) from disassembly, unit-tested vs probe activations f1322/f1326/f1339 (type13 $05DC/$05DD, type33 dedup unconsumes $8F->$0F); *per-frame $6D8D[type] dispatch PORTED (staging::enemy_update_dispatch wired in walk_chain; $D5F1 by $B6 -> $D6CA -> word; bodies $992F type33 incl $9B31 child spawn, $994F type34, $D6DF type13 incl helpers $DA02/$DE40-release/$DEB8/$DEC8/$DEBE/$DAC1/$DC91; unit-tested vs probe f1326; $D5FB index fixed to (entry>>4)&7); collision boxes PORTED (staging::{box_overlap_e9f9,box_enemy_e5f3,box_link_e9d8,box_link_e975,e563_step,enemy_sprite_dispatch_ef11}: $E563 hit flow with $EC/$0B writes + knockback tail, $EF11 head incl $040E tick + $6DD5/$6E65 lookups; unit tests vs hardware math/probe f1326); PORTED builders $F0DD (type0) + $F027 (type13, incl $F216 first half at pattern $10) wired in enemy_sprite_dispatch_ef11; $F216 composer family PORTED (staging::{f216_writer,f1f4_writer,f236_tail,f1b5_attr,f1d7_hide,f0c6_pair} + $EE51/$EE52 ROM tables); $9C43 type34 builder PORTED (staging::builder_9c43/builder_9ca4: $81 state from $12 bit4, $9C95/$9C9F/$9C9B phase tables, tail jmp $F0D7 = NMOS illegal-NOP landing on ldx $10/rts — vestigial); $E371/$E399/$E2EF damage handlers ported (knockback tables $E369/$E36C/$E2AE, HP $0774 calc) + type0 update $D91E ported (probe slot1 frozen series f1351-1420 path verified); $B6>=2 states PORTED (staging::{upd_b6_2_dcae,upd_b6_3_dd6c,dd34_release}: $DCAE arm/$68-special/takeover with $EEB2/$EC02/$CF30 tails stubbed, $DD6C death-spin sprite writer incl operand-landing $DDEC entry as ef11-only, $DD34 gated unconsuming release; synthetic tests from disassembly — no $B6>=2 occurrence exists in any recorded trace (combat never triggers in scripts)); $051B has no direct writers in ROM (array-indexed; probe values vary per frame, type13 paths read it) |
@@ -534,16 +535,20 @@ assets.rs scaffolding: 43947 lines, 2 statics (GAMEPLAY 43935L/2)
   (ported), `$FD82` attr upload (ported), `$D2BD` NT clears +
   rel124 mirroring flip (wired), `$0770` load state (generic
   construction ported). `$C690` scroll params and the `$D625` enemy
-  loop are ported+wired (see completed rows); walk scroll/enemy diffs
-  outside the computed windows (rel166-507/890-988) still asset-driven.
+  loop are ported+wired (see completed rows); walk NT columns
+  rel166-507 are routine-ported ($99E6->$9A04, 622 diffs deleted) —
+  enemy/OAM diffs inside the computed windows (rel166-507/890-988)
+  and load-phase diffs outside them remain asset-driven.
   `$C4CB` record selection PORTED (`staging::select_screen_records`,
   wired in `core.rs` for spawn/screen39); remaining: `$C5F9` tail constants
   (`$071B/$0720/$0732-$0735` via `$C690` x-index) are still traced values —
   generalization needs a third-screen trace).
 - **Gameplay movement is diff/series-driven:** outside the computed windows
-  (rel166-507/890-988), load phases, walk scrolling and enemy sprites in
+  (rel166-507/890-988), load phases and enemy sprites in
   `z2-core` still come from trace-derived per-frame diffs and scroll series
-  (assets.rs provenance), not yet routine ports. Link world physics
+  (assets.rs provenance), not yet routine ports; walk NT columns
+  rel166-507 are routine-ported, OAM stamps inside the windows remain
+  diff-carried pending shadow-DMA timing. Link world physics
   (collision, camera) is reproduced behaviorally for the spawn area only;
   `$2007` read buffering still unmodelled (may affect later areas).
   `$D2EC` engine itself is ported (unit-tested); screen staging traced:
@@ -787,7 +792,7 @@ assets.rs scaffolding: 43947 lines, 2 statics (GAMEPLAY 43935L/2)
 
 ## Next units (in order; "continue" = first unfinished)
 
-**NEXT:** GAMEPLAY windows expansion (ROADMAP Phase 3.4): reload diff deletion needs partial-build pacing parity (builders wired rel1247-1291, diffs retained — first divergence f1707 without them); second-walk window extension blocked on enemy spawn activation parity (port slots never activate even on first walk — diffs carry OAM; scroll drift +2 by f1903 exposes it). Alternating with Q6 beam (hit-gradient/micro-BFS) and Phase 2 fidelity (post-unpause rendering phase). ROADMAP Phases 0 + 3.1-3.3 complete — see `docs/ROADMAP.md`.
+**NEXT:** GAMEPLAY windows expansion (ROADMAP Phase 3.4): walk NT rel166-507 done (622 diffs deleted); next smallest units in order — stage-3 mid-substep pacing (builders dormant in staging; cuts e.g. $8BFE fill at rel518 need cycle/operation budgets, diffs retained rel512-529/992-1009/1579-1597), shadow->machine DMA enablement (place_link shadow Y-fill timing), then frozen-single $051B phase for second-walk extension (scroll drift +2 by f1904). Alternating with Q6 beam (hit-gradient/micro-BFS) and Phase 2 fidelity (post-unpause rendering phase). ROADMAP Phases 0 + 3.1-3.3 complete — see `docs/ROADMAP.md`.
 
 1. ~~**Independent-oracle cross-check**~~ — done (see Gates). Re-run after each emulation
    change: `tools/oracle/run_cross_check.sh [frames] [start_frame]`.
@@ -806,7 +811,7 @@ assets.rs scaffolding: 43947 lines, 2 statics (GAMEPLAY 43935L/2)
    - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (43,947 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.42006 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
+   - Q7 [PORT] assets.rs scaffolding burn-down (43,325 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.41384 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state

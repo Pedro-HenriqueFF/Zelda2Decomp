@@ -2124,6 +2124,7 @@ impl Core {
             self.m.ram[0xC8] = 0;
             self.m.ram[0x13] = 0;
             staging::ec02_object(&mut self.m.ram, &self.prg[7 * 16384..8 * 16384]);
+            self.m.ram[0x75C] = 4;
             staging::stage10_8ce1(&mut self.m.ram, &self.m.sram);
             self.m.oam[0] = 0x0E;
             self.m.oam[1] = 0xC5;
@@ -2214,6 +2215,38 @@ impl Core {
         // Walk scroll consumes this frame's integrate delta $14
         // (traced: scroll advances on the same frame $4D/$14 do).
         staging::walk_scroll_step(&mut self.m.ram, &self.m.sram);
+        // $99E6 walk column step (block011): mode1 drain, one
+        // $9A04 dispatch, mode2 attr+stream upload when armed.
+        if self.m.ram[0x725] == 1 {
+            let mut page = [0u8; 256];
+            page.copy_from_slice(&self.m.ram[0x300..0x400]);
+            self.m.upload_stream(0x0363, &|a: u16| {
+                page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+            });
+            self.m.ram[0x725] = 0;
+            self.m.ram[0x362] = 0;
+            self.m.ram[0x363] = 0xFF;
+        }
+        let _ = staging::walk_column_step(&mut self.m.ram, &self.m.sram, &self.prg[16384..32768]);
+        // $FD82 attr upload runs on the attr-arm frame itself
+        // (probe rel302: $0471 cleared + NT updated same frame;
+        // deferring to the next frame head lags NT by one frame).
+        {
+            let plan = staging::attr_upload_plan(&mut self.m.ram);
+            for (addr, val) in plan {
+                self.m.vram_write(addr, val);
+            }
+        }
+        if self.m.ram[0x725] == 2 {
+            let mut page = [0u8; 256];
+            page.copy_from_slice(&self.m.ram[0x300..0x400]);
+            self.m.upload_stream(0x03A4, &|a: u16| {
+                page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+            });
+            self.m.ram[0x725] = 1;
+            self.m.ram[0x3A3] = 0;
+            self.m.ram[0x3A4] = 0xFF;
+        }
         // Sprite builder runs after integrate+walk_scroll: capture
         // X from post-integrate world / post-scroll positions.
         {
