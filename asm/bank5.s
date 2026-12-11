@@ -57,5 +57,165 @@ j8103:
         lda ($0C),y
         sta $010D
         rts
-.incbin "build/rom.nes", $1419F, $3E71
+; --- Hand asm: bank5 $818F tables + $81AD-$82C6 routines ($818F-$82C6).
+; $818F/$8190 pair table (lda $818F,x / lda $8190,x at $820E/$8219);
+; $81AD/$81AE pair table overlaps code (lda $81AD,x / lda $81AE,x at $8209/$8214).
+        .byte $4D, $4D, $4C, $4C, $4E, $4E, $C6, $C6, $48, $48, $85, $85, $50, $50, $45, $4F
+        .byte $4C, $4C, $C0, $C1, $49, $49, $4E, $4E, $4E, $4E, $82, $82, $46, $47
+; $81AD (also $81AD,x/$81AE,x table base; $81AE is mid-jsr byte):
+        jsr $8201
+        jmp $81BE
+; $81B3:
+        jsr $81AD
+        lda $00
+        sta $0112
+        jsr $DF4C
+; $81BE (fallthrough from $81B3 / jmp at $81B0):
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+j81c7:
+        lda $0112
+        jsr $DEE7
+        dex
+        bpl j81c7
+        rts
+; $81D1:
+        jsr $8201
+        jmp $81EE
+; $81D7:
+        jsr $8201
+        jsr $C944
+        lda $0112
+        jsr $DF56
+        sta $0730
+        dec $0731
+        lda $00
+        sta $0112
+; $81EE (fallthrough from $81D7 / jmp at $81D4):
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+j81f7:
+        lda $0112
+        jsr $DF56
+        dex
+        bpl j81f7
+        rts
+; $8201:
+        txa
+        asl a
+        tax
+        ldy #$01
+        lda ($D4),y
+        asl a
+        lda $81AD,x
+        bcs j8211
+        lda $818F,x
+j8211:
+        sta $0112
+        lda $81AE,x
+        bcs j821c
+        lda $8190,x
+j821c:
+        sta $00
+        rts
+; $821F:
+        lda $0730
+        and #$0F
+        ora #$A0
+        sta $0730
+        lda #$83
+        sta $0112
+j822e:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+j8237:
+        lda $0112
+        jsr $DEE7
+        dex
+        bpl j8237
+        lda #$84
+        sta $0112
+        jsr $DF4C
+        and #$F0
+        cmp #$D0
+        bcc j822e
+        rts
+; $824F:
+        lda $010A
+        sta $0757
+        rts
+; $8256:
+        lda $010A
+        sta $0758
+        rts
+; $825D (entry unproven in bank5: no jsr/jmp xref, no bank5 word):
+        jsr $C944
+        lda #$40
+        jsr $DF56
+        lda #$40
+        sta ($0E),y
+        rts
+; $826A:
+        ldx #$00
+        beq j8280
+; $826E:
+        ldx #$01
+        bne j8280
+; $8272:
+        ldx #$02
+        bne j8280
+; $8276 table bytes (lda $8276,x / lda $827A,x at $8283/$8289):
+        .byte $80, $44, $43, $4A, $81, $42, $42, $4B
+; $827E:
+        ldx #$03
+j8280:
+        jsr $C944
+        lda $8276,x
+        jsr $DF56
+        lda $827A,x
+        sta ($0E),y
+        rts
+; $828F:
+        jsr $C944
+j8292:
+        lda #$40
+        jsr $DF56
+        and #$F0
+        cmp #$D0
+        bcc j8292
+        rts
+; $829E:
+        jsr $C944
+        ldx #$01
+        lda #$86
+        jmp $82AA
+j82a8:
+        lda #$87
+        sta ($0E),y
+        iny
+        dex
+        bpl j82a8
+        rts
+; $82B1:
+        ldx #$00
+        beq j82b9
+; $82B5 table bytes (lda $82B5,x at $82C1):
+        .byte $C3, $C4
+; $82B7:
+        ldx #$01
+j82b9:
+        jsr $C944
+        lda #$C2
+        sta ($0E),y
+        iny
+        lda $82B5,x
+        sta ($0E),y
+        rts
+.incbin "build/rom.nes", $142D7, $3D39
 
