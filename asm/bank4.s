@@ -979,5 +979,123 @@ i99ca:
         sta $0202,y
         ldx $10
         rts
-.incbin "build/rom.nes", $119E1, $262F
+; --- Hand asm: bank4 $99D1 init/update bodies ($99D1-$9AA9).
+; $99D1 (dispatch entry via words at $9499/$94A9):
+        jsr $DA02
+        jsr $DEB8
+        jsr $DEC8
+        jsr $DE3D
+        lda $A8,x
+        and #$10
+        beq i99f0
+        lda $0773
+        sec
+        sbc #$01
+        bcs i99ed
+        lda #$00
+i99ed:
+        sta $0773
+i99f0:
+        lda $074F
+        ora #$80
+        sta $074F
+        jsr $D6C1
+        lda $C9
+        and #$0C
+        bne i9a07
+        lda $A8,x
+        and #$03
+        beq i9a0d
+i9a07:
+        jsr $E8EB
+        jsr $DEB8
+i9a0d:
+        lda $C9
+        and #$F0
+        bne i9a19
+        lda $A8,x
+        and #$0C
+        beq i9a27
+i9a19:
+        lda $057E,x
+        eor #$FF
+        clc
+        adc #$01
+        sta $057E,x
+        jsr $DEC8
+i9a27:
+        rts
+; $9A28:
+        ldy #$05
+i9a2a:
+        cpy $10
+        beq i9a3a
+        lda $00B6,y
+        beq i9a3a
+        lda $00A1,y
+        cmp $A1,x
+        beq i9a3e
+i9a3a:
+        dey
+        bpl i9a2a
+        rts
+i9a3e:
+        tya
+        tax
+        jsr $DD3D
+        ldx $10
+        rts
+; $9A46:
+        lda $12
+        lsr a
+        bcs i9a72
+        jsr $DBCE
+        bcs i9a72
+        lda #$0C
+        sta $87,y
+        lda $051B,x
+        and #$1F
+        adc $2A,x
+        sbc #$06
+        sta $30,y
+        lda $051C,x
+        and #$0F
+        sbc #$08
+        adc $4E,x
+        sta $54,y
+        lda #$10
+        sta $77,y
+i9a72:
+        rts
+; $9A73:
+        ldx #$03
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        bne i9a82
+        lda #$15
+        sta $A1,x
+i9a82:
+        lda #$62
+        sta $2A,x
+        lda #$7C
+        sta $4E,x
+        rts
+; $9A8B:
+        lda $C9
+        and #$08
+        bne i9aa9
+        ldy $91,x
+        lda $2A,x
+        sta $0200,y
+        lda #$3D
+        sta $0201,y
+        lda $12
+        and #$03
+        sta $0202,y
+        lda $CD
+        sta $0203,y
+i9aa9:
+        rts
+.incbin "build/rom.nes", $11ABA, $2556
 
