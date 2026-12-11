@@ -670,5 +670,150 @@ i978f:
         ora $0202,y
         sta $0202,y
         rts
-.incbin "build/rom.nes", $117B3, $285D
+; --- Hand asm: bank4 $97A3 init/update bodies ($97A3-$98A9).
+; $97A3 (dispatch entry via $95C2 words):
+        lda $12
+        asl a
+        asl a
+        asl a
+        sec
+        rol a
+        asl a
+        and #$83
+        sta $0202,y
+        rts
+; $97B1-$97B4 data (lda $97B1,y table in $97B5 routine):
+        .byte $02, $82, $C2, $42
+; $97B5 (dispatch entry via $95C2 word):
+        lda $12
+        lsr a
+        lsr a
+        and #$03
+        ldy $66,x
+        dey
+        bne i97c2
+        eor #$03
+i97c2:
+        tay
+        lda $97B1,y
+        ldy $97,x
+        sta $0202,y
+        rts
+; $97CC (dispatch entry via word at $957D):
+        inc $00
+        lda $AF,x
+        ldx #$7A
+        lsr a
+        bcc i97d7
+        ldx #$7E
+i97d7:
+        jsr $F1F4
+        jmp $F0D7
+; $97DD-$97E0 data (before $97E1 entry):
+        .byte $F4, $0C, $40, $00
+; $97E1 (dispatch entry via word at $95A1):
+        lda $A8,x
+        ldx #$22
+        and #$04
+        beq i97f1
+        lda $12
+        and #$10
+        beq i97f1
+        ldx #$26
+i97f1:
+        jsr $F1F4
+        jsr $F0D7
+        lda $0504,x
+        beq i9814
+        lda $C9
+        bne i9814
+        lda $2A,x
+        sta $00
+        lda $60,x
+        tax
+        lda $CD
+        clc
+        adc $97DC,x
+        sta $01
+        ldx #$2A
+        jsr $F0D7
+i9814:
+        rts
+; $9815-$981B data (adc $9816,y / adc $981A,y tables overlap):
+        .byte $64, $68, $F0, $10, $10, $F0, $02
+; $981C:
+        inc $50A0,x
+        lda $AF,x
+        ldx #$58
+        and #$7F
+        beq i9832
+        and #$07
+        sec
+        sbc #$03
+        cmp #$03
+        bcs i9832
+        ldx #$5E
+i9832:
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F0D7
+        lda $C9
+        bne i9870
+        ldy $81,x
+        beq i9870
+        lda $2A,x
+        clc
+        adc #$10
+        sta $00
+        pha
+        ldx $9814,y
+        ldy #$58
+        jsr $F1F4
+        stx $D9
+        ldx $10
+        lda $60,x
+        lsr a
+        asl a
+        adc $81,x
+        tay
+        pla
+        sta $00
+        lda $CD
+        clc
+        adc $9816,y
+        sta $01
+        ldx $D9
+        ldy #$68
+        jsr $F0D7
+i9870:
+        lda #$58
+        sta $91,x
+        lda $6E3D
+        bmi i98a9
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        beq i98a9
+        lda $0253
+        pha
+        lda $0257
+        clc
+        adc $981A,y
+        sta $0253
+        pla
+        clc
+        adc $981A,y
+        sta $0257
+        lda $0252
+        eor #$40
+        sta $0252
+        sta $0256
+i98a9:
+        rts
+.incbin "build/rom.nes", $118BA, $2756
 
