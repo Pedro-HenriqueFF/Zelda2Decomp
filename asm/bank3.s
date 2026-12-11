@@ -2559,5 +2559,7 @@ hb7f0:  lda #$08
         sta $0524
         sta $0567
         rts
-.incbin "build/rom.nes", $F813, $7FD
+; --- Hand asm: bank3 $B803 FF padding ($B803-$BF6F).
+        .res $76D, $FF
+.incbin "build/rom.nes", $FF80, $90
 
