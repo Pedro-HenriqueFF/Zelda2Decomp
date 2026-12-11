@@ -3142,5 +3142,121 @@ ib522:
         sta $AF,x
 ib53a:
         rts
-.incbin "build/rom.nes", $1354B, $AC5
+; --- Hand asm: bank4 $B53B init/update bodies ($B53B-$B655).
+; $B53B (entry via jsr at $B4BB):
+        lda $81,x
+        beq ib55c
+        ldy $0504,x
+        bne ib55c
+        lda $81,x
+        cmp #$02
+        bne ib551
+        dey
+        sty $81,x
+        lda #$20
+        bne ib557
+ib551:
+        lda #$0F
+        bne ib557
+        lda #$0F
+ib557:
+        sta $0504,x
+        inc $81,x
+ib55c:
+        rts
+; --- Hand asm: bank4 $B55D data records ($B55D-$B5AD).
+; Records ; next $B5AE.
+        .byte $09, $0B, $0D, $0F, $11, $13, $15, $17, $A3, $09, $0B, $0D, $0F, $11, $13, $15
+        .byte $17, $19, $09, $0B, $0D, $0F, $11, $13, $9F, $A1, $A3, $09, $0B, $0D, $1B, $1D
+        .byte $1F, $21, $23, $A3, $29, $2B, $2D, $4E, $50, $62, $7C, $7E, $80, $18, $F8, $24
+        .byte $28, $2C, $30, $34, $38, $2C, $20, $E4, $E0, $DC, $D8, $D4, $D0, $DC, $E8, $E8
+        .byte $10, $08, $0C, $14, $1C, $20, $1C, $14, $0C, $04, $FC, $F8, $FC, $04, $0C, $10
+        .byte $0C
+; $B5AE (entry via words at $AE6C/$AEA3, jmp at $BD7A):
+        lda $2A,x
+        sta $00
+        .byte $AD, $CD, $00 ; lda $00CD
+        sta $01
+        lda $60,x
+        sta $02
+        lda #$02
+        ldy $040E,x
+        beq ib5c5
+        tya
+        and #$03
+ib5c5:
+        sta $06
+        ldy #$00
+        lda $71,x
+        ora $81,x
+        beq ib600
+        lda $0728
+        beq ib600
+        lda $AF,x
+        ldy #$09
+        and #$7F
+        beq ib5e7
+        and #$07
+        sec
+        sbc #$03
+        cmp #$03
+        bcs ib5e7
+        ldy #$12
+ib5e7:
+        lda $6E3E
+        bmi ib600
+        lda $81,x
+        beq ib600
+        ldy #$24
+        cmp #$02
+        beq ib600
+        ldy #$1B
+        lda $12
+        and #$08
+        bne ib600
+        ldy #$00
+ib600:
+        tya
+        tax
+        ldy #$60
+        jsr $B72D
+        jsr $B72D
+        jsr $B72D
+        ldx $10
+        lda $6E3E
+        bmi ib653
+        lda $81,x
+        cmp #$02
+        .byte $F0, $3C ; beq $B656 (next slice)
+        cmp #$01
+        bne ib653
+        lda $0504,x
+        lsr a
+        and #$07
+        ldy $02
+        cpy #$01
+        bne ib62c
+        eor #$07
+ib62c:
+        tay
+        lda $C9
+        bne ib653
+        lda $2A,x
+        clc
+        adc $B59E,y
+        sta $0240
+        sta $0244
+        lda $CD
+        clc
+        adc $B5A6,y
+        sta $0243
+        clc
+        adc #$08
+        sta $0247
+        lda $C9
+        bne ib653
+        jmp $B709
+ib653:
+        jmp $B728
+.incbin "build/rom.nes", $13666, $9AA
 
