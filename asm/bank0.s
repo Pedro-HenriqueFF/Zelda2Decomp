@@ -2746,13 +2746,12 @@ b9626:
         sta $14
 b962d:
         rts
-; DEBT: $962E-$9677 interleaved code/data kept as data pending entry analysis
+; $962E-$9677 data tables only (lda $962E,x/$9641,x + lda/sbc $9658/$9670 readers; no code entry - xref/PC-watch negative)
         .byte $20, $4A, $01, $D1, $20, $62, $0B, $D1, $F4, $F9, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $F4, $FF, $20, $52, $01, $D1, $20, $6E, $10, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $F4, $D0, $D0, $D0, $D0, $CE, $D0, $D0, $D0, $FF, $00, $01, $03, $07, $0B
         .byte $13, $1F, $23, $00, $01, $02, $04, $08, $0D, $17, $23, $00, $00, $01, $03, $05
         .byte $09, $0F, $23, $C8, $F4, $E8, $D0, $B8, $88, $40
-; DEBT: fragment kept as data pending entry analysis
 ; --- Hand asm: bank0 $9678 fragment ($9678-$971E).
 ; DEBT: $9678-$968C head kept as data (overlaps proven $968D entry at $AD byte;
 ; no coherent linear decode from $9678 - see Q5 proposal evidence in STATUS).
