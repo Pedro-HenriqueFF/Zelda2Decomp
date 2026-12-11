@@ -985,8 +985,9 @@ impl Core {
         }
         // Link tile from the $12 frame counter (178 at name entry, +1/frame):
         // 106 when counter&7 in {7,0,1,2}, else 104 (idle and walking alike).
+        // (RAM $12 itself is driven by nmi_tail_counters in the Name arm;
+        // the synthetic counter write that used to live here froze it.)
         let counter: u64 = 178 + (self.frame - (self.press2_frame + 5));
-        self.m.ram[0x12] = (counter & 0xff) as u8;
         self.m.ram[0x1d] = ((23 + (self.frame - (self.press2_frame + 5))) & 0xff) as u8;
         let tile: u8 = if (3..=6).contains(&(counter & 7)) {
             104
@@ -1226,6 +1227,10 @@ impl Core {
             }
             Screen::NameEntry => {
                 let rel = self.frame - self.press2_frame;
+                // NMI tail counters run during name entry too
+                // (ref $12 increments f360-460; port froze $12
+                // here, root of+0x50 offset by gameplay).
+                self.nmi_tail_counters();
                 self.name_entry_pre_render(input);
                 if rel <= 1 {
                     self.render_file_select();
@@ -1342,7 +1347,9 @@ impl Core {
                 // $0100=$40 loader windows (stage-3 $87F3 builds and
                 // $C4CB calls, traced via $12-frozen ranges) also
                 // skip the tail entirely.
-                const TAIL40: [(u64, u64); 6] = [
+                const TAIL40: [(u64, u64); 8] = [
+                    (125, 127),
+                    (132, 132),
                     (512, 529),
                     (847, 851),
                     (992, 1009),
@@ -1350,7 +1357,7 @@ impl Core {
                     (1579, 1597),
                     (1773, 1779),
                 ];
-                if rel >= 166 && !TAIL40.iter().any(|&(a, b)| (a..=b).contains(&rel)) {
+                if !TAIL40.iter().any(|&(a, b)| (a..=b).contains(&rel)) {
                     self.nmi_tail_counters();
                 }
                 self.render_gameplay(rel, false);
@@ -1518,6 +1525,9 @@ impl Core {
                 );
             }
             124 => {
+                // Traced $12 reset (ref $12=0 at rel124-127; writer
+                // in $C4CB head region, unlocated — value traced).
+                self.m.ram[0x12] = 0;
                 // Load-init state: generic construction (staging::
                 // build_load_state) for $0770-$0785; $C5F9 tail values
                 // $071B/$0720/$0740/$0722 + $697B-derived $0732-$0735
