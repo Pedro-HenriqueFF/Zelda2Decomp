@@ -4127,5 +4127,158 @@ jb2f9:
         bne jb2f9
         inc $076C
         rts
-.incbin "build/rom.nes", $17313, $CFD
+; --- Hand asm: bank5 $B303 routines ($B303-$B420).
+; $B303 (entry via beq $B303 at $B294 in prior slice):
+        lda $F5
+        and #$20
+        beq jb319
+        lda #$04
+        sta $EB
+        inc $19
+        lda $19
+        cmp #$05
+        bne jb319
+        lda #$00
+        sta $19
+jb319:
+        lda $19
+        bne jb32f
+        lda $1A
+        and #$01
+        beq jb328
+        inc $19
+        jmp $B32F
+jb328:
+        lda #$40
+        sta $1B
+        jmp $B384
+jb32f:
+        lda $19
+        cmp #$01
+        bne jb347
+        lda $1A
+        and #$02
+        beq jb340
+        inc $19
+        jmp $B347
+jb340:
+        lda #$58
+        sta $1B
+        jmp $B384
+jb347:
+        lda $19
+        cmp #$02
+        bne jb35f
+        lda $1A
+        and #$04
+        beq jb358
+        inc $19
+        jmp $B35F
+jb358:
+        lda #$70
+        sta $1B
+        jmp $B384
+jb35f:
+        lda $19
+        cmp #$03
+        bne jb375
+        lda $1A
+        bne jb36e
+        inc $19
+        jmp $B375
+jb36e:
+        lda #$90
+        sta $1B
+        jmp $B384
+jb375:
+        lda $1A
+        cmp #$07
+        bne jb380
+        dec $19
+        jmp $B35F
+jb380:
+        lda #$A8
+        sta $1B
+jb384:
+        lda #$1C
+        .byte $8D, $4D, $00
+        ldy $1B
+        jsr $B574
+        lda #$40
+        ldy #$28
+        jsr $B596
+        jsr $B5B5
+        ldx #$08
+        lda #$43
+        sta $00
+jb39e:
+        lsr $02
+        bcc jb3b6
+        lda $00
+        sta $0218,x
+        lda #$D2
+        sta $0219,x
+        lda #$01
+        sta $021A,x
+        lda #$30
+        sta $021B,x
+jb3b6:
+        lda $00
+        clc
+        adc #$18
+        sta $00
+        dex
+        dex
+        dex
+        dex
+        bpl jb39e
+        lda #$21
+        sta $00
+        lda #$07
+        sta $01
+        jsr $B529
+        rts
+; $B3CF (entry unproven: no jsr/jmp xref):
+        lda $073B
+        jsr $D385
+; $B3D8-$B3E1 $D385 table (words: $B412/$B24E/$B678/$B3DF/$B3F4):
+        .byte $12, $B4, $4E, $B2, $78, $B6, $DF, $B3, $F4, $B3
+; $B3E2:
+        ldx #$02
+jb3e1:
+        txa
+        pha
+        jsr $BA18
+        pla
+        tax
+        dex
+        bpl jb3e1
+        lda #$00
+        sta $4015
+        inc $073B
+        rts
+; $B3F4 (fallthrough after rts):
+        lda #$00
+        sta $0736
+        rts
+; $B3FA (entry unproven: no jsr/jmp xref):
+        lda $073B
+        jsr $D385
+; $B400-$B409 $D385 table (words: $B412/$B24E/$B425/$B3DF/$B3F4):
+        .byte $12, $B4, $4E, $B2, $25, $B4, $DF, $B3, $F4, $B3
+; $B40A:
+        ldx #$02
+jb40c:
+        jsr $BA40
+        dex
+        bpl jb40c
+        inc $0726
+        jmp $B41D
+; $B418 (fallthrough block after jmp $B41D):
+        lda #$00
+        sta $0726
+; $B41D:
+        inc $073B
+        rts
+.incbin "build/rom.nes", $17431, $BDF
 
