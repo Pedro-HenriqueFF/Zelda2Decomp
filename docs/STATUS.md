@@ -694,7 +694,19 @@ assets.rs scaffolding: 49554 lines, 2 statics (GAMEPLAY 49542L/2)
   parked: main $C89D pair1 ($81F3 dee7) writes $8C at $32 in
   port but hardware leaves placement $8D until later pairs;
   $84 tiles at buffer0 $A0+ from pairs/tail interaction —
-  dedicated Stager unit (164 diffs retained).
+  dedicated Stager unit (164 diffs retained). $D5A7 loop landed
+  2026-12-11 (scout block008): per-slot $91/$97 allocation
+  ($0485 rotation, $B5-gated) + fresh $F27D $C9/$CD pre-dispatch
+  interleaved in walk_chain; dc91 stores $0F + carry for the
+  $D6EC hop gate; $B5=1 at walk entries; score consumption
+  ($D3CC) in walk_chain. $12 now exact ($0100=$40 loader windows
+  excluded from nmi_tail: rel512-529, 847-851, 992-1009,
+  1248-1254, 1579-1597, 1773-1779). Second-walk extension still
+  blocked: $051B LFSR phase off by frozen-single count (late-NMI
+  frames where dispatch overruns vblank — gate_watch shows no
+  $C060/$C077/$C164 hits; needs cycle-counted dispatch, out of
+  frame-stepped scope), flipping child spawn side/velocity and
+  the type13 hop gate. Windows reverted; loop fixes kept.
   Rel1247 slice pinned (watch_sram f1707): SRAM $6A7D from bank7
   `$CC35` ($CC0F link routine, $74->$6A3F,y; port never sets
   $73/$74 spawn-Y from $CCAF/$6A00 tables); OAM hides are the NMI

@@ -1339,7 +1339,18 @@ impl Core {
                 let rel = self.frame - self.press3_frame;
                 // Bank7 NMI main ($0100=$C0) only from walk entry;
                 // load stages use the $A610 tail (no LFSR evolution).
-                if rel >= 166 {
+                // $0100=$40 loader windows (stage-3 $87F3 builds and
+                // $C4CB calls, traced via $12-frozen ranges) also
+                // skip the tail entirely.
+                const TAIL40: [(u64, u64); 6] = [
+                    (512, 529),
+                    (847, 851),
+                    (992, 1009),
+                    (1248, 1254),
+                    (1579, 1597),
+                    (1773, 1779),
+                ];
+                if rel >= 166 && !TAIL40.iter().any(|&(a, b)| (a..=b).contains(&rel)) {
                     self.nmi_tail_counters();
                 }
                 self.render_gameplay(rel, false);
@@ -2092,6 +2103,7 @@ impl Core {
             self.m.ram[0x3B] = 1;
             self.m.ram[0x29] = 176;
             self.m.ram[0x19] = 1;
+            self.m.ram[0xB5] = 1;
         }
         // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
         // placement $CC=112): walk_scroll early-outs all walk long.
@@ -2161,14 +2173,28 @@ impl Core {
                 relx.wrapping_add(8).wrapping_add(extra),
             ];
         }
-        // Enemy frame loop during walk (traced activation
-        // f1842): empty slots spawn-check, active slots run
-        // the $6D8D[type] update dispatch.
-        for slot in (0..=5u8).rev() {
-            if self.m.ram[0xB6 + usize::from(slot)] == 0 {
-                let _ = staging::enemy_spawn_check(&mut self.m.ram, &mut self.m.sram, slot);
-            } else {
-                staging::enemy_update_dispatch(&mut self.m.ram, &mut self.m.sram, slot);
+        // $D3CC score consumption (stage-11 head) before $D477.
+        staging::score_consume_d3cc(&mut self.m.ram);
+        // $D5A7 side-view loop (bank7:2682ff): gated on $B5;
+        // $0485++ once, then per slot descending: reset-if->=6,
+        // $91/$97 allocation, $F27D fresh $C9/$CD, then dispatch.
+        // $D56D second-object dispatch stubbed (unverified).
+        if self.m.ram[0xB5] != 0 {
+            self.m.ram[0x0485] = self.m.ram[0x0485].wrapping_add(1);
+            for slot in (0..=5u8).rev() {
+                let x = usize::from(slot);
+                if self.m.ram[0x0485] >= 6 {
+                    self.m.ram[0x0485] = 0;
+                }
+                let y = usize::from(self.m.ram[0x0485]) + x;
+                self.m.ram[0x91 + x] = staging::TD58F[y];
+                self.m.ram[0x97 + x] = staging::TD59B[y];
+                staging::f27d_offscreen(&mut self.m.ram, slot);
+                if self.m.ram[0xB6 + x] == 0 {
+                    let _ = staging::enemy_spawn_check(&mut self.m.ram, &mut self.m.sram, slot);
+                } else {
+                    staging::enemy_update_dispatch(&mut self.m.ram, &mut self.m.sram, slot);
+                }
             }
         }
         // Render next frame uses this frame-end scroll state.

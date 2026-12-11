@@ -1620,17 +1620,32 @@ pub fn enemy_init_dispatch(ram: &mut [u8], sram: &mut [u8], slot: u8) {
 /// `$DC91` (bank7): facing of object `slot` toward Link
 /// (Link X+8 vs object X at `$4E/$3C`); writes `$60,slot` =
 /// facing (1/2) and returns facing-1 (0/1) in the hardware Y.
-pub fn dc91_facing(ram: &mut [u8], slot: u8) -> usize {
+/// `$D58F`/`$D59B` sprite-index rotation tables (bank7, ROM):
+/// $91 group-1 and $97 group-2 shadow offsets by ($0485+slot).
+pub const TD58F: [u8; 12] = [
+    0x50, 0x68, 0x80, 0x98, 0xB0, 0xC8, 0x50, 0x68, 0x80, 0x98, 0xB0, 0xC8,
+];
+pub const TD59B: [u8; 12] = [
+    0x20, 0x28, 0x30, 0xE0, 0xE8, 0xF0, 0x20, 0x28, 0x30, 0xE0, 0xE8, 0xF0,
+];
+
+/// `$DC91` facing diff: $0F := (LinkX+8 - objX) lo byte; returns
+/// (yi, carry) where yi = hi-diff sign index and carry is the
+/// 16-bit subtract carry-out consumed by the $D6EC hop gate.
+pub fn dc91_facing(ram: &mut [u8], slot: u8) -> (usize, bool) {
     let x = u16::from(slot);
     let (link_lo, c1) = ram_get(ram, 0x4D).overflowing_add(8);
     let link_hi = ram_get(ram, 0x3B).wrapping_add(u8::from(c1));
-    let (_d_lo, b1) = link_lo.overflowing_sub(ram_get(ram, 0x4E + x));
+    let (d_lo, b1) = link_lo.overflowing_sub(ram_get(ram, 0x4E + x));
     let d_hi = link_hi
         .wrapping_sub(ram_get(ram, 0x3C + x))
         .wrapping_sub(u8::from(b1));
+    ram_set(ram, 0x0F, d_lo);
     let yi = usize::from(d_hi & 0x80 != 0);
     ram_set(ram, 0x60 + x, (yi + 1) as u8);
-    yi
+    let link16 = (u16::from(link_hi) << 8) | u16::from(link_lo);
+    let obj16 = (u16::from(ram_get(ram, 0x3C + x)) << 8) | u16::from(ram_get(ram, 0x4E + x));
+    (yi, link16 >= obj16)
 }
 
 /// `$DA02` gate: true when the caller must tail-jump `$DE40`
@@ -1947,7 +1962,7 @@ fn builder_f027(ram: &mut [u8], slot: u8) {
 /// ($072A:$072C); each mismatch ORs $F270[y] into $C9. Then the
 /// Y-side check ($2A[slot]+$10 with hi $1A[slot] != $01) ORs $F0.
 /// Finally $CD = $4E[slot] - $072C (relx lo scratch).
-fn f27d_offscreen(ram: &mut [u8], slot: u8) {
+pub fn f27d_offscreen(ram: &mut [u8], slot: u8) {
     let x = u16::from(slot);
     const F270: [u8; 4] = [0x08, 0x04, 0x02, 0x01];
     const F274: [u8; 4] = [0x00, 0x08, 0x10, 0x18];
@@ -2585,6 +2600,38 @@ pub fn stage10_8ce1(ram: &mut [u8], sram: &[u8]) {
     ram_set(ram, 0x736, ram_get(ram, 0x736).wrapping_add(1));
 }
 
+/// Bank7 `$D3CC` score consumption (stage-11 head): pending
+/// score $0755:$0756 drains $0A/frame (or remaining if < $0A)
+/// into $0775:$0776. No-op when pending is zero.
+pub fn score_consume_d3cc(ram: &mut [u8]) {
+    let lo = ram_get(ram, 0x756);
+    let hi = ram_get(ram, 0x755);
+    if lo | hi == 0 {
+        return;
+    }
+    let amt: u8 = if hi != 0 || lo >= 0x0A { 0x0A } else { 0x01 };
+    let (nlo, borrow) = lo.overflowing_sub(amt);
+    ram_set(ram, 0x756, nlo);
+    if borrow {
+        ram_set(ram, 0x755, hi.wrapping_sub(1));
+    }
+    let s = u16::from(ram_get(ram, 0x775)) << 8 | u16::from(ram_get(ram, 0x776));
+    let s = s.wrapping_add(u16::from(amt));
+    ram_set(ram, 0x776, s as u8);
+    ram_set(ram, 0x775, (s >> 8) as u8);
+}
+
+/// Bank0 `$968D` score-threshold check: when score16
+/// $0775:$0776 >= threshold16 $0771:$0770, set $074C=1 (closes
+/// the next NMI tail gate — frozen frame).
+pub fn score_check_968d(ram: &mut [u8]) {
+    let score = (u16::from(ram_get(ram, 0x775)) << 8) | u16::from(ram_get(ram, 0x776));
+    let thresh = (u16::from(ram_get(ram, 0x771)) << 8) | u16::from(ram_get(ram, 0x770));
+    if score >= thresh {
+        ram_set(ram, 0x74C, 1);
+    }
+}
+
 /// Bank7 `$D280` RAM wipe (death->reload load, traced ref f1708 =
 /// port rel1248): zero pages $0700/$0600/$0500/$0400/$0300, then
 /// $00-$DF, then $0302=$0363=$FF (x=$FF store after the $00-$DF
@@ -2781,7 +2828,7 @@ fn e399_knockback(ram: &mut [u8], slot: u8, zero_flag: u8) {
     let d = ram_get(ram, 0xA7) & 3;
     ram_set(ram, 0x0D, d);
     let saved = ram_get(ram, 0x60 + x);
-    let yi = dc91_facing(ram, slot);
+    let (yi, _) = dc91_facing(ram, slot);
     ram_set(ram, 0x60 + x, saved);
     let mut y = yi + 1;
     if y as u8 == d {
@@ -2805,7 +2852,7 @@ fn e371_damage(ram: &mut [u8], slot: u8) {
         e399_knockback(ram, slot, 0);
     }
     let saved = ram_get(ram, 0x60 + x);
-    let yi = dc91_facing(ram, slot);
+    let (yi, _) = dc91_facing(ram, slot);
     ram_set(ram, 0x60 + x, saved);
     let mut v = TE369[yi + 2];
     if ram_get(ram, 0x040E + x) != 0 {
@@ -2886,7 +2933,7 @@ fn e563_step(ram: &mut [u8], sram: &mut [u8], slot: u8) {
         return;
     }
     ram_set(ram, 0x057D, ram_get(ram, 0x057D) << 1);
-    let yi = dc91_facing(ram, slot);
+    let (yi, _) = dc91_facing(ram, slot);
     ram_set(ram, 0x70, TE556[yi]);
 }
 
@@ -3009,7 +3056,7 @@ fn type13_tail_d773(ram: &mut [u8], sram: &mut [u8], slot: u8) {
 
 /// Type-13 update body (bank7 `$D6DF`, via `$6D8D[13]`): `$AF`
 /// state machine. `word_hi` is the `$0F` dispatch hi byte ($D6).
-fn upd_type13_d6df(ram: &mut [u8], sram: &mut [u8], slot: u8, word_hi: u8) {
+fn upd_type13_d6df(ram: &mut [u8], sram: &mut [u8], slot: u8, _word_hi: u8) {
     let x = u16::from(slot);
     if da02_dead(ram, slot) {
         de40_tail(ram, sram, slot);
@@ -3020,7 +3067,7 @@ fn upd_type13_d6df(ram: &mut [u8], sram: &mut [u8], slot: u8, word_hi: u8) {
         // $D750: launched state.
         if ram_get(ram, 0x0504 + x) == 0 {
             ram_set(ram, 0x0504 + x, (ram_get(ram, 0x051B + x) & 0x3F) | 0x40);
-            let yi = dc91_facing(ram, slot);
+            let (yi, _) = dc91_facing(ram, slot);
             ram_set(ram, 0x71 + x, TD6DD[yi] << 2);
             ram_set(ram, 0x057E + x, (ram_get(ram, 0x051B + x) & 7) | 0xE8);
         }
@@ -3028,10 +3075,12 @@ fn upd_type13_d6df(ram: &mut [u8], sram: &mut [u8], slot: u8, word_hi: u8) {
         return;
     }
     // $D6EC:
-    let yi = dc91_facing(ram, slot);
+    let (yi, dc91_carry) = dc91_facing(ram, slot);
     let af = ram_get(ram, 0xAF + x);
     if af == 0 {
-        let sum = word_hi.wrapping_add(0x40);
+        let sum = ram_get(ram, 0x0F)
+            .wrapping_add(u8::from(dc91_carry))
+            .wrapping_add(0x40);
         if sum >= 0x80 {
             // $D6FB:
             ram_set(ram, 0x71 + x, TD6DD[yi]);
@@ -3167,7 +3216,7 @@ fn upd_b6_2_dcae(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     }
     // $DCF5 takeover staging:
     ram_set(ram, 0x2A, ram_get(ram, 0x29));
-    let yi = dc91_facing(ram, slot);
+    let (yi, _) = dc91_facing(ram, slot);
     ram_set(ram, 0xCD, ram_get(ram, 0xCC).wrapping_add(TDCD1[yi]));
     ram_set(ram, 0x81, ram_get(ram, 0x80));
     ram_set(ram, 0xA0, ram_get(ram, 0x9F));
@@ -3312,7 +3361,7 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
                 let ty = tbl(sram, e + 1) & 0x3F;
                 ram_set(ram, 0xA1 + u16::from(slot), ty);
                 // $DC91: facing from Link X+8 vs object X.
-                let yi = dc91_facing(ram, slot);
+                let (yi, _) = dc91_facing(ram, slot);
                 ram_set(ram, 0x71 + u16::from(slot), D5F9[yi]);
                 ram_set(ram, 0x1A + u16::from(slot), 1);
                 ram_set(ram, 0x40E + u16::from(slot), 0);
