@@ -144,5 +144,93 @@ i8226:
         cmp #$D0
         bcc i821d
         rts
-.incbin "build/rom.nes", $1024E, $3DC2
+; --- Hand asm: bank4 $823E routines + $8259/$82CF clusters + $827E data + $8297 loop ($823E-$82E4).
+; $823E:
+        lda $010A
+        sta $0757
+        rts
+; $8245:
+        lda $010A
+        sta $0758
+        rts
+; $824C:
+        jsr $C944
+        lda #$40
+        jsr $DF56
+        lda #$40
+        sta ($0E),y
+        rts
+; $8259:
+        ldx #$00
+        beq i826f
+; $825D:
+        ldx #$01
+        bne i826f
+; $8261:
+        ldx #$02
+        bne i826f
+; $8265-$826C data (lda $8265,x/$8269,x at $8272/$8278):
+        .byte $80, $45, $46, $49, $81, $42, $42, $4A
+; $826D:
+        ldx #$03
+i826f:
+        jsr $C944
+        lda $8265,x
+        jsr $DF56
+        lda $8269,x
+        sta ($0E),y
+i827d:
+        rts
+; $827E-$8296 data (lda $827E,x at $829C):
+        .byte $42, $C5, $CA, $42, $FF, $42, $C6, $CB, $42, $FF, $42, $C7, $CC, $42, $FF, $C0
+        .byte $C8, $CD, $C0, $FF, $C1, $C9, $CE, $C1, $FF
+; $8297:
+        ldx #$00
+        jsr $C944
+i829c:
+        lda $827E,x
+        cmp #$FF
+        beq i82aa
+        sta ($0E),y
+        iny
+        inx
+        jmp $829C
+i82aa:
+        cpx #$18
+        beq i827d
+        jsr $DF4C
+        tay
+        inx
+        jmp $829C
+; $82B6:
+i82b6:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+i82bf:
+        lda #$40
+        jsr $DEE7
+        dex
+        bpl i82bf
+        jsr $DF4C
+        cmp #$D0
+        bcc i82b6
+        rts
+; $82CF:
+        ldx #$00
+        beq i82d7
+; $82D3-$82D4 data (lda $82D3,x at $82DF):
+        .byte $C3, $C4
+; $82D5:
+        ldx #$01
+i82d7:
+        jsr $C944
+        lda #$C2
+        sta ($0E),y
+        iny
+        lda $82D3,x
+        sta ($0E),y
+        rts
+.incbin "build/rom.nes", $102F5, $3D1B
 
