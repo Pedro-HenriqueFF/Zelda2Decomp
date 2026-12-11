@@ -996,5 +996,210 @@ k939e:
         sta $4000
 k93ad:
         rts
-.incbin "build/rom.nes", $193BE, $2C52
+; --- Hand asm: bank6 $93AE tick block + $9408/$9515 dispatchers ($93AE-$954B).
+; $93AE entry (byte-encoded bcs $9331 in prior slice); $9408 jsr $9019; $93C3 jsr
+; $942B/$9490. bne k9398 below uses label from prior slice (not redeclared).
+; $93AE:
+        sty $07FF
+        lda #$30
+        sta $07F9
+        ldx #$96
+        ldy #$7F
+        jsr $9031
+        ldx #$60
+        lda #$70
+        bne k9398
+; $93C3:
+        sty $07FE
+        lda #$00
+        sta $07FF
+        sta $07FD
+        sta $07E1
+        sta $07E0
+        sta $07DF
+        sta $07FB
+        lda #$10
+        sta $400C
+        lda #$00
+        sta $4008
+        rts
+k93e5:
+        sty $07FE
+        jsr $90B5
+        lda #$79
+        sta $07F7
+        ldx #$9F
+        ldy #$C5
+        lda #$58
+        jsr $9064
+k93f9:
+        lda $07F7
+        cmp #$01
+        bne k9405
+        lda #$22
+        jsr $9067
+k9405:
+        jmp $9512
+; $9408:
+        ldy $EE
+        lda $07FE
+        lsr $EE
+        bcs k93e5
+        lsr a
+        bcs k93f9
+        lsr $EE
+        bcs k942b
+        lsr a
+        bcs k9447
+        lsr $EE
+        bcs k9425
+        lsr a
+        bcs k9428
+        jmp $9515
+k9425:
+        jmp $9490
+k9428:
+        jmp $94AE
+k942b:
+        jsr $93C3
+        lda #$50
+        ldx #$8F
+        sta $07F7
+        stx $07F6
+        ldx #$5E
+        ldy #$81
+        jsr $9031
+        jsr $9038
+        lda #$00
+        sta $07DC
+k9447:
+        lda $07F7
+        cmp #$28
+        bne k9453
+        lda #$01
+        sta $07DC
+k9453:
+        lda $07F6
+        tay
+        jsr $90CC
+        sta $07F6
+        rol a
+        rol a
+        sta $4002
+        sta $4006
+        rol a
+        and #$03
+        ora #$08
+        sta $4003
+        sta $4007
+        lda $07F7
+        cmp #$0F
+        bcs k948d
+        ora #$90
+        sta $4000
+        sta $4004
+        lda $07F7
+        cmp #$01
+        bne k948d
+        jsr $9B43
+        lda #$04
+        sta $EB
+k948d:
+        jmp $953C
+        jsr $93C3
+        lda #$10
+        sta $4000
+        lda #$24
+        ldx #$A0
+        sta $07F7
+        stx $07F6
+        ldx #$9E
+        ldy #$82
+        jsr $9038
+        lda #$00
+        sta $07DC
+        lda $07F7
+        cmp #$10
+        bne k94ba
+        lda #$00
+        sta $07DC
+k94ba:
+        lda $07F6
+        tay
+        jsr $90CD
+        sta $07F6
+        rol a
+        rol a
+        sta $4006
+        rol a
+        and #$03
+        ora #$08
+        sta $4007
+        lda $07F7
+        cmp #$0F
+        bcs k94dd
+        ora #$10
+        sta $4004
+k94dd:
+        dec $07F7
+        bne k94ec
+        lda #$00
+        sta $07FE
+        lda #$10
+        sta $4004
+k94ec:
+        rts
+k94ed:
+        sty $07FE
+        lda #$0C
+        sta $07F7
+        ldx #$9F
+        ldy #$7F
+        lda #$22
+        jsr $9064
+k94fe:
+        lda $07F7
+        cmp #$08
+        bne k9509
+        lda #$28
+        bne k950f
+k9509:
+        cmp #$04
+        bne k9512
+        lda #$32
+k950f:
+        jsr $9067
+k9512:
+        jmp $953C
+        lsr $EE
+        bcs k94ed
+        lsr a
+        bcs k94fe
+        lsr $EE
+        bcs k952b
+        lsr a
+        bcs k953c
+        lsr $EE
+        .byte $B0, $25 ; bcs $954C (out of slice)
+        lsr a
+        bcs k953c
+        rts
+k952b:
+        sty $07FE
+        lda #$10
+        sta $07F7
+        ldx #$82
+        ldy #$CF
+        lda #$3C
+        jsr $9064
+k953c:
+        dec $07F7
+        bne k954b
+        lda #$00
+        sta $07FE
+        lda #$90
+        sta $4004
+k954b:
+        rts
+.incbin "build/rom.nes", $1955C, $2AB4
 
