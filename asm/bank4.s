@@ -2988,5 +2988,159 @@ ib424:
         lda #$48
         sta $91,x
         rts
-.incbin "build/rom.nes", $1343C, $BD4
+; --- Hand asm: bank4 $B42C init/update bodies ($B42C-$B53A).
+; $B42C (entry via word at $AA9F):
+        lda $AF,x
+        ldx #$1E
+        cmp #$C0
+        bcs ib436
+        ldx #$1A
+ib436:
+        jmp $B477
+; $B439 (entry via word at $AAA9):
+        lda $01
+        clc
+        adc #$10
+        sta $D9
+        lda $02
+        cmp #$01
+        bne ib44f
+        lda $CD
+        sta $D9
+        clc
+        adc #$10
+        sta $01
+ib44f:
+        lda $AF,x
+        ldx #$A0
+        cmp #$F0
+        bcs ib459
+        ldx #$AC
+ib459:
+        jsr $F1F4
+        jsr $F1F4
+        jsr $F0D7
+        lda $D9
+        sta $01
+        lda $2A,x
+        sta $00
+        lda $AF,x
+        ldx #$A6
+        cmp #$F0
+        bcs ib474
+        ldx #$B2
+ib474:
+        jsr $F1F4
+ib477:
+        jsr $F1F4
+        jmp $F0D7
+; $B47D (entry via word at $A965):
+        lda $4E,x
+        clc
+        adc #$04
+        sta $4E,x
+        rts
+; $B485 (entry via word at $A9AD):
+        jsr $D959
+        jmp $D6C1
+; $B48B (entry via word at $AA85):
+        lda $C9
+        and #$08
+        bne ib4ac
+        lda $00
+        sta $0200,y
+        lda $01
+        sta $0203,y
+        lda #$52
+        sta $0201,y
+        lda $12
+        and #$04
+        asl a
+        asl a
+        sec
+        rol a
+        asl a
+        sta $0202,y
+ib4ac:
+        rts
+; $B4AD (entry via jmp at $BAC8):
+        lda #$06
+        sta $0444,x
+        jsr $BE8B
+        jsr $BC4E
+        jsr $E579
+        jsr $B53B
+        lda #$12
+        jsr $9C45
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $00
+        lda $12
+        and #$1F
+        beq ib4d6
+        lda $00
+        sta $60,x
+ib4d6:
+        lda $AF,x
+        asl a
+        sta $71,x
+        beq ib4ec
+        bcc ib4e0
+        iny
+ib4e0:
+        lda $B0AA,y
+        sta $71,x
+        lda $12
+        lsr a
+        bcc ib4ec
+        dec $AF,x
+ib4ec:
+        lda $0F
+        bpl ib4f2
+        eor #$FF
+ib4f2:
+        cmp #$60
+        bcc ib4ff
+ib4f6:
+        lda $AF,x
+        and #$7F
+        ora #$10
+        sta $AF,x
+        rts
+ib4ff:
+        cmp #$40
+        bcc ib511
+        lda $12
+        and #$3F
+        bne ib510
+        lda $051B,x
+        and #$03
+        bne ib4f6
+ib510:
+        rts
+ib511:
+        lda $051B,x
+        and #$07
+        ora $81,x
+        ora $0504,x
+        bne ib522
+        lda #$2F
+        jsr $B557
+ib522:
+        lda $AF,x
+        asl a
+        bne ib53a
+        lda $051B,x
+        and #$07
+        bne ib53a
+        jsr $B4F6
+        lda $051B,x
+        and #$80
+        ora $AF,x
+        sta $AF,x
+ib53a:
+        rts
+.incbin "build/rom.nes", $1354B, $AC5
 
