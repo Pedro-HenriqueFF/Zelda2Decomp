@@ -2176,5 +2176,158 @@ hb4e3:  lda $0796
         ora #$04
         sta $0796
 hb4eb:  jmp $B5C7
-.incbin "build/rom.nes", $F4FE, $B12
+; --- Hand asm: bank3 $B4EE dispatch-target routines + $B5C7 tail ($B4EE-$B624).
+; $B44E words4-24 targets in address order ($B4EE/$B518/$B54E/$B560/$B57D/$B592/$B5AE/
+; $B5B9), each tail jmp $B5C7; $B5C7 common tail (via $B421/$B422 ptr tables by $0707)
+; falls through $B621 inc $0524 rts. Next $B625 bit table.
+; $B4EE:
+        cpy #$03
+        bne hb4fd
+        lda $0796
+        ora #$02
+        sta $0796
+        jmp $B5C7
+hb4fd:  cpy #$01
+        bne hb50d
+        lda $0796
+        and #$02
+        beq hb50a
+hb508:  inc $05
+hb50a:  jmp $B5C7
+hb50d:  cpy #$00
+        beq hb50a
+        lda $078A
+        bne hb508
+        beq hb50a
+        sty $01
+        inc $01
+        lda $077B,y
+        beq hb526
+        inc $048C
+        bne hb52d
+hb526:  lda $0783
+        cmp $01
+        bcc hb54b
+hb52d:  inc $05
+        lda #$01
+        sta $077B,y
+        sty $01
+        ldx #$07
+        lda #$00
+hb53a:  cpx $01
+        beq hb541
+        ora $077B,x
+hb541:  dex
+        bpl hb53a
+        cmp #$00
+        bne hb54b
+        sty $0749
+hb54b:  jmp $B5C7
+; $B54E:
+        lda $00
+        sec
+        sbc #$06
+        tax
+        lda $0797,y
+        ora $B42B,x
+        sta $0797,y
+        jmp $B5C7
+; $B560:
+        cpy #$00
+        beq hb579
+        sty $01
+        lda $00
+        sec
+        sbc #$09
+        asl a
+        asl a
+        asl a
+        adc $01
+        tax
+        lda $0797,y
+        and $B42E,x
+        beq hb5c7
+hb579:  inc $05
+        bne hb589
+        ldx $074C
+        cpx #$02
+        beq hb589
+        inc $05
+        jmp $B5C7
+hb589:  ldx $048B
+        jsr $9A50
+        jmp $B5C7
+; $B592:
+        lda $00
+        sec
+        sbc #$13
+        tax
+        lda $0797,y
+        ora $B427,x
+        sta $0797,y
+        jmp $B5C7
+; $B5A4:
+        lda $00
+        sec
+        sbc #$04
+        sta $00
+        jmp $B5C7
+; $B5AE:
+        lda $0797,y
+        ora #$01
+        sta $0797,y
+        jmp $B5C7
+; $B5B9:
+        lda $05A5,x
+        cmp #$04
+        bcc hb5c7
+        lda #$04
+        sta $05A5,x
+        inc $05
+hb5c7:  lda $00
+        ldx $048C
+        beq hb5d0
+        lda #$0F
+hb5d0:  asl a
+        asl a
+        sta $00
+        lda $056B
+        and #$03
+        clc
+        adc $00
+        tay
+        lda $A238,y
+        ldx $05
+        beq hb5e7
+        lda $A29C,y
+hb5e7:  ldx $0707
+        cpx #$02
+        bne hb5f8
+        lda $A2DC,y
+        ldx $05
+        beq hb5f8
+        lda $A340,y
+hb5f8:  asl a
+        tay
+        lda $0707
+        asl a
+        tax
+        lda $B421,x
+        sta $00
+        lda $B422,x
+        sta $01
+        lda ($00),y
+        sta $0569
+        iny
+        lda ($00),y
+        sta $056A
+        lda #$2A
+        sta $0566
+        lda #$00
+        sta $0489
+        sta $048A
+; $B621:
+        inc $0524
+        rts
+.incbin "build/rom.nes", $F635, $9DB
 
