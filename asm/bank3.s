@@ -1556,5 +1556,31 @@ h9cae:  lda $0730
         .byte $E8, $E2, $EC, $DE, $FF, $DA, $F4, $E9, $E8, $F0, $DE, $EB, $DF, $EE, $E5, $FD
         .byte $E4, $E7, $E2, $E0, $E1, $ED, $FD, $E5, $E2, $EF, $DE, $EC, $F4, $E2, $E7, $FD
         .byte $ED, $E1, $E2, $EC, $F4, $ED, $E8, $F0, $E7, $CF, $FF
-.incbin "build/rom.nes", $ECB4, $135C
+; --- Hand asm: bank3 $ACA4 stream records ($ACA4-$AE18).
+; Records ; next $AE19.
+        .byte $E6, $DA, $E0, $E2, $DC, $F4, $E4, $DE, $F2, $FD, $EB, $DE, $DA, $DD, $EC, $CF
+        .byte $CF, $CF, $FE, $ED, $EB, $DE, $DA, $EC, $EE, $EB, $DE, $FD, $E8, $DF, $F4, $E4
+        .byte $DA, $EC, $EE, $ED, $E8, $FF, $ED, $E1, $DE, $F4, $E9, $DA, $E5, $DA, $DC, $DE
+        .byte $FD, $E1, $DA, $EC, $F4, $DA, $FD, $DF, $DA, $E5, $EC, $DE, $F4, $F0, $DA, $E5
+        .byte $E5, $FF, $E6, $E8, $EE, $E7, $ED, $DA, $E2, $E7, $FD, $F4, $ED, $E8, $F0, $E7
+        .byte $F4, $E8, $DF, $FD, $F4, $DD, $DA, $EB, $EE, $E7, $E2, $DA, $FF, $E2, $ED, $F4
+        .byte $E2, $EC, $F4, $EC, $DA, $E2, $DD, $FD, $ED, $E1, $DE, $F4, $DE, $DA, $EC, $ED
+        .byte $FD, $E8, $DF, $F4, $E7, $DA, $DB, $E8, $E8, $EB, $EE, $FD, $E1, $DA, $EC, $CF
+        .byte $CF, $CF, $FF, $ED, $E1, $DE, $EB, $DE, $F4, $E2, $EC, $FD, $EC, $E8, $E6, $DE
+        .byte $E8, $E7, $DE, $FD, $DB, $DE, $E1, $E2, $E7, $DD, $F4, $ED, $E1, $DE, $FD, $DD
+        .byte $E8, $E8, $EB, $36, $FF, $EB, $DE, $EC, $DC, $EE, $DE, $F4, $ED, $E1, $DE, $FD
+        .byte $E4, $E2, $DD, $E7, $DA, $E9, $E9, $DE, $DD, $FD, $DC, $E1, $E2, $E5, $DD, $F4
+        .byte $E8, $E7, $FD, $ED, $E1, $DE, $F4, $E2, $EC, $E5, $DA, $E7, $DD, $FF, $F2, $E8
+        .byte $EE, $F4, $DA, $EB, $DE, $F4, $DA, $FD, $E1, $DE, $EB, $E8, $F4, $DF, $E8, $EB
+        .byte $FD, $EC, $DA, $EF, $E2, $E7, $E0, $F4, $E6, $F2, $FD, $DC, $E1, $E2, $E5, $DD
+        .byte $CF, $DC, $E8, $E6, $DE, $FF, $ED, $E1, $E2, $EC, $F4, $E6, $DA, $E0, $E2, $DC
+        .byte $FD, $F0, $E2, $E5, $E5, $FD, $EC, $ED, $EB, $DE, $E7, $E0, $ED, $E1, $DE, $E7
+        .byte $FD, $DA, $F4, $EC, $E1, $E2, $DE, $E5, $DD, $CF, $FF, $F0, $E1, $DE, $E7, $F4
+        .byte $F2, $E8, $EE, $FD, $E3, $EE, $E6, $E9, $F4, $E9, $EB, $DE, $EC, $EC, $FD, $EE
+        .byte $E9, $F4, $ED, $E8, $F4, $EC, $ED, $DA, $DB, $CF, $FF, $F0, $DE, $F4, $E1, $DA
+        .byte $DD, $FD, $ED, $E8, $F4, $DF, $E5, $DE, $DE, $FD, $E4, $DA, $EC, $EE, $ED, $E8
+        .byte $CF, $FF, $ED, $E1, $DE, $F4, $E8, $E5, $DD, $FD, $E6, $DA, $E7, $F4, $F0, $E1
+        .byte $E8, $FD, $EB, $DE, $E6, $DA, $E2, $E7, $EC, $FD, $E1, $DA, $EC, $F4, $E6, $DA
+        .byte $E0, $E2, $DC, $CF, $FF
+.incbin "build/rom.nes", $EE29, $11E7
 
