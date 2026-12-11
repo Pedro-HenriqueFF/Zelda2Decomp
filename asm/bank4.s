@@ -3258,5 +3258,180 @@ ib62c:
         jmp $B709
 ib653:
         jmp $B728
-.incbin "build/rom.nes", $13666, $9AA
+; --- Hand asm: bank4 $B656 init/update bodies ($B656-$B7A7).
+; $B656 (entry via prior slice beq $B656):
+        sty $05
+        ldy $60,x
+        .byte $AD, $CD, $00 ; lda $00CD
+        clc
+        adc $B589,y
+        dey
+        beq ib66c
+        pha
+        php
+        pla
+        eor #$01
+        pha
+        plp
+        pla
+ib66c:
+        bcc ib671
+ib66e:
+        jmp $B728
+ib671:
+        ldy $C9
+        bne ib66e
+        ldy $05
+        sta $0203,y
+        sta $0207,y
+        lda $01FE,y
+        sta $0202,y
+        sta $0206,y
+        lda $2A,x
+        sta $0200,y
+        clc
+        adc #$10
+        sta $0204,y
+        lda #$27
+        sta $0201,y
+        lda #$2F
+        sta $0205,y
+        lda $12
+        lsr a
+        and #$07
+        tay
+        lda $60,x
+        cmp #$02
+        bne ib6ac
+        tya
+        clc
+        adc #$08
+        tay
+ib6ac:
+        .byte $AD, $CD, $00 ; lda $00CD
+        clc
+        adc $B58C,y
+        ldy $60,x
+        dey
+        beq ib6c0
+        pha
+        php
+        pla
+        eor #$01
+        pha
+        plp
+        pla
+ib6c0:
+        bcc ib6c5
+        jmp $B728
+ib6c5:
+        sta $0243
+        clc
+        adc #$08
+        sta $0247
+        ldy $60,x
+        lda $12
+        and #$01
+        asl a
+        asl a
+        asl a
+        adc $0243
+        clc
+        adc $B59B,y
+        sta $0293
+        clc
+        adc #$10
+        sta $0297
+        lda #$BE
+        sta $0291
+        sta $0295
+        lda $0242
+        sta $0292
+        sta $0296
+        lda $2A,x
+        clc
+        adc #$12
+        sta $0240
+        sta $0244
+        sta $0290
+        sta $0294
+        lda $0262
+        ora #$03
+        sta $0242
+        sta $0246
+        cmp #$40
+        ldy #$BA
+        lda #$BC
+        sty $0241
+        sta $0245
+        bcc ib728
+        sta $0241
+        sty $0245
+ib728:
+        lda #$30
+        sta $91,x
+        rts
+; $B72C:
+        lda $B55D,x
+        sta $0201,y
+        lda $B55E,x
+        sta $0205,y
+        lda $B55F,x
+        sta $0209,y
+        lda #$00
+        sta $05
+        lda $02
+        cmp #$01
+        bne ib759
+        lda $B55D,x
+        sta $0209,y
+        lda $B55F,x
+        sta $0201,y
+        lda #$40
+        sta $05
+ib759:
+        lda $05
+        ora $06
+        sta $0202,y
+        sta $0206,y
+        sta $020A,y
+        lda $C9
+        and #$08
+        bne ib771
+        lda $00
+        sta $0200,y
+ib771:
+        lda $C9
+        and #$04
+        bne ib77c
+        lda $00
+        sta $0204,y
+ib77c:
+        lda $C9
+        and #$02
+        bne ib787
+        lda $00
+        sta $0208,y
+ib787:
+        lda $00
+        clc
+        adc #$10
+        sta $00
+        lda $01
+        sta $0203,y
+        clc
+        adc #$08
+        sta $0207,y
+        clc
+        adc #$08
+        sta $020B,y
+        inx
+        inx
+        inx
+        tya
+        clc
+        adc #$0C
+        tay
+        rts
+.incbin "build/rom.nes", $137B8, $858
 
