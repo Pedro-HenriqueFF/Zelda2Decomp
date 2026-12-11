@@ -3669,5 +3669,120 @@ iB967:
         inc $AF,x
 iB96c:
         rts
-.incbin "build/rom.nes", $1397D, $693
+; --- Hand asm: bank4 $B96D-$BA53 tick blocks ($B96D-$BA53).
+; $B979 rts byte is also adc $B979,y table byte 0. Overlap table $BA18-$BA1F
+; (jmp $DC91 byte0 at $BA17 doubles as adc $BA17,y base; lda $BA19,y/adc $BA1C,y/
+; cmp $BA1E,y read the same bytes). $BA53 rts is bne target at $BA29.
+; $B96D:
+        lda $0504,x
+        bne iB979
+        lda #$40
+        sta $0504,x
+        inc $AF,x
+iB979:
+        rts ; also adc $B979,y table byte 0
+        ora ($FF,x)
+        lda $0504,x
+        beq iB98e
+        dec $2A,x
+        ldy $81,x
+        lda $71,x
+        clc
+        adc $B979,y
+        sta $71,x
+        rts
+iB98e:
+        inc $AF,x
+        rts
+; $B991:
+        lda $C9
+        beq iB99c
+        lda #$BF
+        sta $0504,x
+        inc $AF,x
+iB99c:
+        lda $12
+        and #$2F
+        ora $A8,x
+        bne iB9be
+        jsr $DBCE
+        bcs iB9be
+        lda #$07
+        sta $87,y
+        lda #$FF
+        sta $044C,y
+        lda #$00
+        sta $045E,y
+        sta $77,y
+        sta $0584,y
+iB9be:
+        rts
+; $B9BF:
+        jsr $EF11
+        inc $AF,x
+        lda $AF,x
+        and #$3F
+        bne iB9f3
+        jsr $DBCE
+        bcs iB9f3
+        lda #$08
+        sta $87,y
+        lda $4E,x
+        adc #$04
+        sta $54,y
+        lda $30,y
+        adc #$12
+        sta $30,y
+        lda #$00
+        sta $77,y
+        sta $0584,y
+        lda $051B,x
+        and #$07
+        sta $044C,y
+iB9f3:
+        rts
+; $B9F4:
+        lda $29
+        sbc #$20
+        sta $2A,x
+        ldy $5F
+        lda $072C
+        adc $BA17,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $BA19,y
+        sta $71,x
+        jsr $DAC7
+        sta $AF,x
+        jmp $DC91 ; $BA17 byte is also adc $BA17,y table byte 0
+        .byte $EF, $00, $F0, $10, $02, $FE, $30, $D0 ; $BA18-$BA1F overlap table (lda $BA19,y / adc $BA1C,y / cmp $BA1E,y)
+; $BA20:
+        lda $C9
+        and #$0C
+        beq iBa2e
+        lda $05C9
+        bne iBa53
+        jsr $B9F4
+iBa2e:
+        jsr $DA02
+        lda $AF,x
+        and #$01
+        tay
+        lda $057E,x
+        clc
+        adc $BA1C,y
+        sta $057E,x
+        cmp $BA1E,y
+        bne iBa47
+        inc $AF,x
+iBa47:
+        jsr $DEC8
+        jsr $DEB8
+        jsr $DE40
+        jmp $D6C1
+iBa53:
+        rts
+.incbin "build/rom.nes", $13A64, $5AC
 
