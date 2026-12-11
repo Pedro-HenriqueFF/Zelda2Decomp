@@ -2046,6 +2046,13 @@ impl Core {
     /// writes it after each upload), driver frame, `$03A4` upload.
     fn stage9_upload_frame(&mut self) {
         use crate::staging;
+        // $D250 NMI shadow hide (entries 1..63 Y := $F8) before the
+        // stage-9 builders; machine OAM mirrors the fill (diffs
+        // re-apply visible entries after builders each frame).
+        for i in (4..256).step_by(4) {
+            self.m.ram[0x200 + i] = 0xF8;
+            self.m.oam[i] = 0xF8;
+        }
         self.m.ram[0x3A3] = 0;
         let bank1: &[u8] = &self.prg[16384..32768];
         let _ = staging::stage9_frame(&mut self.m.ram, &mut self.m.sram, bank1);
