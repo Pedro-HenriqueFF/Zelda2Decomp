@@ -3491,5 +3491,85 @@ ja931:  rts
         .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $FD, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $FD
-.incbin "build/rom.nes", $16AF5, $151B
+; --- Hand asm: bank5 $AAE5 data records ($AAE5-$AB6C).
+; Records ; next $AB6D.
+        .byte $32, $4F, $6C, $89, $A6, $C3, $E0, $FD, $1A, $37, $54, $71, $8E, $AB, $C8, $A9
+        .byte $A9, $A9, $A9, $A9, $A9, $A9, $A9, $AA, $AA, $AA, $AA, $AA, $AA, $AA, $00, $00
+        .byte $00, $00, $00, $00, $00, $CC, $05, $05, $05, $05, $05, $05, $05, $CC, $03, $03
+        .byte $03, $03, $03, $03, $0B, $03, $AB, $AB, $AB, $AB, $AB, $AB, $AB, $AB, $4D, $70
+        .byte $93, $B6, $D9, $FC, $1F, $42, $65, $88, $AB, $CE, $F1, $F1, $F1, $F1, $4D, $70
+        .byte $93, $B6, $D9, $FC, $1F, $42, $65, $88, $AB, $CE, $F1, $F1, $B0, $B0, $B0, $B0
+        .byte $B0, $B0, $B1, $B1, $B1, $B1, $B1, $B1, $B1, $B1, $B1, $B1, $B0, $B0, $B0, $B0
+        .byte $B0, $B0, $B1, $B1, $B1, $B1, $B1, $B1, $B1, $B1, $69, $AF, $84, $AF, $AA, $AF
+        .byte $C6, $AF, $DB, $AF, $EF, $AF, $14, $B0
+; $AB6D delay/PPU-wait routine (fallthrough entry, unproven by xref);
+; $ABE5 $D385 dispatch routine with inline table at $ABEB, ends rts $AC06.
+; $AB6D:
+        ldy #$00
+jab6f:  nop
+        dey
+        bne jab6f
+jab73:  bit $2002
+        bvc jab73
+        ldy #$00
+jab7a:  dey
+        bne jab7a
+        ldy #$4A
+jab7f:  dey
+        bne jab7f
+        lda $FF
+        and #$FC
+        ora $36
+        sta $FF
+        sta $2000
+        lda $27
+        ldy $28
+        sta $2006
+        sty $2006
+        lda $2007
+        lda $2007
+        lda $2002
+        jsr $A795
+        lda $0726
+        bne jac06
+        lda $0504
+        bne jabf7
+        lda $3F
+        bne jabe5
+        lda $12
+        and #$03
+        bne jac06
+        inc $FC
+        lda $FC
+        cmp #$F0
+        bne jabcb
+        lda #$00
+        sta $FC
+        lda $0747
+        eor #$02
+        sta $0747
+jabcb:  lda $0761
+        bne jabe5
+        lda $31
+        bne jabdf
+        lda $FC
+        cmp #$60
+        bne jabdf
+        lda #$05
+        sta $0761
+jabdf:  lda $FC
+        and #$07
+        bne jac06
+jabe5:  lda $0761
+        jsr $D385
+; $ABEB-$ABF6 $D385 table:
+        .byte $31, $AC, $73, $AC, $A8, $AC, $FA, $AC, $7C, $AD, $15, $AE
+jabf7:  jsr $AC07
+        lda $33
+        beq jabe5
+        lda $0761
+        beq jac06
+        jmp $ABE5
+jac06:  rts
+.incbin "build/rom.nes", $16C17, $13F9
 
