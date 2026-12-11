@@ -190,6 +190,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$B24B` routines | $B24B routine + $B2F2-$B335 helpers + $B350 routine (HAND ASM, $B24B-$B3B8). Gate A PASS. |
 | bank3 `$B3B9` dispatcher | $B3B9 routine + $B3DD/$B3F3 tables + $B480 dispatcher (HAND ASM, $B3B9-$B4ED). Gate A PASS. |
 | bank3 `$B4EE` dispatch targets | $B4EE-$B5B9 targets + $B5C7 common tail (HAND ASM, $B4EE-$B624). Gate A PASS. |
+| bank3 `$B625` final code | Bit table + $B62D-$B7B2 routines; bank3 code complete (HAND ASM, $B625-$B802). Gate A PASS. |
 | bank4 `$8000` opening | Data + $80EE/$812F $D385 dispatchers + $816A routine (HAND ASM, $8000-$817A). Gate A PASS. |
 | bank4 `$817B` selector | $817B table + $8199 entries + $81F0 selector + $820E routine (HAND ASM, $817B-$823D). Gate A PASS. |
 | bank4 `$823E` clusters | $823E stubs + $8259/$8297/$82CF clusters (HAND ASM, $823E-$82E4). Gate A PASS. |
