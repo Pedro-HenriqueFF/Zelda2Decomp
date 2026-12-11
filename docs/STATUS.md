@@ -45,7 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG6 | 3964 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11911 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
-assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3, FS 1555L/11, NAME 1475L/8, TITLE 278L/3, OAM 20L/1)
+assets.rs scaffolding: 62877 lines, 24 statics (GAMEPLAY 58214L/2, SRAM 1621L/3, FS 1555L/11, NAME 1475L/8)
 <!-- END GENERATED COVERAGE -->
 
 
@@ -446,6 +446,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Input-trace goldens: `boot_zero` (180f) + `start_file_select` (360f, Start pulse @150) | done | `tests/goldens/*.txt` + `golden_boot.rs`; Start transition cross-checked vs FCEUX (NT/PAL converge, SRAM transient-only diff) |
 | Shared renderer moved to z2-core (z2-nes delegates); Mirroring/digest unified | done | single renderer implementation; z2-nes tests unchanged |
 | Vertical slice in z2-core: boot phases → title loop (split, attr animation) → file-select transition + cursor, golden-exact | done* | `core.rs`/`machine.rs`/`assets.rs` + port golden tests; *boot/transition are trace-timed phase tables (see Limitations) |
+| Q7 TITLE/OAM statics burn-down (boot f4/f8/f9) | done | `TITLE_NT_PAGE0`/`TITLE_NT_PAGE2`/`TITLE_NT_F8`/`OAM_STAGE1` statics deleted (298L): bank5 `$AF61` title stream (ptr `$A600[4]`, selected `$0725`=4 in `$A610` NMI tail, `$D2EC` engine) split f8 `$AF61-$AF74` / f9 `$AF75-$B22C` (`$FF` at `$B22C`); `$D24C` shadow-hide loop (`$F8` every 4th `$0200` byte, from `$A6A0` boot head) replaces OAM_STAGE1. Python sim of the stream byte-exact vs the deleted statics (final pages + f8 partial state); all 4 port goldens PASS |
 | Name-registration screen (formerly mislabelled new-game/overworld) | done* | golden + port state renamed `NameEntry`; *exit-to-gameplay condition not yet found (see Limitations) |
 | Gameplay entry + spawn overworld walk (letters→exit→load→walk) | done* | `gameplay_entry` golden (950f) + port Gameplay state; *load/walk via diff+scroll assets (see Limitations) |
 | Overworld beyond spawn: jump (fitted arc physics), attack, pause/unpause, walk-to-edge | done* | `overworld_walk` golden (1600f) + port Paused state + jump physics; *post-unpause rendering diverges vs FCEUX (see Limitations) |
@@ -552,8 +553,10 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
   load, cleared at stage-11 entry) — synthetic tests are the
   ceiling until a trace with live walk updates is recorded.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
-  (`assets.rs` provenance noted) reproducing write timing frame-exactly, not yet
-  ports of the original routines. Replace per-routine as asm/per-system units land;
+  (`assets.rs` provenance noted) reproducing write timing frame-exactly. The title
+  NT upload (bank5 `$AF61` stream via the ported `$D2EC` engine) and the `$D24C`
+  OAM shadow-hide are now routine ports; the remaining phases are not yet ports
+  of the original routines. Replace per-routine as asm/per-system units land;
   work-RAM is not part of the port observable digest until then.
 - **Town-entry golden (blocked on screen39 bird combat):** blind
   Right-hold transitions spawn(0)->screen39 at f1306 and stalls there.
@@ -601,7 +604,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
    - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; GAMEPLAY_DIFFS l.4918 + GAMEPLAY_SCROLL l.61188 dominate ~56K lines; replace per-system, GAMEPLAY statics first)
+   - Q7 [PORT] assets.rs scaffolding burn-down (62,877 lines tracked, 24 statics; GAMEPLAY_DIFFS l.4620 + GAMEPLAY_SCROLL l.60890 dominate ~56K lines; TITLE/OAM groups DONE 2026-12-11 via bank5 `$AF61` stream + `$D24C`; replace per-system, GAMEPLAY statics first)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state

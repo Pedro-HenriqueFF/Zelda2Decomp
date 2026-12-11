@@ -19,6 +19,12 @@ const SLOT_Y: [u8; 4] = [64, 88, 112, 144];
 const PALETTE_TITLE_PRG: usize = 0x16f40; // bank5 $AF40
 const PALETTE_FS_PRG: usize = 0x17bf8; // bank5 $BBF8
 const OAM_TITLE_PRG: usize = 0x167c1; // bank5 $A7C1
+const BANK5_PRG_OFFSET: usize = 0x14000; // bank5 $8000-$BFFF in raw PRG
+                                         // Title NT stream in bank5 (ptr $A600[4]=$AF61, selected by $0725=4 in
+                                         // the $A610 NMI tail, executed by the $D2EC engine; $FF ends at $B22C).
+const TITLE_STREAM_F8: u16 = 0xAF61;
+const TITLE_STREAM_F9: u16 = 0xAF75; // first block after the frame-8 partial upload
+const TITLE_STREAM_END: u16 = 0xB22D;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Screen {
@@ -120,10 +126,20 @@ impl Core {
         out
     }
 
-    fn upload_nt_page(&mut self, logical_base: u16, data: &[u8; 1024]) {
-        for (i, v) in data.iter().enumerate() {
-            self.m.vram_write(logical_base + i as u16, *v);
-        }
+    /// Run a bank5 ROM stream (`[hi,lo,ctrl,data...]` blocks, `$FF`-ended)
+    /// through the ported `$D2EC` engine (`Machine::upload_stream`).
+    /// Reads at or past `cpu_end` act as the `$FF` terminator.
+    fn upload_bank5_stream(&mut self, cpu_start: u16, cpu_end: u16) {
+        let len = usize::from(cpu_end.wrapping_sub(cpu_start));
+        let offset = BANK5_PRG_OFFSET + usize::from(cpu_start.wrapping_sub(0x8000));
+        let bytes = self.prg_slice(offset, len);
+        let read = |a: u16| {
+            bytes
+                .get(usize::from(a.wrapping_sub(cpu_start)))
+                .copied()
+                .unwrap_or(0xFF)
+        };
+        self.m.upload_stream(cpu_start, &read);
     }
 
     fn upload_palette(&mut self, prg_offset: usize) {
@@ -310,7 +326,12 @@ impl Core {
                 }
             }
             4 => {
-                self.set_shadow(&assets::OAM_STAGE1);
+                // $D24C shadow-hide (called from the $A6A0 boot head):
+                // $F8 at every 4th shadow byte, then OAM DMA.
+                for i in (0..256).step_by(4) {
+                    self.m.ram[0x200 + i] = 0xF8;
+                }
+                self.m.oam_dma(0x02);
             }
             7 => {
                 // Palette upload happens in vblank after visible lines:
@@ -318,13 +339,15 @@ impl Core {
                 self.upload_palette(PALETTE_TITLE_PRG);
             }
             8 => {
-                for (off, val) in assets::TITLE_NT_F8 {
-                    self.m.vram_write(0x2000 + off, *val);
-                }
+                // First title-stream blocks ($AF61-$AF74): inc32 $FD
+                // right-edge columns on both pages + the $0F..$17 row
+                // at $226B. The $AF75/$AF79 block entries carry
+                // trace_stream's pre-increment frame count; in port
+                // frame timing they land with the frame-9 remainder.
+                self.upload_bank5_stream(TITLE_STREAM_F8, TITLE_STREAM_F9);
             }
             9 => {
-                self.upload_nt_page(0x2000, &assets::TITLE_NT_PAGE0);
-                self.upload_nt_page(0x2800, &assets::TITLE_NT_PAGE2);
+                self.upload_bank5_stream(TITLE_STREAM_F9, TITLE_STREAM_END);
                 let shadow = self.prg_slice(OAM_TITLE_PRG, 256);
                 self.set_shadow(&shadow);
                 // Rendering enables in this frame's vblank (after visible
