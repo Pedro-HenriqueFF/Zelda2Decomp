@@ -1127,5 +1127,65 @@ j9254:
         .byte $A0, $A5, $96, $00, $00, $00, $00, $00, $00, $BF, $9E, $72, $A4
 ; $95AD shared rts (dispatch-word proven, bank1/3/4 precedent):
         rts
-.incbin "build/rom.nes", $155BE, $2A52
+; --- Hand asm: bank5 $95AE tables + $962C routines ($95AE-$9694).
+; $95AE-$962B tables ($962A bpl $961C overlap entry byte-encoded in table):
+        .byte $CE, $CE, $84, $3F, $53, $52, $3F, $3F, $00, $03, $00, $01, $01, $00, $01, $01
+        .byte $01, $00, $00, $00, $18, $9D, $FB, $9C, $06, $9D, $18, $9D, $FB, $9C, $FB, $9C
+        .byte $CE, $9C, $18, $9D, $AD, $95, $41, $43, $49, $4B, $41, $43, $45, $47, $4D, $43
+        .byte $51, $4B, $4D, $43, $4F, $47, $41, $43, $2D, $2F, $57, $59, $53, $55, $F5, $5B
+        .byte $35, $37, $E0, $E2, $E4, $E6, $E0, $E2, $EC, $EE, $E8, $EA, $E4, $E6, $E8, $EA
+        .byte $EC, $EE, $11, $13, $17, $19, $1D, $1F, $21, $23, $25, $27, $71, $73, $75, $77
+        .byte $3D, $3D, $F2, $F4, $F8, $FA, $07, $07, $09, $09, $05, $05, $0B, $0D, $61, $33
+        .byte $35, $37, $E8, $E8, $F8, $F8, $08, $FF, $FF, $FF, $FF, $00, $10, $F0
+; $962C (entry unproven: no jsr/jmp xref):
+        lda #$02
+        sta $02
+        lda $12
+        and #$03
+        sta $03
+        ldx #$5A
+        jmp $EF03
+; $963B:
+        lda $29
+        sbc #$30
+        sta $2A,x
+        ldy $5F
+        lda $072C
+        adc $965E,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $9660,y
+        sta $71,x
+        jsr $DAC7
+        sta $AF,x
+        jmp $DC91
+; $965F tables (adc $965E,y / lda $9660,y / adc $9663,y; $965E byte is jmp operand):
+        .byte $EF, $00, $E8, $18, $02, $FE
+; $9665 (cmp $9665,y table bytes are sec/iny here):
+        sec
+        iny
+        lda $C9
+        and #$0C
+        beq j9670
+        jsr $963B
+j9670:
+        jsr $DA02
+        lda $AF,x
+        and #$01
+        tay
+        lda $057E,x
+        clc
+        adc $9663,y
+        sta $057E,x
+        cmp $9665,y
+        bne j9689
+        inc $AF,x
+j9689:
+        jsr $DEC8
+        jsr $DEB8
+        jsr $DE40
+        jmp $D6C1
+.incbin "build/rom.nes", $156A5, $296B
 
