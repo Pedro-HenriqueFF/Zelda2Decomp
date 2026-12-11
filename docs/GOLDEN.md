@@ -1,4 +1,4 @@
-# Golden trace format (v1)
+# Golden trace format (v2)
 
 Deterministic comparison of simulation state per frame under a fixed
 joypad-per-frame input script. Zero tolerance: first differing frame is the bug report.
@@ -56,8 +56,12 @@ Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pu
   in hardware/model understanding), never a silent re-bless.
 - Recorded goldens are regression pins for our own emulator (content cross-checked
   vs FCEUX, including the Start-press transition: NT/PAL converge, SRAM differs only
-  in transient press frames), not yet Gate B evidence for the Rust *port* — that
-  begins when `z2-core` reproduces these digests (vertical-slice unit).
+  in transient press frames). Gate B evidence for the Rust *port*:
+  `z2-core/tests/golden_boot.rs` reproduces the fb + observable columns for
+  `boot_zero` / `start_file_select` / `name_registration` / `next_screen`
+  (traced scenarios only — see STATUS Gates/Limitations for coverage bounds);
+  `gameplay_entry` and `overworld_walk` remain z2-nes regression pins,
+  superseded in the port by `next_screen`.
   Cross-check vs FCEUX (`tools/oracle/run_cross_check.sh`) validates SRAM/nametable/
   palette exactly and framebuffers to 99.7% (split line only); boot phase differs
   by 2 frames between emulators (comparator auto-aligns lag −4..+4), RAM stack page

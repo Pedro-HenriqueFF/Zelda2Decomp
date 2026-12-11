@@ -36,7 +36,7 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `tools/splice_records.py <start_hex> <end_hex> <old_incbin_line> [tag] [bank]`  # .byte-row record slices from ROM
 - `tools/transplant_block.py <header_substr> <old_incbin_line> <resume_hex> <label_prefix> [OLD>NEW ...]`  # mirror-bank block transplant (bounded extraction)
 - `tools/mirror_diff.py [bankN]`                  # identical-range map vs reference bank (Phase 1)
-- Tiered verification: asm-only commits need Gate A + checker + `cargo test --workspace` + `next_screen` golden; clippy/fmt only when Rust changes; full golden set + FCEUX cross-check per bank/system milestone.
+- Tiered verification: asm-only commits need Gate A + checker (pre-commit hook enforces; workspace/golden runs are milestone cadence, not per-slice, since z2-core does not consume asm); Rust commits need fmt+clippy (when Rust changes) + workspace tests + affected goldens; full golden set + FCEUX cross-check per system milestone.
 - `tools/oracle/run_cross_check.sh [frames] [start_frame]`  # z2-nes vs FCEUX oracle (local `tools/fceux/`; see STATUS)
 - `cargo run -p z2-nes --example record_golden -- <out.txt> <frames> <pulse_at|-1> [len]`  # re-record goldens (needs STATUS root-cause note)
 - `cargo run -p z2-nes --example search_inputs -- <frames> [seed|""] [out]`  # reactive input search (env knobs in its docstring)
@@ -45,8 +45,13 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 ## Autonomous loop ("continue" = next unit in STATUS.md; don't ask per routine)
 1. Read this file + STATUS + git log/status; run baseline checks above.
 2. Pick the first unfinished queue item in STATUS.md Next units (one
-   routine/table/screen/mechanic, one session). Cadence: at least 1
-   PORT/TRACE/DEBT unit per 3 ASM units — do not default to next address.
+   routine/table/screen/mechanic, one session). Cadence (PORT phase, asm done):
+   alternate Q7 burn-down units with TRACE attempts (Q6/Q3) and fidelity
+   residuals. Orchestrator model (retained): persistent scout sessions are
+   read-only research / trace-search roles; the orchestrator is sole writer.
+   Scout handoffs are file-based: subagents write draft blocks to
+   `/tmp/opencode/<area>/blockNNN.<ext>` and return the path; the integrator
+   reads the file (never pastes from rendered message text).
 3. Hypothesize from leads → verify vs ROM bytes/bank mapping → implement smallest increment.
 4. Prove gate A (asm) and/or B (traces) for that unit; zero tolerance for diffs.
 5. Update STATUS.md + MAP.md in the SAME commit as the code (run

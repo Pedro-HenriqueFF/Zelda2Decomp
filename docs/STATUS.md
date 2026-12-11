@@ -19,7 +19,9 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
   the sprite-0 split line 143 (190px/frame), post-unpause rendering, and the
   f1447 transition phase lag (see Limitations). Mesen 2.1.1 `--testRunner`
   proved unreliable on this machine (crashes/hangs) — FCEUX is the oracle;
-  OAM has no FCEUX Lua readback (skipped).
+  OAM has no FCEUX Lua readback (skipped). z2-nes goldens are the primary
+  per-unit gate; FCEUX is a milestone cross-check (local binary required, see
+  docs/SETUP.md).
 
 ## Coverage
 
@@ -27,7 +29,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
 | PRG decompiled to hand-written asm | 131072 / 131072 bytes (100.00%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$BFFF; bank5 $8000-$BFFF; bank6 $8000-$BFFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~50638B, tables/pattern data ~44683B, `$FF` padding ~35751B — padding/data inflate the headline %; track code separately |
-| Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
+| Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (scanline PPU renderer; residuals in Limitations) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
 
@@ -594,9 +596,9 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
    cycle to $19=3 + Start exits name→SELECT (slot created); Start on created
    slot0 loads gameplay (stages $0736 17/20/9/10/11).
 5. **Asm replacement** — banks bank0, bank1, bank2, bank3, bank4, bank5, bank6, bank7 COMPLETE; in progress: none; no asm remaining between sessions; Gate A + `tools/check_asm_slice.py` guard any future asm touch.
-6. **Queue** (first unfinished = next unit; at least 1 PORT/TRACE/DEBT unit per 3 ASM units):
+6. **Queue** (first unfinished = next unit; PORT phase: alternate Q7 burn-down units with TRACE attempts (Q6/Q3) and fidelity residuals):
    - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization (needs passing screen39 bird encounter — see Limitations)
-   - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout pipeline retired
+   - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
    - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; GAMEPLAY_DIFFS l.4918 + GAMEPLAY_SCROLL l.61188 dominate ~56K lines; replace per-system, GAMEPLAY statics first)

@@ -1,7 +1,7 @@
 ; Zelda II (USA) — matching skeleton.
-; Untouched regions are .incbin'd from the local ROM copy (build/rom.nes,
-; gitignored) so the rebuild stays byte-identical while routines are
-; progressively replaced with real asm, one bank/routine at a time.
+; All PRG banks are hand-written asm; only the header and CHR are
+; .incbin'd from the local ROM copy (build/rom.nes, gitignored) so the
+; rebuild stays byte-identical.
 ; Offsets: header 16, then 8x16K PRG banks, then 128K CHR.
 
 .segment "HDR"
