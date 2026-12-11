@@ -1300,6 +1300,10 @@ impl Core {
     /// per-frame strip streams rel134-165 (`$9A04` stage 9).
     fn gameplay_load_builders(&mut self, rel: u64) {
         use crate::staging;
+        // Death->reload cycle: the rel1247-1290 load mirrors the
+        // rel846-889 screen39 load at +401 (traced stage sequence
+        // 06/12/14/15/09 identical, $0561=39 throughout).
+        let rel = if (1249..=1256).contains(&rel) { rel - 403 } else if (1258..=1291).contains(&rel) { rel - 402 } else { rel };
         // $C4CB record selection (bank7 $C4BD/$C4C3/$C4C7 tables ->
         // bank1 record windows); falls back to the embedded consts.
         let (bank7, bank1) = (&self.prg[7 * 16384..8 * 16384], &self.prg[16384..32768]);
@@ -1495,6 +1499,10 @@ impl Core {
                 self.m.ram[0x70] = 0;
                 self.m.ram[0x57D] = 0;
                 self.m.ram[0x479] = 0;
+                self.m.ram[0x14] = 0;
+                // Jump-physics ground reference reset (reload reuses
+                // this arm; first load y_q is already 176).
+                self.y_q = 176;
                 let _ = staging::build_screen_buffers_two_pass(
                     Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
                     s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
@@ -1734,6 +1742,11 @@ impl Core {
         }
         // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
         // placement $CC=112): walk_scroll early-outs all walk long.
+        // First screen39 walk only: $D1 2->0 at entry (traced f1351)
+        // makes walk_scroll early-out (scroll stays $0100). The
+        // death->reload second walk does NOT clear $D1 (probe: stays
+        // 2, scroll advances $072C 0->1->2 from f1758) — verified
+        // 2026-12-11 via port/ref RAM diff.
         if rel == 891 {
             self.m.ram[0xD1] = 0;
         }

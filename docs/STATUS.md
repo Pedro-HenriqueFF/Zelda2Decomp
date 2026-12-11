@@ -574,6 +574,14 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   walk_chain/render windows to rel1291-1530 alone diverges at frame 1752
   (second-walk entry) — reload builders/scroll-init/enemy-RAM reset for the
   rel989+ death→reload cycle must be wired first (mirrors rel846 load).
+  Reload builders then wired (rel1247-1291 normalized -403/-402 to the
+  rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
+  deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing
+  differs from first load) and walk extension diverges by f1904 (scroll
+  $FD/$72C drift +2 from enemy-interaction divergence: port enemy slots
+  never activate even on first walk — spawn-check $D6 match conditions
+  vs $0732/$0734 counters; diffs carry OAM). Builders retained (golden-
+  green, overlapping diffs), walk extension reverted.
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly. The title
   NT upload (bank5 `$AF61` stream via the ported `$D2EC` engine) and the `$D24C`
@@ -635,7 +643,7 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
 
 ## Next units (in order; "continue" = first unfinished)
 
-**NEXT:** GAMEPLAY windows expansion (ROADMAP Phase 3.4: extend computed windows beyond rel166-507/890-988 as traces land), alternating with Q6/Q3 trace attempts (screen39 bird stage-9/10 hypotheses) and Phase 2 fidelity units (post-unpause `$2005` first). ROADMAP Phases 0 + 3.1-3.3 complete 2026-12-11 — see `docs/ROADMAP.md`.
+**NEXT:** GAMEPLAY windows expansion (ROADMAP Phase 3.4): reload diff deletion needs partial-build pacing parity (builders wired rel1247-1291, diffs retained — first divergence f1707 without them); second-walk window extension blocked on enemy spawn activation parity (port slots never activate even on first walk — diffs carry OAM; scroll drift +2 by f1903 exposes it). Alternating with Q6 beam (hit-gradient/micro-BFS) and Phase 2 fidelity (post-unpause rendering phase). ROADMAP Phases 0 + 3.1-3.3 complete — see `docs/ROADMAP.md`.
 
 1. ~~**Independent-oracle cross-check**~~ — done (see Gates). Re-run after each emulation
    change: `tools/oracle/run_cross_check.sh [frames] [start_frame]`.
