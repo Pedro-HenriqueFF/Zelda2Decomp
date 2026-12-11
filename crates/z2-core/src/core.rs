@@ -106,6 +106,10 @@ enum Screen {
     Paused,
 }
 
+/// Buffered `$D2EC` upload state (stage-3 straddle resume):
+/// (write list, next index, addr hi, addr lo, ctrl).
+type Stage3Upload = (Vec<(u16, u8)>, usize, u8, u8, u8);
+
 pub struct Core {
     m: Machine,
     prg: Vec<u8>,
@@ -123,6 +127,7 @@ pub struct Core {
     created: bool,
     press3_frame: u64,
     diff_cursor: usize,
+    stage3_upload: Option<Stage3Upload>,
     a_taps: u8,
     pending_tap: u8,
     applied_taps: u8,
@@ -161,6 +166,7 @@ impl Core {
             created: false,
             press3_frame: 0,
             diff_cursor: 0,
+            stage3_upload: None,
             a_taps: 0,
             pending_tap: 0,
             applied_taps: 0,
@@ -1636,6 +1642,43 @@ impl Core {
                 // Stage-2 entry regs (bank0 $8149; block009 §1.3).
                 staging::stage2_entry(&mut self.m.ram);
             }
+            // Stage-3 $87F3 cycle1 (block009 §5 traced schedule;
+            // cycle budgets tuned per frame via probe end-states).
+            511 => {
+                staging::stage3_begin(&mut self.m.ram);
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 12);
+            }
+            512 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 23);
+            }
+            513 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 33);
+            }
+            514 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 44);
+            }
+            515 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 56);
+            }
+            516 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 67);
+            }
+            517 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 75);
+                self.stage3_tail_frame(5900);
+            }
+            518 => self.stage3_tail_frame(16200),
+            519 => self.stage3_tail_frame(14000),
+            520 => self.stage3_tail_frame(19380),
+            521 => self.stage3_tail_frame(16120),
+            522 => self.stage3_tail_frame(17000),
+            523 => self.stage3_tail_frame(14000),
+            524 => self.stage3_tail_frame(17380),
+            525 => self.stage3_tail_frame(16500),
+            526 => self.stage3_tail_frame(16000),
+            527 => self.stage3_tail_frame(18200),
+            528 => self.stage3_tail_frame(18200),
+            529 => self.stage3_tail_frame(18200),
             531..=843 => {
                 // Stage-5 $8558 head ($8726 OAM init template;
                 // watch evidence f991 bank0 $873B/$878E).
@@ -2110,6 +2153,135 @@ impl Core {
 
     /// One stage-9 frame: `$03A3` stream-length reset (NMI handler
     /// writes it after each upload), driver frame, `$03A4` upload.
+    /// Parse the $0302 stream buffer into a (addr,val) write list
+    /// mirroring `Machine::upload_stream` (single-block stage-3
+    /// streams; header regs applied at upload start).
+    fn stage3_parse_upload(page: &[u8; 256]) -> (Vec<(u16, u8)>, u8, u8, u8) {
+        let mut writes = Vec::new();
+        let (mut hi, mut lo, mut ctrl) = (0u8, 0u8, 0u8);
+        let mut ptr = 2usize;
+        loop {
+            let tag = page[ptr & 0xFF];
+            if tag == 0xFF || writes.len() > 200 {
+                break;
+            }
+            if tag == 0x4C {
+                ptr = u16::from_le_bytes([page[(ptr + 1) & 0xFF], page[(ptr + 2) & 0xFF]]) as usize;
+                continue;
+            }
+            hi = tag;
+            lo = page[(ptr + 1) & 0xFF];
+            ctrl = page[(ptr + 2) & 0xFF];
+            let count = ctrl & 0x3F;
+            let n = if count == 0 { 256 } else { usize::from(count) };
+            let inc: u16 = if ctrl & 0x80 != 0 { 32 } else { 1 };
+            let mut addr = ((u16::from(hi) << 8) | u16::from(lo)) & 0x3FFF;
+            let mut dp = ptr + 3;
+            if ctrl & 0x40 != 0 {
+                let v = page[dp & 0xFF];
+                for _ in 0..n {
+                    writes.push((addr, v));
+                    addr = (addr.wrapping_add(inc)) & 0x3FFF;
+                }
+                dp += 1;
+            } else {
+                for _ in 0..n {
+                    writes.push((addr, page[dp & 0xFF]));
+                    addr = (addr.wrapping_add(inc)) & 0x3FFF;
+                    dp += 1;
+                }
+            }
+            ptr = dp;
+        }
+        (writes, hi, lo, ctrl)
+    }
+
+    /// Continue a buffered `$D2EC` upload under budget (20cy per
+    /// NT byte from $D2EC loop counts; 40cy header at start).
+    /// Returns true when the upload completed (buffer reset).
+    fn stage3_upload_step(&mut self, budget: &mut usize) -> bool {
+        if self.stage3_upload.is_none() {
+            let mut page = [0u8; 256];
+            page.copy_from_slice(&self.m.ram[0x300..0x400]);
+            let (writes, hi, lo, ctrl) = Self::stage3_parse_upload(&page);
+            if writes.is_empty() {
+                self.m.ram[0x301] = 0;
+                self.m.ram[0x302] = 0xFF;
+                return true;
+            }
+            *budget = budget.saturating_sub(40);
+            let _ = self.m.read_status();
+            self.m.write_register(6, hi);
+            self.m.write_register(6, lo);
+            let base = (self.m.control & !0x04) | if ctrl & 0x80 != 0 { 0x04 } else { 0 };
+            self.m.write_register(0, base);
+            self.stage3_upload = Some((writes, 0, hi, lo, ctrl));
+        }
+        let Some((writes, idx, ..)) = self.stage3_upload.as_mut() else {
+            return true;
+        };
+        while *idx < writes.len() {
+            if *budget < 20 {
+                return false;
+            }
+            let (addr, val) = writes[*idx];
+            self.m.vram_write(addr, val);
+            *idx += 1;
+            *budget -= 20;
+        }
+        self.stage3_upload = None;
+        self.m.ram[0x301] = 0;
+        self.m.ram[0x302] = 0xFF;
+        true
+    }
+
+    /// `$87F3` tail frame (block009 §6.3): run `$88B3` substeps
+    /// under a per-frame cycle budget (45cy dispatch overhead per
+    /// fresh substep, 65cy advance; frame cuts resume
+    /// mid-substep; upload after each completed stream).
+    /// Budget exhaustion exactly at a completion defers that
+    /// upload to the next frame (buffered in ram $0302).
+    fn stage3_tail_frame(&mut self, frame_budget: usize) {
+        use crate::staging;
+        let mut budget = frame_budget;
+        if self.stage3_upload.is_some() && !self.stage3_upload_step(&mut budget) {
+            return;
+        }
+        for _ in 0..100 {
+            if budget == 0 {
+                break;
+            }
+            let fresh = self.m.ram[0x04] == 0;
+            if fresh {
+                self.m.ram[0x00] = self.m.ram[0x76];
+                self.m.ram[0x01] = self.m.ram[0x75];
+                budget = budget.saturating_sub(45);
+                if budget == 0 {
+                    break;
+                }
+            }
+            let (done, spent) = staging::stage3_substep(&mut self.m.ram, &self.m.sram, budget);
+            budget = budget.saturating_sub(spent);
+            if !done {
+                break;
+            }
+            if budget == 0 {
+                break;
+            }
+            if !self.stage3_upload_step(&mut budget) {
+                break;
+            }
+            if self.m.ram[0x7E] == 6 {
+                staging::stage3_iter_advance(&mut self.m.ram);
+                budget = budget.saturating_sub(65);
+                if self.m.ram[0x71] == 0 {
+                    staging::stage3_cleanup(&mut self.m.ram, &self.m.sram);
+                    break;
+                }
+            }
+        }
+    }
+
     fn stage9_upload_frame(&mut self) {
         use crate::staging;
         // $D250 NMI shadow hide (entries 1..63 Y := $F8) before the
