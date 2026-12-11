@@ -3288,14 +3288,29 @@ fn copy_8a57(ram: &mut [u8]) {
 /// copy via $8A57 (inc $7E), then 16 rows × 2 descriptors from
 /// $0470 via $87A3 quads (even/odd by $7E parity after copy).
 fn stream_8c57(ram: &mut [u8]) {
-    ram_set(ram, 0x302, ram_get(ram, 0x79));
-    ram_set(ram, 0x303, ram_get(ram, 0x7A) & 0xE0);
-    ram_set(ram, 0x304, 0x20);
-    ram_set(ram, 0x06, 0);
-    let v0 = ram_get(ram, 0x00).wrapping_add(0x10) & 0xF0;
-    ram_set(ram, 0x00, v0);
-    copy_8a57(ram);
+    let _ = stream_8c57_step(ram, usize::MAX);
+}
+
+/// Resumable `$8C57`: runs at most `max_rows` descriptor rows;
+/// header+segment copy run on first entry (flag $04), row cursor
+/// $00/$06 persist across calls. Returns true when complete
+/// (terminator + $79/$7A advance done, $04 cleared).
+pub fn stream_8c57_step(ram: &mut [u8], max_rows: usize) -> bool {
+    if ram_get(ram, 0x04) == 0 {
+        ram_set(ram, 0x302, ram_get(ram, 0x79));
+        ram_set(ram, 0x303, ram_get(ram, 0x7A) & 0xE0);
+        ram_set(ram, 0x304, 0x20);
+        ram_set(ram, 0x06, 0);
+        let v0 = ram_get(ram, 0x00).wrapping_add(0x10) & 0xF0;
+        ram_set(ram, 0x00, v0);
+        copy_8a57(ram);
+        ram_set(ram, 0x04, 1);
+    }
+    let mut rows = 0usize;
     loop {
+        if rows >= max_rows {
+            return false;
+        }
         let yv = ram_get(ram, 0x00);
         let tile = if yv >= 0x60 {
             0x0C
@@ -3319,10 +3334,12 @@ fn stream_8c57(ram: &mut [u8]) {
         }
         let nv = yv.wrapping_add(1);
         ram_set(ram, 0x00, nv);
+        rows += 1;
         if nv & 0x0F == 0 {
             break;
         }
     }
+    ram_set(ram, 0x04, 0);
     ram_set(ram, 0x325, 0xFF);
     let (a, c) = ram_get(ram, 0x7A).overflowing_add(0x20);
     ram_set(ram, 0x7A, a);
@@ -3332,18 +3349,33 @@ fn stream_8c57(ram: &mut [u8]) {
         ram_set(ram, 0x7A, a & 0x1F);
         ram_set(ram, 0x79, (n79 ^ 0x08) & 0xF8);
     }
+    true
 }
 
 /// `$8A79` stream build (idx5): 8 packed bytes from $0410/$0470
 /// via $87E3 2-bit packs, optional nibble swap.
 fn stream_8a79(ram: &mut [u8]) {
+    let _ = stream_8a79_step(ram, usize::MAX);
+}
+
+/// Resumable `$8A79`: at most `max_packs` packs per call; pack
+/// count $0E and started-flag $04 persist across calls.
+pub fn stream_8a79_step(ram: &mut [u8], max_packs: usize) -> bool {
     let t77 = ram_get(ram, 0x77);
-    ram_set(ram, 0x302, ((t77 & 0x10) >> 1) | 0x23);
-    ram_set(ram, 0x303, ((t77 & 0x0E) << 2) | 0xC0);
-    ram_set(ram, 0x304, 0x08);
-    let mut y = ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0;
-    ram_set(ram, 0x0E, 0);
+    if ram_get(ram, 0x04) == 0 {
+        ram_set(ram, 0x302, ((t77 & 0x10) >> 1) | 0x23);
+        ram_set(ram, 0x303, ((t77 & 0x0E) << 2) | 0xC0);
+        ram_set(ram, 0x304, 0x08);
+        ram_set(ram, 0x0E, 0);
+        ram_set(ram, 0x04, 1);
+    }
+    let seg = ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0;
+    let mut packs = 0usize;
     loop {
+        if packs >= max_packs {
+            return false;
+        }
+        let y = seg.wrapping_add(ram_get(ram, 0x0E).wrapping_mul(2));
         let cnt = ram_get(ram, 0x0E);
         let pack87 = |v: u8| T87A3.get(0x40 + usize::from(v)).copied().unwrap_or(0);
         let mut pack: u8 = 0;
@@ -3363,15 +3395,17 @@ fn stream_8a79(ram: &mut [u8]) {
             pack = acc;
         }
         ram_set(ram, 0x305 + u16::from(cnt), pack);
-        y = y.wrapping_add(2);
+        packs += 1;
         let nc = cnt.wrapping_add(1);
         ram_set(ram, 0x0E, nc);
         if nc >= 8 {
             break;
         }
     }
+    ram_set(ram, 0x04, 0);
     ram_set(ram, 0x30D, 0xFF);
     ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+    true
 }
 
 /// `$8A1A` gate (idx3): proceed copy+refill (inc $7E via fill) or
@@ -3405,6 +3439,29 @@ pub fn builder_88b3(ram: &mut [u8], sram: &[u8]) {
         4 => copy_8a57(ram),
         5 => stream_8a79(ram),
         _ => {}
+    }
+}
+
+/// One `$88B3` substep with a stream-row budget (stage-3 frame
+/// cuts resume mid-stream; non-stream substeps are atomic).
+/// Returns true when the substep completed.
+pub fn stage3_substep(ram: &mut [u8], sram: &[u8], budget: usize) -> bool {
+    match ram_get(ram, 0x7E) {
+        0 => {
+            fill_8bfe(ram, sram);
+            true
+        }
+        1 | 2 => stream_8c57_step(ram, budget),
+        3 => {
+            gate_8a1a(ram, sram);
+            true
+        }
+        4 => {
+            copy_8a57(ram);
+            true
+        }
+        5 => stream_8a79_step(ram, budget),
+        _ => true,
     }
 }
 
