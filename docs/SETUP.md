@@ -141,20 +141,45 @@ You are continuing the Zelda II decomp → native Rust port in this repo.
 First read AGENTS.md and docs/STATUS.md (queue + limitations), check
 `git log --oneline -5` and `git status`, then run the baseline:
 `python3 tools/check_asm_slice.py`, `make -C asm check`,
-`cargo test --workspace`. All must pass — the ROM must sit at the repo
-root (see docs/SETUP.md §2; SHA256 ad8c0fbc…680c) and a working ca65
-must be on PATH or in tools/cc65. If baseline fails on a missing ROM
-or toolchain, stop and report exactly what is missing instead of
-working around it. Then take the first unfinished queue item in
-STATUS.md "Next units" (skip items documented blocked, e.g. the
-screen39 bird encounter; Q4 bank3 asm is the standing next unit),
-execute exactly one smallest verified unit, prove it with Gate A
-(byte-identical rebuild) and/or golden traces (zero tolerance for
-diffs), update docs/STATUS.md + docs/MAP.md in the same commit (run
-tools/sync_status.py first), commit per verified unit, and end with:
-unit done, evidence (addrs/trace ids), coverage change, next unit.
-Never commit *.nes or ROM-derived dumps; never regenerate a golden
-without a STATUS root-cause note.
+`cargo test --workspace`, `cargo test -p z2-core --test golden_boot`.
+All must pass — the ROM sits at the repo root (SHA256 ad8c0fbc…680c)
+and ca65 must be on PATH. If baseline fails on a missing ROM or
+toolchain, stop and report exactly what is missing.
+
+State at handoff (2026-12-11): Gate A is DONE — all 8 PRG banks are
+hand-written asm (incbin 0, byte-identical rebuild; see STATUS
+coverage). Local main is a few docs/tools commits ahead of
+origin/main, pushed manually by the user: NEVER force-push; if an
+SSH push is blocked (passphrase agent), report back and stop.
+Next work is Gate B: first unfinished item in STATUS "Next units"
+— Q7 assets.rs burn-down first (TITLE/OAM statics via their
+generating routines), alternating with Q6/Q3 third-screen trace
+attempts and fidelity residuals. Q4/Q5 are done; Q3/Q6 remain
+blocked on the screen39 bird encounter (see STATUS Limitations).
+
+Workflow (orchestrator model, retained): you are the sole writer /
+integrator. Persistent scout subagents (resume by sessionID:
+bank4 ses_d9d9b22e2ffecuB0X6jyYTMXNq, bank5
+ses_d9d9b22e0ffetY1bz5ixya9CVy, freed ses_d9d9b22daffe2kGDej63vFqTCX,
+support ses_d9d96ea94ffebK9Bu3KVLh9ZRD) act as read-only research /
+trace-search roles. Handoffs are file-based: scouts write draft
+blocks to /tmp/opencode/<area>/blockNNN.<ext> and return the path;
+you read the file (never paste from rendered message text).
+
+Execute exactly one smallest verified unit, prove it per AGENTS.md
+tiered verification (Gate A for asm touches, goldens for port work;
+zero tolerance for diffs), update docs/STATUS.md + docs/MAP.md in the
+same commit (run tools/sync_status.py first), commit per verified
+unit, and end with: unit done, evidence (addrs/trace ids), coverage
+change, next unit. Never commit *.nes or ROM-derived dumps; never
+regenerate a golden without a STATUS root-cause note.
+
+Environment: WSL2 Ubuntu 22.04, repo in /home (native ext4).
+FCEUX oracle is SOURCE-BUILT in gitignored tools/fceux/ (the distro
+apt fceux 2.6.5 crashes at startup here — do not use /usr/games/fceux);
+tools/oracle/run_cross_check.sh works (SRAM/NT/PAL match; known
+residuals in STATUS). .gitattributes forces LF; edit files inside
+WSL, not from Windows apps over the \\wsl$ path.
 ```
 
 ## 7. Troubleshooting
