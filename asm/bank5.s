@@ -3064,5 +3064,131 @@ ja45d:
         sta $71,x
 ja46b:
         rts
-.incbin "build/rom.nes", $1647C, $1B94
+; --- Hand asm: bank5 $A46C overlap head + routines ($A46C-$A54E).
+; $A46C-$A471 overlap head/table (adc $A46C,x at $A49A; adc $A46F,x at $A491;
+; entries: $A46C bpl $A46E, $A46F brk / $A470 beq $A452 outward, byte-encoded in table):
+        .byte $10, $00, $EC, $00, $F0, $E0
+; $A472:
+        lda #$02
+        sta $02
+        ldx #$36
+        lda $AF
+        and #$18
+        bne ja480
+        inx
+        inx
+ja480:
+        jsr $F0D7
+        ldx #$00
+        lda $63
+        cmp #$06
+        bcc ja491
+        inx
+        cmp #$07
+        bne ja491
+        inx
+ja491:
+        lda $2A
+        clc
+        adc $A46F,x
+        sta $00
+        lda $CD
+        clc
+        adc $A46C,x
+        sta $01
+        lda $C9
+        asl a
+        asl a
+        and #$0F
+        sta $C9
+        lda #$03
+        sta $03
+        ldx #$3A
+        jsr $F0D7
+        lda #$43
+        sta $01FE,y
+        rts
+; $A4B8 table (lda $A4B8,y at $A4C9; lda $A4C0,y at $A4DC):
+        .byte $3F, $1C, $04, $0F, $30, $30, $30, $FF, $17, $27, $37, $37
+; $A4C4 (entry unproven: no jsr/jmp xref):
+        ldx $0301
+        ldy #$00
+ja4c9:
+        lda $A4B8,y
+        sta $0302,x
+        inx
+        iny
+        cpy #$08
+        bcc ja4c9
+        lda $12
+        lsr a
+        lsr a
+        and #$03
+        tay
+        lda $A4C0,y
+        sta $02FF,x
+        dex
+        stx $0301
+        ldx $10
+        rts
+; $A4E9:
+        sta $00
+        ldy #$00
+        lda $C2,x
+        clc
+ja4f1:
+        sbc $00
+        iny
+        bcs ja4f1
+        ldx #$1C
+        lda #$70
+        sta $00
+ja4fb:
+        lda #$70
+        dey
+        bmi ja502
+        lda #$6E
+ja502:
+        sta $02C1,x
+        lda #$01
+        sta $02C2,x
+        lda #$10
+        sta $02C3,x
+        lda $00
+        sta $02C0,x
+        adc #$F8
+        sta $00
+        dex
+        dex
+        dex
+        dex
+        bpl ja4fb
+        ldx $10
+        rts
+; $A521:
+        lda $C9
+        bne ja54e
+        jsr $E677
+        lda $A8,x
+        and #$20
+        beq ja54e
+        lda #$11
+        sta $AF,x
+        ldy #$01
+        sty $C2,x
+        lda $051B,x
+        bpl ja541
+        lda #$30
+        sta $C2,x
+        ldy #$19
+ja541:
+        sty $A1,x
+        lda #$08
+        sta $040E,x
+        lda $4E,x
+        adc #$03
+        sta $4E,x
+ja54e:
+        rts
+.incbin "build/rom.nes", $1655F, $1AB1
 

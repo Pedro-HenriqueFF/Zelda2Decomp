@@ -1,12 +1,12 @@
 # STATUS — work ledger
 
-Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$B04C; bank5 $8000-$A46B; bank6 $8000-$BFFF; bank7 $C000-$FFFF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$B04C; bank5 $8000-$A54E; bank6 $8000-$BFFF; bank7 $C000-$FFFF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$B04C; bank5 $8000-$A46B; bank6 $8000-$BFFF; bank7 $C000-$FFFF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$B04C; bank5 $8000-$A54E; bank6 $8000-$BFFF; bank7 $C000-$FFFF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 119983 / 131072 bytes (91.54%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$B04C; bank5 $8000-$A46B; bank6 $8000-$BFFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~43113B, tables/pattern data ~42026B, `$FF` padding ~34844B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 120210 / 131072 bytes (91.71%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$B04C; bank5 $8000-$A54E; bank6 $8000-$BFFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~43322B, tables/pattern data ~42043B, `$FF` padding ~34845B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -39,7 +39,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG2 | 3099 | 7028 | 6255 | 0 | complete |
 | PRG3 | 3844 | 7557 | 4981 | 0 | complete |
 | PRG4 | 3563 | 6047 | 2755 | 4019 | $8000-$B04C |
-| PRG5 | 4975 | 4090 | 259 | 7060 | $8000-$A46B |
+| PRG5 | 5184 | 4107 | 260 | 6833 | $8000-$A54E |
 | PRG6 | 3962 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11909 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
@@ -367,6 +367,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Asm: bank5 $A1CA routines + $A210 table (scout r33) ($A1CA-$A2A6) | done | Hand ca65 asm (221 bytes, subagent draft integrated by orchestrator): $A1CA routine (3 outward branches byte-encoded), $A210 table, $A234 routine to shared rts $A2A6. Labels j-prefixed. Incbin resumes $162B7/$1D59 at $A2A7. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $A2A7 routines (scout r34) ($A2A7-$A34E) | done | Hand ca65 asm (168 bytes, subagent draft integrated by orchestrator): $A2A7/$A2C4 routines, $A31D dedup scan (dispatch word $9463), $A33B routine (word $9489) to rts $A34E. Labels j-prefixed. Incbin resumes $1635F/$1CB1 at $A34F. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $A34F overlap table + routines (scout r36) ($A34F-$A46B) | done | Hand ca65 asm (285 bytes, subagent draft integrated by orchestrator): $A34F overlap table (proven reads lda $A351,x/$A34F,y; overlap branch entries documented), $A35E/$A3C2 routines to shared rts $A46B. Labels j-prefixed. Incbin resumes $1647C/$1B94 at $A46C. Gate A PASS (byte-identical, first try) + checker PASS |
+| Asm: bank5 $A46C overlap head + routines (scout r37) ($A46C-$A54E) | done | Hand ca65 asm (227 bytes, subagent draft integrated by orchestrator): $A46C overlap head/table (proven reads adc $A46F,x/adc $A46C,x), $A472/$A4C4 routines, $A4B8 table, $A4E9 OAM-writer (jsr-proven at $989B/$A3F7), $A521 routine (dispatch word $9497) to rts $A54E. Labels j-prefixed. Incbin resumes $1655F/$1AB1 at $A54F. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $9A85 overlap table + routines (scout r25) ($9A85-$9B39) | done | Hand ca65 asm (181 bytes, subagent draft integrated by orchestrator): 8B overlap table (four read bases $9A84-$9A8B), $9A8D/$9AF5/$9B07 routines to tail jmp $E2EF. Labels j-prefixed. Incbin resumes $15B4A/$24C6 at $9B3A. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $9B3A routines (scout r26) ($9B3A-$9BD1) | done | Hand ca65 asm (152 bytes, subagent draft integrated by orchestrator): $9B3A/$9B52/$9B74/$9B91/$9BA8/$9BC8 routines (entries unproven, flagged; one outward bcc byte-encoded to $9C45) to rts $9BD1. Labels j-prefixed. Incbin resumes $15BE2/$242E at $9BD2. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $9BD2 routines (scout r27) ($9BD2-$9CFA) | done | Hand ca65 asm (297 bytes, subagent draft integrated by orchestrator): $9BD2/$9BE1/$9C69/$9CC9 routines (entries unproven, flagged), $9C45 shared tail, $9C99 sprite routine (jmp ($0E) exit; $9C96 overlap table flagged) to shared rts $9CFA. Labels j-prefixed. Incbin resumes $15D0B/$2305 at $9CFB. Gate A PASS (byte-identical, first try) + checker PASS |
@@ -553,7 +554,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
    - Q4 [ASM] bank scouts (persistent sessions): banks 3/6/7 COMPLETE; bank4 $A0FE records next, bank5 $9BD2 routines next; freed scouts on support maps (bank4 $A300 mapped, bank5 $A300 mapped); orchestrator integrates per slice
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; replace per-system, GAMEPLAY statics first)
+   - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; GAMEPLAY_DIFFS l.4918 + GAMEPLAY_SCROLL l.61188 dominate ~56K lines; replace per-system, GAMEPLAY statics first)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state
