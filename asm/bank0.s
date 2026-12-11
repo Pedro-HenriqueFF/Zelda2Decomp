@@ -3474,7 +3474,8 @@ b9d69:
         sty $2005
         lda $0524
         jsr $D385
-; DEBT: $9D7B-$9D90 interleaved fragment kept as data pending entry analysis
+; $9D7B-$9D90 $D385 dispatch table (11 words $A199/$A347/$9FCE/$A26B/$A2F8/$9E7A/$A68B/
+; $A0F1/$A26B/$A3D7/$A338; jsr $D385 at $9D78 with A=$0524, never returns here):
         .byte $99, $A1, $47, $A3, $CE, $9F, $6B, $A2, $F8, $A2, $7A, $9E, $8B, $A6, $F1, $A0
         .byte $6B, $A2, $D7, $A3, $38, $A3
 ; $9D91:
