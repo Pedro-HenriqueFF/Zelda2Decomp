@@ -361,7 +361,11 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         seen_hp: bool,
     }
     let score = |r: &Runner| -> i64 {
+        // Progress-first (2026-12-11: proximity scoring trapped the
+        // beam at the bird through f4200): rightward scroll $072C is
+        // the progress signal; enemy proximity only breaks ties.
         let cc = i64::from(r.bus.ram_byte(0xCC));
+        let scroll = i64::from(r.bus.ram_byte(0x72C)) + 256 * i64::from(r.bus.ram_byte(0x72A));
         let mut best = 255i64;
         let mut any_enemy = false;
         for s in 0..6u16 {
@@ -371,11 +375,8 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                 best = best.min(i64::from(d));
             }
         }
-        // Bonus for clearing all active enemies; proximity to the
-        // nearest enemy (sword range) and rightward progress next.
-        // ($70 is a walk timer, not HP — not scored.)
         let clear_bonus = if any_enemy { 0 } else { 100_000 };
-        clear_bonus - best * 10 + cc
+        clear_bonus + scroll * 10 + cc - best
     };
     let town = |r: &Runner| r.bus.ram_byte(0x706) == 1 || r.bus.ram_byte(0x707) != 0;
     let write_script = |acts: &[u8]| -> Result<(), String> {
@@ -423,16 +424,24 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                 // zero-crossing after $70 was seen nonzero (node.seen_hp).
                 let mut dead = false;
                 let mut seen_hp = node.seen_hp;
+                let mut prev_stage = node.runner.bus.ram_byte(0x736);
                 for _ in 0..this_seg {
                     nr.run_frames(&[a], 500_000).map_err(|e| e.to_string())?;
                     let hp0 = nr.bus.ram_byte(0x70) == 0;
-                    if hp0 && nr.bus.ram_byte(0x736) == 5 && seen_hp {
+                    let stage_now = nr.bus.ram_byte(0x736);
+                    // Death: $70 zero-crossing in stage 5 after seen
+                    // nonzero, OR encounter re-init (stage 01 entry
+                    // after leaving it — the respawn signature).
+                    if (hp0 && stage_now == 5 && seen_hp)
+                        || (stage_now == 1 && prev_stage != 1 && frame > start)
+                    {
                         dead = true;
                         break;
                     }
                     if !hp0 {
                         seen_hp = true;
                     }
+                    prev_stage = stage_now;
                 }
                 let mut acts = node.acts.clone();
                 acts.push(a);
