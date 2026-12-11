@@ -511,7 +511,15 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
 - **Post-unpause rendering diverges vs FCEUX:** after unpause z2-nes keeps
   pause-style single-segment rendering (static scroll) while FCEUX resumes
   segmented gameplay rendering (FB diff ~30k px at steady frames; NT exact).
-  Port matches z2-nes goldens; investigate $2005 handling in exit wipe next.
+  Port matches z2-nes goldens. Root-cause progress 2026-12-11 (probe +
+  pc_watch on overworld_walk script): unpause wipe stalls at `$0524=2`,
+  `$0736=5`, `$0738=0` forever; main thread spins in bank7 `$C010` boot_loop
+  waiting `$0736∈{$08,$14}` (2160 hits/frame) with pause regs persisting
+  (`ctrl=$B2 mask=$18`, t=$0808 single-segment vs pre-pause split
+  `$30/$1E`). Stage-advance mapping queued to scout (block004: `$C2CA/$C38D/
+  $C3B5/$9DCD` sequence + the exact poll z2-nes misses — sprite0-hit/vblank
+  timing suspect). Fix will need an `overworld_walk` golden re-record with
+  root-cause note.
 - **Screen staging partially ported:** `$C755`+`$C89D` interpreters are
   ported and byte-validated for the spawn record (`$0707`=0; record is
   bank1 `$8CB5` per live trace). Stream builders traced: `$D082`
@@ -560,6 +568,12 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   types 13/33/34 never update in golden traces (frozen in
   load, cleared at stage-11 entry) — synthetic tests are the
   ceiling until a trace with live walk updates is recorded.
+  Second-walk window extension tested 2026-12-11 (reverted): `next_screen`
+  cycles death→reload on screen39 (walk entries byte-identical:
+  `$072A=01 $072C=00 $FD/$FC=0 $CC 00→$70` at f1351 and f1753), but extending
+  walk_chain/render windows to rel1291-1530 alone diverges at frame 1752
+  (second-walk entry) — reload builders/scroll-init/enemy-RAM reset for the
+  rel989+ death→reload cycle must be wired first (mirrors rel846 load).
 - **Slice scaffolding:** boot/transition in `z2-core` are trace-timed phase tables
   (`assets.rs` provenance noted) reproducing write timing frame-exactly. The title
   NT upload (bank5 `$AF61` stream via the ported `$D2EC` engine) and the `$D24C`
