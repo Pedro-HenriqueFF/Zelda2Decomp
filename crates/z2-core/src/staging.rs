@@ -2419,6 +2419,54 @@ pub fn c4cb_clear_spawn_marks(ram: &mut [u8], sram: &mut [u8]) {
     }
 }
 
+/// Bank0 `$8CE1` stage-10 entry (rel1292, traced): OAM0 shadow :=
+/// $0E $C5 $21 $6A (ROM $8CDD bytes), $0768=6, $076F=0, zero
+/// $0300/$0400 pages, $0728=$074B=0, $0302=$0363=$03A4=$FF,
+/// scroll regs from $69xx[$075C] SRAM tables, $0740=0, $99D4
+/// tail, $051A=$A5, $0727+=1, $EB=$075F, $075F=0, $0726=0,
+/// $0736+=1. (OAM0 machine copy handled by caller.)
+pub fn stage10_8ce1(ram: &mut [u8], sram: &[u8]) {
+    for (i, v) in [0x0Eu8, 0xC5, 0x21, 0x6A].iter().enumerate() {
+        ram_set(ram, 0x200 + i as u16, *v);
+    }
+    ram_set(ram, 0x768, 6);
+    ram_set(ram, 0x76F, 0);
+    for i in 0..256usize {
+        ram_set(ram, 0x300 + i as u16, 0);
+        ram_set(ram, 0x400 + i as u16, 0);
+    }
+    ram_set(ram, 0x728, 0);
+    ram_set(ram, 0x74B, 0);
+    ram_set(ram, 0x302, 0xFF);
+    ram_set(ram, 0x363, 0xFF);
+    ram_set(ram, 0x3A4, 0xFF);
+    let y = usize::from(ram_get(ram, 0x75C));
+    let g = |off: usize| sram.get(off + y).copied().unwrap_or(0);
+    ram_set(ram, 0x732, g(0x989));
+    ram_set(ram, 0x733, g(0x990));
+    ram_set(ram, 0x734, g(0x997));
+    ram_set(ram, 0x735, g(0x99E));
+    let f = g(0x9BA);
+    ram_set(ram, 0x71F, f);
+    ram_set(ram, 0x720, f);
+    let a5 = g(0x9A5);
+    ram_set(ram, 0x72A, a5);
+    ram_set(ram, 0x746, a5 & 1);
+    ram_set(ram, 0xFD, g(0x9B3));
+    let ac = g(0x9AC);
+    ram_set(ram, 0x72C, ac);
+    ram_set(ram, 0x721, ac & 0x10);
+    ram_set(ram, 0x740, 0);
+    scroll_tail_99d4(ram);
+    ram_set(ram, 0x51A, 0xA5);
+    ram_set(ram, 0x727, ram_get(ram, 0x727).wrapping_add(1));
+    let eb = ram_get(ram, 0x75F);
+    ram_set(ram, 0xEB, eb);
+    ram_set(ram, 0x75F, 0);
+    ram_set(ram, 0x726, 0);
+    ram_set(ram, 0x736, ram_get(ram, 0x736).wrapping_add(1));
+}
+
 /// Bank7 `$D280` RAM wipe (death->reload load, traced ref f1708 =
 /// port rel1248): zero pages $0700/$0600/$0500/$0400/$0300, then
 /// $00-$DF, then $0302=$0363=$FF (x=$FF store after the $00-$DF

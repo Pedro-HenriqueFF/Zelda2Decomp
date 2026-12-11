@@ -1847,6 +1847,15 @@ impl Core {
                     1,
                 );
             }
+            1292 => {
+                // Stage-10 entry $8CE1 (block006 §1): OAM0 + scroll
+                // reg reload from $69xx tables.
+                staging::stage10_8ce1(&mut self.m.ram, &self.m.sram);
+                self.m.oam[0] = 0x0E;
+                self.m.oam[1] = 0xC5;
+                self.m.oam[2] = 0x21;
+                self.m.oam[3] = 0x6A;
+            }
             1257 => {
                 // Stage-9 substep1 $D269/$D266 tail (block006 §1):
                 // NT clear hi=$20 ($F4 x960 + $00 x64 at $2000),

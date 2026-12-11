@@ -45,7 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG6 | 3964 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11911 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
-assets.rs scaffolding: 52456 lines, 2 statics (GAMEPLAY 52444L/2)
+assets.rs scaffolding: 52452 lines, 2 statics (GAMEPLAY 52440L/2)
 <!-- END GENERATED COVERAGE -->
 
 
@@ -675,7 +675,7 @@ assets.rs scaffolding: 52456 lines, 2 statics (GAMEPLAY 52444L/2)
   landed 2026-12-11: rel1256 hi=$24 + rel1257 hi=$20 $D2BE fills
   (+$FC/$FD/$0746=0 tail), misplaced 852/853 buffer chunks
   suppressed on reload (stage21/NTClear frames); 3670 diffs
-  deleted (assets 56131->52461 lines).
+  deleted (assets 56131->52452 lines).
   Rel1247 slice pinned (watch_sram f1707): SRAM $6A7D from bank7
   `$CC35` ($CC0F link routine, $74->$6A3F,y; port never sets
   $73/$74 spawn-Y from $CCAF/$6A00 tables); OAM hides are the NMI
@@ -774,7 +774,7 @@ assets.rs scaffolding: 52456 lines, 2 statics (GAMEPLAY 52444L/2)
    - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (52,456 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.50515 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
+   - Q7 [PORT] assets.rs scaffolding burn-down (52,452 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.50511 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state
