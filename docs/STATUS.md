@@ -591,6 +591,17 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   diverges by f1904 (scroll $FD/$72C drift +2 after enemy contact at
   f1901: ref $70 knockback 18→0D + $29 bounce, port no contact). Slot
   assignment/order parity is the remaining blocker.
+  Update: $D625 scan corrected (buf bits are in the TYPE byte, stride 2 —
+  spawn_probe activation logs + ROM table parse); $C9A5 gate opened by
+  porting the $B911 load-file setup at gameplay entry (fills RAM $0600
+  gate page from $BB15 stream; $0561 set at load inits). Slots/types now
+  match reference at f1326/f1350 exactly and type13s stay idle during
+  walk ($C9=$FF at walk entry + NMI-tail $051A LFSR counters ported;
+  LFSR re-seed timing at transitions ($8CDD via $C643) still differs —
+  battle-frame parity only). Remaining: child-spawn slot choice
+  ($9B31 free-slot scan: port slot2 vs ref slot1 at f1400) and off-screen
+  release ($DE3D conditions; port slots3-5 persist at f1400, ref
+  released).
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing

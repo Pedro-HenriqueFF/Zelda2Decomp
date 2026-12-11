@@ -26,7 +26,10 @@ fn load_rom() -> Result<(Vec<u8>, Vec<u8>), String> {
 fn main() -> Result<(), String> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let frames: usize = args.first().and_then(|s| s.parse().ok()).unwrap_or(180);
-    let out = args.get(1).cloned().unwrap_or_else(|| "ram.bin".to_string());
+    let out = args
+        .get(1)
+        .cloned()
+        .unwrap_or_else(|| "ram.bin".to_string());
     let spec = args.get(2).cloned().unwrap_or_default();
     let mut changes: Vec<(usize, u8)> = Vec::new();
     for part in spec.split(',') {

@@ -323,7 +323,10 @@ fn main() -> Result<(), String> {
 /// the best full script to out_path in record_golden format.
 fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), String> {
     let env_u64 = |k: &str, d: u64| {
-        std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d)
+        std::env::var(k)
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(d)
     };
     let start = env_u64("SEARCH_BEAM_START", 1449);
     let seg = env_u64("SEARCH_BEAM_SEG", 12) as usize;
@@ -381,7 +384,8 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         for s in 0..6u16 {
             if r.bus.ram_byte(0xB6 + s) > 0 {
                 any_enemy = true;
-                let d = (i16::from(r.bus.ram_byte(0x2A + s)) - i16::from(r.bus.ram_byte(0xCC))).abs();
+                let d =
+                    (i16::from(r.bus.ram_byte(0x2A + s)) - i16::from(r.bus.ram_byte(0xCC))).abs();
                 best = best.min(i64::from(d));
             }
         }
@@ -499,7 +503,11 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                 let mut acts = node.acts.clone();
                 acts.push(a);
                 if town(&nr) {
-                    eprintln!("beam: TOWN CANDIDATE at f{} (score {})", frame + this_seg as u64, score(&nr, kill_score, dmg));
+                    eprintln!(
+                        "beam: TOWN CANDIDATE at f{} (score {})",
+                        frame + this_seg as u64,
+                        score(&nr, kill_score, dmg)
+                    );
                     write_script(&acts)?;
                     return Ok(());
                 }

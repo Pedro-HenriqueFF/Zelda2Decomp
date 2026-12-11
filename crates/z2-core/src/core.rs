@@ -450,11 +450,23 @@ impl Core {
             }
         };
         let hdr_src: Vec<u8> = (0..50)
-            .map(|k| self.m.sram.get(usize::from(hd - 0x6000) + k).copied().unwrap_or(0))
+            .map(|k| {
+                self.m
+                    .sram
+                    .get(usize::from(hd - 0x6000) + k)
+                    .copied()
+                    .unwrap_or(0)
+            })
             .collect();
         copy_to_ram(self, &hdr_src, 0x777);
         let str_src: Vec<u8> = (0..224)
-            .map(|k| self.m.sram.get(usize::from(sd - 0x6000) + k).copied().unwrap_or(0))
+            .map(|k| {
+                self.m
+                    .sram
+                    .get(usize::from(sd - 0x6000) + k)
+                    .copied()
+                    .unwrap_or(0)
+            })
             .collect();
         copy_to_ram(self, &str_src, 0x600);
         let tmpl = self.prg_slice(
@@ -473,6 +485,47 @@ impl Core {
             self.m.ram[usize::from(a)] = 0;
         }
         self.m.ram[0x76C] = self.m.ram[0x76C].wrapping_add(1);
+    }
+
+    /// NMI tail counters (bank7 $C07B `nmi_c169` path): $0500 timer
+    /// (reload $14 + wide dec loop on underflow), $0501-$0518 slot
+    /// timers decrement, $0012 frame counter inc, and the $051A
+    /// 9-byte LFSR (`ror` chain, carry seeded from $051A/$051B bit1
+    /// xor). Gated exactly as asm: runs unless ($074C==1) or
+    /// ($074C==0 && $0524!=0) or ($074C>=2 && 3<=$0524<7).
+    fn nmi_tail_counters(&mut self) {
+        let g74c = self.m.ram[0x74C];
+        let c524 = self.m.ram[0x524];
+        let run = if g74c == 0 {
+            c524 == 0
+        } else if g74c < 2 {
+            false
+        } else {
+            !(3..7).contains(&c524)
+        };
+        if !run {
+            return;
+        }
+        self.m.ram[0x500] = self.m.ram[0x500].wrapping_sub(1);
+        let top: usize = if self.m.ram[0x500] & 0x80 != 0 {
+            self.m.ram[0x500] = 0x14;
+            0x18
+        } else {
+            0x0C
+        };
+        for x in (0..=top).rev() {
+            let a = 0x501 + x;
+            if self.m.ram[a] != 0 {
+                self.m.ram[a] -= 1;
+            }
+        }
+        self.m.ram[0x12] = self.m.ram[0x12].wrapping_add(1);
+        let mut carry = ((self.m.ram[0x51A] & 2) ^ (self.m.ram[0x51B] & 2)) != 0;
+        for x in 0..9usize {
+            let b = self.m.ram[0x51A + x];
+            self.m.ram[0x51A + x] = (b >> 1) | if carry { 0x80 } else { 0 };
+            carry = b & 1 != 0;
+        }
     }
 
     fn fs_marker(&mut self, slot: usize, val: u8) {
@@ -1284,6 +1337,11 @@ impl Core {
             }
             Screen::Gameplay => {
                 let rel = self.frame - self.press3_frame;
+                // Bank7 NMI main ($0100=$C0) only from walk entry;
+                // load stages use the $A610 tail (no LFSR evolution).
+                if rel >= 166 {
+                    self.nmi_tail_counters();
+                }
                 self.render_gameplay(rel, false);
                 self.gameplay_load_builders(rel);
                 if (166..=507).contains(&rel) || (890..=988).contains(&rel) {
@@ -1301,6 +1359,7 @@ impl Core {
                 }
             }
             Screen::Paused => {
+                self.nmi_tail_counters();
                 let rel = self.frame - self.press3_frame;
                 // Resume segmented gameplay rendering after the wipe once
                 // scroll actually moves again (series t changes); in the
@@ -1349,7 +1408,13 @@ impl Core {
         // Death->reload cycle: the rel1247-1290 load mirrors the
         // rel846-889 screen39 load at +401 (traced stage sequence
         // 06/12/14/15/09 identical, $0561=39 throughout).
-        let rel = if (1249..=1256).contains(&rel) { rel - 403 } else if (1258..=1291).contains(&rel) { rel - 402 } else { rel };
+        let rel = if (1249..=1256).contains(&rel) {
+            rel - 403
+        } else if (1258..=1291).contains(&rel) {
+            rel - 402
+        } else {
+            rel
+        };
         // $C4CB record selection (bank7 $C4BD/$C4C3/$C4C7 tables ->
         // bank1 record windows); falls back to the embedded consts.
         let (bank7, bank1) = (&self.prg[7 * 16384..8 * 16384], &self.prg[16384..32768]);
@@ -1465,6 +1530,8 @@ impl Core {
                 // $D1 from $C89D entry (($D4),1&$60)>>5 = 2 for spawn.
                 self.m.ram[0xD1] =
                     (spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD)[1] & 0x60) >> 5;
+                // $8CDD load tail: LFSR seed $051A=$A5 (NMI ror chain).
+                self.m.ram[0x51A] = 0xA5;
                 self.m.ram[0x5F] = 2;
                 self.m.ram[0x3D6] = 0;
                 self.m.ram[0x4D] = 112;
@@ -1551,6 +1618,7 @@ impl Core {
                 self.m.ram[0x17] = 1;
                 self.m.ram[0xD1] =
                     (s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN)[1] & 0x60) >> 5;
+                self.m.ram[0x51A] = 0xA5;
                 self.m.ram[0x5F] = 2;
                 self.m.ram[0x3D6] = 0;
                 self.m.ram[0x4D] = 112;
@@ -1801,6 +1869,11 @@ impl Core {
             self.m.ram[0x72A] = 1;
             self.m.ram[0x3D6] = 0;
             self.m.ram[0x3E6] = 0;
+            // $C8/$C9 pair at walk entry (probe: $C8 $F0->00, $C9
+            // 00->FF at f627/f1351): $C9=$FF holds the $D6DF type13
+            // hop gate idle for the whole walk.
+            self.m.ram[0xC8] = 0;
+            self.m.ram[0xC9] = 0xFF;
         }
         // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
         // placement $CC=112): walk_scroll early-outs all walk long.

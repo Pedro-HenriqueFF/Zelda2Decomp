@@ -75,7 +75,9 @@ fn main() -> Result<(), String> {
                     r.bus.ram_byte(0x734),
                     r.bus.ram_byte(0x733),
                     r.bus.ram_byte(0x735),
-                    (0..6u16).map(|s| r.bus.ram_byte(0xB6 + s)).collect::<Vec<_>>()
+                    (0..6u16)
+                        .map(|s| r.bus.ram_byte(0xB6 + s))
+                        .collect::<Vec<_>>()
                 );
             }
             prev_pc = pc;
