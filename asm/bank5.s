@@ -3571,5 +3571,161 @@ jabf7:  jsr $AC07
         beq jac06
         jmp $ABE5
 jac06:  rts
-.incbin "build/rom.nes", $16C17, $13F9
+; --- Hand asm: bank5 $AC07 routines + $AC11 data ($AC07-$AD5D).
+; $AC07 entry (jsr $AC07 from $ABF7 + $AE1F beyond);
+; $AC11-$AC30 data (32B, read by lda $AC11,y copy loop at $AC5E);
+; $AC31 entry unproven (fallthrough after data, no xref - decoded as reached);
+; $ACFA entry (jsr $ACFA from $AF02 beyond). Ends rts $AD5D, next $AD5E.
+; $AC07:
+        lda $12
+        and #$03
+        bne jac10
+        dec $0504
+jac10:  rts
+; --- Hand asm: bank5 $AC11 data records ($AC11-$AC30).
+; Records ; next $AC31.
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $FD
+; $AC31:
+        lda $FC
+        and #$0F
+        beq jac3d
+        lda #$03
+        sta $0761
+        rts
+jac3d:  lda $2B
+        sta $0302
+        lda $2C
+        sta $0303
+        jsr $AEC1
+        lda $2B
+        sta $0325
+        lda $2C
+        sta $0326
+        lda #$20
+        sta $0304
+        sta $0327
+        ldy #$1F
+jac5e:  lda $AC11,y
+        sta $0305,y
+        sta $0328,y
+        dey
+        bpl jac5e
+        lda #$FF
+        sta $0348
+        inc $0761
+        rts
+        ldx $33
+        lda $AAE5,x
+        sta $00
+        lda $AAF4,x
+        sta $01
+        ldy #$1D
+        lda $2B
+        sta $0302
+        lda $2C
+        clc
+        adc #$03
+        sta $0303
+        sty $0304
+        lda #$FF
+        sta $0305,y
+        dey
+jac97:  lda ($00),y
+        sta $0305,y
+        dey
+        bpl jac97
+        jsr $AEC1
+        inc $33
+        inc $0761
+        rts
+        lda $33
+        and #$01
+        beq jacf6
+        lda $33
+        cmp #$0F
+        bne jacb8
+        lda #$00
+        sta $33
+jacb8:  ldx $32
+        lda $AB13,x
+        sta $02
+        lda $AB1B,x
+        sta $03
+        ldy #$08
+        lda $2D
+        sta $0302
+        lda $2E
+        sta $0303
+        sty $0304
+        lda #$FF
+        sta $0305,y
+        dey
+jacd9:  lda ($02),y
+        sta $0305,y
+        dey
+        bpl jacd9
+        lda $2E
+        clc
+        adc #$08
+        sta $2E
+        bne jacee
+        lda #$C0
+        sta $2E
+jacee:  inc $32
+        lda $32
+        and #$07
+        sta $32
+jacf6:  inc $0761
+        rts
+; $ACFA:
+        ldx $31
+        lda $AB23,x
+        sta $00
+        lda $AB41,x
+        sta $01
+        ldy #$20
+        lda $29
+        sta $0302
+        lda $2A
+        sta $0303
+        sty $0304
+        lda #$FF
+        sta $0305,y
+        dey
+jad1b:  lda ($00),y
+        sta $0305,y
+        dey
+        bpl jad1b
+        lda $2A
+        clc
+        adc #$20
+        sta $2A
+        lda $29
+        adc #$00
+        sta $29
+        inc $31
+        lda $31
+        cmp #$10
+        beq jad40
+        cmp #$1E
+        .byte $D0, $22              ; bne $AD5E
+        lda #$00
+        sta $31
+jad40:  lda $2A
+        cmp #$C0
+        bne jad5a
+        lda $29
+        and #$23
+        cmp #$23
+        bne jad5a
+        lda #$00
+        sta $2A
+        lda $29
+        and #$28
+        eor #$08
+        sta $29
+jad5a:  inc $0761
+        rts
+.incbin "build/rom.nes", $16D6E, $12A2
 
