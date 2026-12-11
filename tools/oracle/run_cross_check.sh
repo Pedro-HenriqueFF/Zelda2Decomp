@@ -21,12 +21,17 @@ export ORACLE_SCRIPT="$SCRIPT"
 rm -f build/oracle/fceux.done build/oracle/fceux.bin build/oracle/fceux.bin.fb
 export HOME="$PWD/build/oracle/home"
 export LD_LIBRARY_PATH="$PWD/tools/fceux/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+# Source-built FCEUX in tools/fceux needs its Qt plugins (offscreen) reachable:
+if [ -d "$PWD/tools/fceux/usr/lib/x86_64-linux-gnu/qt6/plugins" ]; then
+  export QT_PLUGIN_PATH="$PWD/tools/fceux/usr/lib/x86_64-linux-gnu/qt6/plugins${QT_PLUGIN_PATH:+:$QT_PLUGIN_PATH}"
+fi
+FCEUX_BIN="${FCEUX_BIN:-$PWD/tools/fceux/usr/games/fceux}"
 export ORACLE_FRAMES="$FRAMES" ORACLE_START_FRAME="$START_FRAME"
 export ORACLE_OUT="$PWD/build/oracle/fceux.bin" ORACLE_DONE="$PWD/build/oracle/fceux.done"
 export ORACLE_FB_OUT="$PWD/build/oracle/fceux.bin.fb"
 [ -z "${DISPLAY:-}" ] && export QT_QPA_PLATFORM=offscreen
 
-timeout 900 ./tools/fceux/usr/games/fceux --sound 0 \
+timeout 900 "$FCEUX_BIN" --sound 0 \
   --loadlua "$PWD/tools/oracle/dump_frames.lua" \
   "$PWD/Zelda II - The Adventure of Link (USA).nes" \
   > build/oracle/fceux.log 2>&1 &
