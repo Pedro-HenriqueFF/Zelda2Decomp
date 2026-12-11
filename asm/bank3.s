@@ -2561,5 +2561,64 @@ hb7f0:  lda #$08
         rts
 ; --- Hand asm: bank3 $B803 FF padding ($B803-$BF6F).
         .res $76D, $FF
-.incbin "build/rom.nes", $FF80, $90
+; --- Hand asm: bank3 $BF70 reset tail ($BF70-$BFFF) [identical to bank1/bank2 tails].
+; $BF70 reset entry (RESET vector):
+        sei
+        cld
+        ldx #$00
+        stx $2000
+        inx
+hbf78:  lda $2002
+        bpl hbf78
+        dex
+        beq hbf78
+        txs
+        stx $8000
+        stx $A000
+        stx $C000
+        stx $E000
+        lda #$0F
+        jsr $BF9D
+        jsr $BFB1
+        lda #$07
+        jsr $BFCC
+        jmp $C000
+; $BF9D:
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        rts
+; $BFB1:
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        rts
+; $BFC5:
+        lda #$00
+        beq hbfcc
+        lda $0769
+hbfcc:  sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+        .res $1A, $FF
+        .word $C07B, $BF70, $FFF0
 
