@@ -1,12 +1,12 @@
 # STATUS — work ledger
 
-Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$ACA1; bank5 $8000-$A2A6; bank6 $8000-$BFFF; bank7 $C000-$FFFF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$ACA1; bank5 $8000-$A34E; bank6 $8000-$BFFF; bank7 $C000-$FFFF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$ACA1; bank5 $8000-$A2A6; bank6 $8000-$BFFF; bank7 $C000-$FFFF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$ACA1; bank5 $8000-$A34E; bank6 $8000-$BFFF; bank7 $C000-$FFFF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 118591 / 131072 bytes (90.48%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$ACA1; bank5 $8000-$A2A6; bank6 $8000-$BFFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~41777B, tables/pattern data ~41972B, `$FF` padding ~34842B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 118759 / 131072 bytes (90.61%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$ACA1; bank5 $8000-$A34E; bank6 $8000-$BFFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~41945B, tables/pattern data ~41972B, `$FF` padding ~34842B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -39,7 +39,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG2 | 3099 | 7028 | 6255 | 0 | complete |
 | PRG3 | 3844 | 7557 | 4981 | 0 | complete |
 | PRG4 | 2665 | 6008 | 2753 | 4958 | $8000-$ACA1 |
-| PRG5 | 4537 | 4075 | 259 | 7513 | $8000-$A2A6 |
+| PRG5 | 4705 | 4075 | 259 | 7345 | $8000-$A34E |
 | PRG6 | 3962 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11909 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1

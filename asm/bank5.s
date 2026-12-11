@@ -2815,5 +2815,105 @@ ja290:
         sta $0725
 ja2a6:
         rts
-.incbin "build/rom.nes", $162B7, $1D59
+; --- Hand asm: bank5 $A2A7 routines ($A2A7-$A34E).
+; $A2A7 (entry unproven: no jsr/jmp xref):
+        lda $3F
+        bne ja2b7
+        lda #$81
+        sta $84
+        lda #$A2
+        sta $51
+        lda #$26
+        sta $3F
+ja2b7:
+        cmp #$24
+        bne ja2c4
+        lda $51
+        cmp #$E2
+        bne ja2c4
+        lsr $DE
+ja2c3:
+        rts
+; $A2C4 (entry unproven: no jsr/jmp xref):
+ja2c4:
+        inc $71,x
+        lda $71,x
+        and #$03
+        bne ja2c3
+        lda $71,x
+        and #$04
+        beq ja2e6
+        ldy $84
+        ldx #$06
+        lda #$40
+ja2d8:
+        sta $60D0,y
+        iny
+        dex
+        bpl ja2d8
+        lda $84
+        sec
+        sbc #$10
+        sta $84
+ja2e6:
+        lda $3F
+        sta $0363
+        lda $51
+        sta $0364
+        ldx #$0C
+        stx $0365
+        lda #$FF
+        sta $0372
+        dex
+ja2fb:
+        lda #$F4
+        sta $0366,x
+        dex
+        bpl ja2fb
+        lda $51
+        sec
+        sbc #$20
+        sta $51
+        lda $3F
+        sbc #$00
+        sta $3F
+        lda #$0F
+        sta $0362
+        lda #$01
+        sta $0725
+        ldx $10
+        rts
+; $A31D:
+        ldy #$05
+ja31f:
+        cpy $10
+        beq ja32f
+        lda $B6,y
+        beq ja32f
+        lda $A1,y
+        cmp $A1,x
+        beq ja333
+ja32f:
+        dey
+        bpl ja31f
+        rts
+ja333:
+        tya
+        tax
+        jsr $DD3D
+        ldx $10
+        rts
+; $A33B:
+        ldx #$01
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        bne ja349
+        sta $B6,x
+        rts
+ja349:
+        lda #$08
+        sta $057E,x
+        rts
+.incbin "build/rom.nes", $1635F, $1CB1
 
