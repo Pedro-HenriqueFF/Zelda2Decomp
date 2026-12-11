@@ -2876,5 +2876,117 @@ ib339:
         ldx $10
 ib361:
         rts
-.incbin "build/rom.nes", $13372, $C9E
+; --- Hand asm: bank4 $B362 init/update bodies ($B362-$B42B).
+; $B362 (entry via word at $A9A5):
+        jsr $DE3D
+        jsr $D6C1
+        lda $A8,x
+        and #$04
+        beq ib37b
+        lda $2A,x
+        and #$F8
+        sta $2A,x
+        lda #$F0
+        sta $057E,x
+        inc $AF,x
+ib37b:
+        jsr $DEBE
+        lda $A8,x
+        and #$03
+        beq ib387
+        jsr $E8EB
+ib387:
+        jmp $DEB8
+; $B38A:
+        inc $00
+        lda $AF,x
+        ldx #$B8
+        lsr a
+        bcc ib395
+        ldx #$BC
+ib395:
+        jmp $B477
+; $B398-$B3A7 data (adc $B398,y table in $B3A8 routine):
+        .byte $00, $FE, $FC, $FA, $F8, $FA, $FC, $FE, $00, $02, $04, $06, $08, $06, $04, $02
+; $B3A8 (entry via word at $AAA5):
+        lda $AF,x
+        lsr a
+        lsr a
+        sta $D9
+        ldy $02
+        lda $C9
+        pha
+        pha
+        cpy #$01
+        bne ib3c6
+        lda $CD
+        adc #$0F
+        sta $01
+        lda $C9
+        asl a
+        asl a
+        and #$0F
+        sta $C9
+ib3c6:
+        dey
+        tya
+        asl a
+        asl a
+        asl a
+        adc $D9
+        tay
+        lda $01
+        adc $B398,y
+        sta $01
+        ldy #$50
+        ldx #$58
+        jsr $B477
+        lda $2A,x
+        sta $00
+        ldy $02
+        pla
+        sta $C9
+        lda $CD
+        sta $01
+        cpy #$02
+        bne ib3f9
+        adc #$0F
+        sta $01
+        lda $C9
+        asl a
+        asl a
+        and #$0F
+        sta $C9
+ib3f9:
+        lda $81,x
+        ldx #$5C
+        asl a
+        beq ib402
+        ldx #$60
+ib402:
+        dey
+        tya
+        eor #$01
+        asl a
+        asl a
+        asl a
+        adc $D9
+        tay
+        lda $01
+        adc $B398,y
+        sta $01
+        ldy #$60
+        jsr $B477
+        lda $12
+        and #$10
+        beq ib424
+        inc $0260
+        inc $0264
+ib424:
+        pla
+        sta $C9
+        lda #$48
+        sta $91,x
+        rts
+.incbin "build/rom.nes", $1343C, $BD4
 
