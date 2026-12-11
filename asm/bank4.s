@@ -3433,5 +3433,7 @@ ib787:
         adc #$0C
         tay
         rts
-.incbin "build/rom.nes", $137B8, $858
+; --- Hand asm: bank4 $B7A8 FF padding ($B7A8-$B7AF).
+        .res $8, $FF
+.incbin "build/rom.nes", $137C0, $850
 
