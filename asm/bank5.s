@@ -3943,5 +3943,37 @@ jaf0f:  lda #$00
         lda #$05
         sta $0761
         rts
-.incbin "build/rom.nes", $16F29, $10E7
+; --- Hand asm: bank5 $AF19 dispatch + $AF3D records ($AF19-$AFEC).
+; $AF19:
+        jsr $AD7C
+        jmp $AF0F
+; $AF1F (entry unproven: no jsr/jmp xref):
+        lda $073D
+        jsr $D385
+; $AF25-$AF2A $D385 table (words: $D266/$AF2B/$AF34):
+        .byte $66, $D2, $2B, $AF, $34, $AF
+; $AF2B:
+        lda #$01
+        sta $0725
+        inc $073D
+        rts
+; $AF34:
+        lda #$04
+        sta $0725
+        inc $0736
+        rts
+; --- Hand asm: bank5 $AF3D records records ($AF3D-$AFEC).
+; Records ; next $AFED.
+        .byte $3F, $00, $20, $0F, $30, $1C, $15, $0F, $2B, $0F, $00, $0F, $01, $12, $21, $0F
+        .byte $0F, $0A, $12, $0F, $30, $12, $02, $0F, $2B, $0F, $00, $0F, $16, $26, $30, $0F
+        .byte $0F, $19, $21, $FF, $20, $1F, $DE, $FD, $28, $1F, $DE, $FD, $22, $6B, $09, $0F
+        .byte $10, $11, $12, $13, $14, $15, $16, $17, $22, $7F, $01, $FD, $23, $E0, $08, $00
+        .byte $00, $00, $00, $00, $00, $00, $CC, $22, $88, $18, $1C, $1E, $20, $22, $24, $26
+        .byte $28, $2A, $2C, $2E, $30, $32, $34, $36, $38, $3A, $3C, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $FD, $23, $E8, $08, $00, $00, $00, $00, $00, $00, $00, $CC, $22, $A7, $19
+        .byte $1B, $1D, $1F, $21, $23, $25, $27, $29, $2B, $2D, $2F, $31, $33, $35, $37, $39
+        .byte $3B, $3D, $F4, $F4, $F4, $F4, $F4, $F4, $FD, $22, $CA, $0E, $3E, $40, $42, $F4
+        .byte $4B, $4D, $51, $53, $58, $5A, $5F, $61, $08, $18, $22, $DF, $01, $FD, $22, $EA
+        .byte $0D, $3F, $41, $43, $F4, $4C, $4E, $52, $54, $59, $5B, $60, $62, $09, $22, $FF
+.incbin "build/rom.nes", $16FFD, $1013
 
