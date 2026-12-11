@@ -3784,5 +3784,133 @@ iBa47:
         jmp $D6C1
 iBa53:
         rts
-.incbin "build/rom.nes", $13A64, $5AC
+; --- Hand asm: bank4 $BA54 tick blocks (queued $B9F4 draft, from $BA54) ($BA54-$BB54).
+; $BA54 php/sed also lda $BA54,y table; $BAC0 rts also lda $BAC0,x table base.
+; $B9F4-$BA53 span already integrated via the $B96D draft above (overlap
+; resolution: single copy taken); this slice resumes at $BA54.
+; $BA54:
+        php
+        sed
+        php
+        lda $12
+        bne iBa60
+        lda #$D0
+        sta $057E,x
+iBa60:
+        lda $AF,x
+        cmp #$D8
+        bcs iBa6d
+        and #$1F
+        bne iBa6d
+        jsr $BC23
+iBa6d:
+        lda $0504,x
+        cmp #$01
+        bne iBa90
+        sta $81,x
+        jsr $DBCE
+        bcs iBa90
+        lda #$06
+        sta $87,y
+        lda #$D5
+        sta $0584,y
+        lda $77,y
+        asl a
+        lda $77,y
+        ror a
+        sta $77,y
+iBa90:
+        lda $AF,x
+        asl a
+        asl a
+        lda #$00
+        rol a
+        tay
+        lda $BA54,y
+        sta $71,x
+        jsr $DEBE
+        inc $AF,x
+        jsr $EA32
+        lda $A8,x
+        and #$04
+        beq iBaae
+        jsr $DAC1
+iBaae:
+        jsr $9E17
+        jsr $DE3D
+        jsr $D6C1
+        lda $12
+        and #$0F
+        bne iBac0
+        jmp $DC91
+iBac0:
+        rts ; also lda $BAC0,x table base
+        beq iBad3
+        lda $0706
+        beq iBacb
+        jmp $B4AD
+iBacb:
+        jsr $BE8B
+        jsr $BC4E
+        lda #$06
+iBad3:
+        ldy $0706
+        beq iBada
+        lda #$12
+iBada:
+        jsr $BB71
+        lda $12
+        and #$7F
+        bne iBafa
+        jsr $DBCE
+        bcs iBafa
+        lda #$02
+        sta $87,y
+        lda $30,y
+        sbc #$08
+        sta $30,y
+        lda #$02
+        sta $0584,y
+iBafa:
+        lda $05DE
+        .byte $D0, $56 ; bne $BB55 (out of slice)
+        lda $A8,x
+        and #$20
+        beq iBb54
+        lda $81,x
+        cmp #$02
+        beq iBb54
+        lda #$10
+        sta $05DE
+        jsr $B869
+        bcs iBb54
+        ldy $00
+        lda $2A,x
+        sbc #$0C
+        sta $2A,y
+        lda $4E,x
+        sta $4E,y
+        lda $3C,x
+        sta $3C,y
+        lda $60,x
+        sta $60,y
+        lda #$22
+        sta $A1,y
+        lda #$00
+        sta $0444,y
+        sta $AF,y
+        lda #$D0
+        sta $057E,y
+        sta $C2,y
+        lda $60,x
+        tax
+        lda $BAC0,x
+        sta $71,y
+        ldx $10
+        lda $81,x
+        sta $81,y
+        inc $81,x
+iBb54:
+        rts
+.incbin "build/rom.nes", $13B65, $4AB
 

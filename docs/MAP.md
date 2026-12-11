@@ -244,6 +244,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$B7A8` FF padding | $FF run .res $8 (HAND ASM, $B7A8-$B7AF). Gate A PASS. |
 | bank4 `$B7B0` dispatch/tick blocks | $B7B0 dispatch routine + tick blocks (HAND ASM, $B7B0-$B96C). Gate A PASS. |
 | bank4 `$B96D` tick blocks | $B96D/$B991/$B9BF/$B9F4/$BA20 tick blocks (HAND ASM, $B96D-$BA53). Gate A PASS. |
+| bank4 `$BA54` tick blocks | $BA54/$BAC0/$BADA tick blocks (HAND ASM, $BA54-$BB54). Gate A PASS. |
 | bank4 `$9AAA` data/routines | Triplet data + $9AD4/$D385 bodies (HAND ASM, $9AAA-$9B88). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
