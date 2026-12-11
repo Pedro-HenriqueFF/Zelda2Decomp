@@ -45,7 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG6 | 3964 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11911 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
-assets.rs scaffolding: 56136 lines, 2 statics (GAMEPLAY 56124L/2)
+assets.rs scaffolding: 56131 lines, 2 statics (GAMEPLAY 56119L/2)
 <!-- END GENERATED COVERAGE -->
 
 
@@ -659,9 +659,19 @@ assets.rs scaffolding: 56136 lines, 2 statics (GAMEPLAY 56124L/2)
   compute+chunk on reload. All 2088 rel1248 GAMEPLAY_DIFFS
   deleted (assets.rs 58224->56136 lines; delete by section —
   a SCROLL row matched the pattern once, restored). Goldens
-  green. Remaining slices: rel1247 ($CC0F, block007 pending
-  read), epilogue move to rel1254, stage21 rel1255, NT clears
-  rel1256/1257, stage10 rel1292, spawn singletons.
+  green. Slice 1 landed 2026-12-11 (scouts block006/007):
+  $CCAF seed at rel990 ($73/$74 from $6A00/$6A3F tables), stage-2
+  regs rel991, stage-5 $8601 step rel1011-1245 ($83CF RLE probe +
+  $870F pass test + $DF01 pack + $86AF tail; $88B3/$88C7 builders
+  and $84BF ahead-probe omitted, frozen-frame slips unmodelled —
+  $74 still reaches $33 and stalls at the $34 FAIL), traced exit
+  at rel1246 ($0563 resting probe), rel1247 $D250 shadow fill +
+  $CC0F deposit + 4-entry OAM hide. $C4CB mark-clear moved
+  pre-wipe at rel1248 (wipe zeroes $075A; hardware intra-frame
+  order UNVERIFIED). All 5 rel1247 diffs deleted. Remaining
+  slices: epilogue move to rel1254, stage21 rel1255, NT clears
+  rel1256/1257, stage10 rel1292, spawn singletons, $87F3 table
+  builder (rel992+ diffs), second-walk extension.
   Rel1247 slice pinned (watch_sram f1707): SRAM $6A7D from bank7
   `$CC35` ($CC0F link routine, $74->$6A3F,y; port never sets
   $73/$74 spawn-Y from $CCAF/$6A00 tables); OAM hides are the NMI
@@ -760,7 +770,7 @@ assets.rs scaffolding: 56136 lines, 2 statics (GAMEPLAY 56124L/2)
    - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (56,136 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.54195 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
+   - Q7 [PORT] assets.rs scaffolding burn-down (56,131 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.54190 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state

@@ -2127,6 +2127,265 @@ fn de6c_clamp(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     }
 }
 
+/// Bank1 `$83CF` tile-class probe (via `$8A07`: col=$73, row=$74):
+/// row >= $40 or col-`$1E` >= $4B -> tile $0C; else walk the
+/// column's RLE stream (SRAM $6000 pointer table -> $7C00 streams;
+/// byte = (run-1)<<4 | class) until cumulative run >= row+1.
+/// Returns the tile class nibble. Scout block007 §1.2/§4 (verified
+/// numerically vs probe f1613/f1707); table built by stage-3 $87F3
+/// (still diff-fed at rel992+, builder is a later slice).
+pub fn probe_83cf(sram: &[u8], col: u8, row: u8) -> u8 {
+    if row >= 0x40 {
+        return 0x0C;
+    }
+    let idx = col.wrapping_sub(0x1E);
+    if idx >= 0x4B {
+        return 0x0C;
+    }
+    let p = 2 * usize::from(idx);
+    let ptr = usize::from(sram.get(p).copied().unwrap_or(0))
+        | (usize::from(sram.get(p + 1).copied().unwrap_or(0)) << 8);
+    let mut off = ptr.wrapping_sub(0x6000);
+    let target = row.wrapping_add(1);
+    let mut cum: u8 = 0;
+    loop {
+        let Some(&b) = sram.get(off) else {
+            return 0x0C;
+        };
+        let tile = b & 0x0F;
+        cum = cum.wrapping_add(b >> 4).wrapping_add(1);
+        if cum >= target {
+            return tile;
+        }
+        off += 1;
+    }
+}
+
+/// Bank7 `$DF01` scroll-pack for ($75=col', $76=row'): sets
+/// $77/$79/$7A, seeds $7D=16, clears $7E (bank7:3926-3964).
+fn df01_pack(ram: &mut [u8]) {
+    let col = ram_get(ram, 0x75);
+    let q = col / 15;
+    let r = col % 15;
+    let a0a = (q << 4) | r;
+    ram_set(ram, 0x00, r);
+    ram_set(ram, 0x0A, a0a);
+    ram_set(ram, 0x77, a0a);
+    ram_set(ram, 0x7D, 16);
+    let (mut a, mut z) = (a0a, 8u8);
+    for i in 0..6 {
+        let c = a >> 7;
+        a <<= 1;
+        if i >= 4 {
+            z = (z << 1) | c;
+        }
+    }
+    ram_set(ram, 0x01, a);
+    let y = ram_get(ram, 0x76) & 0x0F;
+    ram_set(ram, 0x7A, (y << 1).wrapping_add(a).wrapping_add(y >> 3));
+    ram_set(ram, 0x79, ((a0a & 0x10) >> 4) | z);
+    ram_set(ram, 0x7E, 0);
+}
+
+/// Bank0 `$86AF` step tail: $563==7 && $12 even -> early out;
+/// else $7D-=1, $26+=1, scroll-ish $FD/$FC/$7F updates (builders
+/// $88B3/$88C7 omitted — $0302 stream is diff-covered).
+pub fn tail_86af(ram: &mut [u8]) {
+    if ram_get(ram, 0x563) == 7 && ram_get(ram, 0x12) & 1 == 0 {
+        return;
+    }
+    ram_set(ram, 0x7D, ram_get(ram, 0x7D).wrapping_sub(1));
+    ram_set(ram, 0x26, ram_get(ram, 0x26).wrapping_add(1));
+    let code = ram_get(ram, 0x562);
+    if code & 3 != 0 {
+        // Horizontal: $FD-1 then +2 for Right (code 1) -> net ±1.
+        let fd = ram_get(ram, 0xFD).wrapping_sub(1);
+        let fd = if code & 1 != 0 {
+            fd.wrapping_add(2)
+        } else {
+            fd
+        };
+        ram_set(ram, 0xFD, fd);
+        ram_set(ram, 0x01, ram_get(ram, 0x75));
+    } else {
+        if code & 8 != 0 {
+            ram_set(ram, 0xFC, ram_get(ram, 0xFC).wrapping_add(1));
+            ram_set(ram, 0x7F, ram_get(ram, 0x7F).wrapping_add(1));
+            if ram_get(ram, 0xFC) == 0xF0 {
+                ram_set(ram, 0xFC, 0);
+                let v = ram_get(ram, 0x747) ^ 2;
+                ram_set(ram, 0x747, v);
+            }
+        } else {
+            ram_set(ram, 0xFC, ram_get(ram, 0xFC).wrapping_sub(1));
+            ram_set(ram, 0x7F, ram_get(ram, 0x7F).wrapping_sub(1));
+            if ram_get(ram, 0xFC) == 0xFF {
+                ram_set(ram, 0xFC, 0xEF);
+                let v = ram_get(ram, 0x747) ^ 2;
+                ram_set(ram, 0x747, v);
+            }
+        }
+        ram_set(ram, 0x00, ram_get(ram, 0x76));
+        ram_set(ram, 0x01, ram_get(ram, 0x75));
+    }
+}
+
+/// Bank0 `$8601` directional tile-step (stage-5; $F7 dir bits:
+/// 1=Right,2=Left,4=Down,8=Up priority in that order): $70:=dir,
+/// $0562:=code, inc/dec $73/$74, probe via $83CF ($0563:=tile),
+/// $870F pass test (tile<$0B or tile==$0D&&$0788!=0; fail clears
+/// $70 and reverts). Pass tails pack $75/$76 via $DF01 then
+/// `tail_86af`. Builders $88B3/$88C7 omitted (see `tail_86af`).
+pub fn step_8601(ram: &mut [u8], sram: &[u8], dir: u8) {
+    let dir = dir & 0x0F;
+    if dir == 0 {
+        return;
+    }
+    ram_set(ram, 0x70, dir);
+    let (code, dc74, dc73): (u8, i16, i16) = if dir & 1 != 0 {
+        (1, 1, 0)
+    } else if dir & 2 != 0 {
+        (2, -1, 0)
+    } else if dir & 4 != 0 {
+        (4, 0, 1)
+    } else {
+        (8, 0, -1)
+    };
+    ram_set(ram, 0x562, code);
+    ram_set(ram, 0x74, ram_get(ram, 0x74).wrapping_add(dc74 as u8));
+    ram_set(ram, 0x73, ram_get(ram, 0x73).wrapping_add(dc73 as u8));
+    let tile = probe_83cf(sram, ram_get(ram, 0x73), ram_get(ram, 0x74));
+    ram_set(ram, 0x563, tile);
+    let pass = tile < 0x0B || (tile == 0x0D && ram_get(ram, 0x788) != 0);
+    if !pass {
+        ram_set(ram, 0x70, 0);
+        ram_set(ram, 0x74, ram_get(ram, 0x74).wrapping_sub(dc74 as u8));
+        ram_set(ram, 0x73, ram_get(ram, 0x73).wrapping_sub(dc73 as u8));
+        return;
+    }
+    match code {
+        1 => {
+            ram_set(ram, 0x76, ram_get(ram, 0x74).wrapping_add(7));
+            ram_set(ram, 0x75, ram_get(ram, 0x73).wrapping_sub(0x0B));
+            df01_pack(ram);
+            if ram_get(ram, 0x77) & 1 != 0 {
+                ram_set(ram, 0x75, ram_get(ram, 0x75).wrapping_sub(1));
+                df01_pack(ram);
+            }
+        }
+        2 => {
+            ram_set(ram, 0x76, ram_get(ram, 0x74).wrapping_sub(7));
+            ram_set(ram, 0x75, ram_get(ram, 0x73).wrapping_sub(0x0B));
+            df01_pack(ram);
+            if ram_get(ram, 0x77) & 1 != 0 {
+                ram_set(ram, 0x75, ram_get(ram, 0x75).wrapping_sub(1));
+                df01_pack(ram);
+            }
+        }
+        4 => {
+            ram_set(ram, 0x76, ram_get(ram, 0x74).wrapping_sub(7));
+            ram_set(ram, 0x75, ram_get(ram, 0x73).wrapping_add(0x0B));
+            df01_pack(ram);
+        }
+        _ => {
+            ram_set(ram, 0x76, ram_get(ram, 0x74).wrapping_sub(7));
+            ram_set(ram, 0x75, ram_get(ram, 0x73).wrapping_sub(0x0B));
+            df01_pack(ram);
+        }
+    }
+    tail_86af(ram);
+}
+
+/// Bank7 `$CCAF` spawn-Y seed (stage-1 load at rel990, traced):
+/// $73 := $6A00[$0748] (fallbacks $51 when $6A3F==$3D, else $66),
+/// $74 := $6A3F[$0748]&$3F. $6ABD&$40 adjust omitted (traced
+/// $6ABD[$3E]=0 at rel990; block007 §3d).
+pub fn ccaf_seed(ram: &mut [u8], sram: &[u8]) {
+    let y = usize::from(ram_get(ram, 0x748));
+    let v00 = sram.get(0xA00 + y).copied().unwrap_or(0);
+    let v3f = sram.get(0xA3F + y).copied().unwrap_or(0);
+    let v73 = if v00 != 0 {
+        v00 & 0x7F
+    } else if v3f == 0x3D {
+        0x51
+    } else {
+        0x66
+    };
+    ram_set(ram, 0x73, v73);
+    ram_set(ram, 0x74, v3f & 0x3F);
+}
+
+/// Bank7 `$CC0F` deposit + `$CB59` recompute + `$CC97` + cc0f_50
+/// tail (stage-6 at rel1247, traced; block006 §Q4): deposit
+/// $8409[y']/$73/$74 at y=$3E ($6ABC/$6A3E/$6A7D), recompute
+/// $0748, $CC97 ($0561/$075C/$0701), then scroll setup from
+/// $075C and $0736=$12/$0C by $6ABD,$3E bit7. The $6A00 bit7
+/// branch of $CB59 (traced clear here) is not taken; $6ABD&$60
+/// nonzero sub-paths collapse to the cc0f_89 tail.
+pub fn cc0f_deposit(ram: &mut [u8], sram: &mut [u8], bank1: &[u8]) {
+    const CB32: [u8; 2] = [0x3C, 0x4B];
+    let y0706 = usize::from(ram_get(ram, 0x706)).min(1);
+    let carry = u8::from(ram_get(ram, 0x73) >= CB32[y0706]);
+    let yprime =
+        usize::from(ram_get(ram, 0x563).wrapping_sub(4) << 1).wrapping_add(usize::from(carry));
+    let v8409 = bank1.get(0x409 + yprime).copied().unwrap_or(0);
+    let put = |sram: &mut [u8], off: usize, v: u8| {
+        if let Some(b) = sram.get_mut(off) {
+            *b = v;
+        }
+    };
+    put(sram, 0xABC, v8409);
+    put(sram, 0xA3E, ram_get(ram, 0x73));
+    put(sram, 0xA7D, ram_get(ram, 0x74));
+    // $CB59 with y=$3E: $00 = rol3 chain on ($6A3F,$3E & $C0)
+    // (asl a; rol a; rol a), $0748 = $3E - $00.
+    let v3f = sram.get(0xA7D).copied().unwrap_or(0);
+    let hi = v3f & 0xC0;
+    let s1 = hi << 1;
+    let s2 = (s1 << 1) | (hi >> 7);
+    let s3 = (s2 << 1) | (s1 >> 7);
+    ram_set(ram, 0x748, 0x3E_u8.wrapping_sub(s3));
+    // cb38_b8 path (traced: $6A00[$3E] bit7 clear).
+    if ram_get(ram, 0x706) | ram_get(ram, 0x707) | ram_get(ram, 0x748) != 0
+        && ram_get(ram, 0x7AC) == 0
+    {
+        ram_set(ram, 0x75F, 4);
+    }
+    // $CC97.
+    let v67 = sram.get(0xABC).copied().unwrap_or(0);
+    ram_set(ram, 0x561, v67 & 0x3F);
+    let t1 = v67 << 1;
+    let t2 = (t1 << 1) | (v67 >> 7);
+    let t3 = (t2 << 1) | (t1 >> 7);
+    let rc = t3 & 3;
+    ram_set(ram, 0x75C, rc);
+    ram_set(ram, 0x701, rc & 1);
+    // Tail (traced $6ABD,$3E = 0): $075F=0 then cc0f_50 body.
+    ram_set(ram, 0x75F, 0);
+    let abd = sram.get(0xAFB).copied().unwrap_or(0);
+    if abd & 0x20 != 0 && abd & 0x80 == 0 {
+        return;
+    }
+    if abd & 0x20 == 0 && (rc == 0 || rc == 3) && abd & 0x80 == 0 {
+        return;
+    }
+    if abd & 0x80 != 0 {
+        ram_set(ram, 0x75C, 1);
+    }
+    let s75c = ram_get(ram, 0x75C);
+    ram_set(ram, 0x701, s75c & 1);
+    ram_set(ram, 0x4D, 0x70);
+    ram_set(ram, 0x734, 0x0B);
+    ram_set(ram, 0x735, 6);
+    ram_set(ram, 0xFD, 0);
+    ram_set(ram, 0x72C, 0);
+    ram_set(ram, 0x3B, s75c);
+    ram_set(ram, 0x72A, s75c);
+    ram_set(ram, 0x732, s75c.wrapping_sub(1));
+    ram_set(ram, 0x733, s75c.wrapping_add(1));
+    ram_set(ram, 0x736, if abd & 0x80 != 0 { 0x0C } else { 0x12 });
+}
+
 /// `$C4CB` head spawn-mark clear (bank7:553-580): when
 /// `$075A >= 2`, advance the ($D6) base by the count byte; then
 /// while `$075A != 0`, clear bit7 of entry bytes at base+1,+3,...

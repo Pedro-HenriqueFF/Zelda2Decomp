@@ -1584,6 +1584,56 @@ impl Core {
             135..=165 => {
                 self.stage9_upload_frame();
             }
+            990 => {
+                // Stage-1 $CCAF spawn-Y seed (traced f1450 first
+                // battle cycle; block007 §2).
+                staging::ccaf_seed(&mut self.m.ram, &self.m.sram);
+            }
+            991 => {
+                // Stage-2 regs (bank0 $8149 head values that the
+                // stage-5 step reads).
+                self.m.ram[0x562] = 4;
+                self.m.ram[0x70] = 0;
+                self.m.ram[0x7D] = 0;
+                self.m.ram[0x7E] = 0;
+            }
+            1011..=1245 => {
+                // Stage-5 $8558->$8601 subset (block007 §3d):
+                // $7D countdown frames run the $86AF tail only;
+                // attempt frames run the directional step (scan on
+                // $70!=0 never matches in-window -> falls to $8601).
+                // Frozen-frame slips (17-18f vs 16f base) unmodelled.
+                if self.m.ram[0x7D] != 0 {
+                    staging::tail_86af(&mut self.m.ram);
+                } else {
+                    staging::step_8601(&mut self.m.ram, &self.m.sram, self.prev_input_bits & 0x0F);
+                }
+            }
+            1246 => {
+                // Stage-5 exit (traced f1706 $8332 slot hit;
+                // window emulation deferred, block007 §3d). The
+                // hit probe at resting coords leaves $0563=tile
+                // (feeds the $CC0F deposit index at rel1247).
+                self.m.ram[0x563] =
+                    staging::probe_83cf(&self.m.sram, self.m.ram[0x73], self.m.ram[0x74]);
+                self.m.ram[0x748] = 0xFF;
+                self.m.ram[0x736] = 6;
+                self.m.ram[0x75A] = 1;
+                self.m.ram[0x7AC] = 1;
+                self.m.ram[0x759] = 0;
+            }
+            1247 => {
+                // Stage-6 $CB38->$CC0F (block006 §Q4): $D250 shadow
+                // fill (entries 1..63), deposit, and the DMA-visible
+                // hide of the four builder entries (52,53,56,57).
+                for i in (4..256).step_by(4) {
+                    self.m.ram[0x200 + i] = 0xF8;
+                }
+                for e in [0xD0usize, 0xD4, 0xE0, 0xE4] {
+                    self.m.oam[e] = 0xF8;
+                }
+                staging::cc0f_deposit(&mut self.m.ram, &mut self.m.sram, bank1);
+            }
             1248 => {
                 // Death->reload stage18 $C690 (pre-wipe, $071F still
                 // battle value 1 -> $69BE=1) + $D280 wipe + $C4CB
@@ -1591,19 +1641,27 @@ impl Core {
                 // extra-pass chunk (hardware rel1248; block006 §1-2).
                 self.m.ram[0x75C] = 4;
                 staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
-                staging::ram_wipe_d280(&mut self.m.ram);
-                self.m.ram[0x75C] = 4;
-                self.m.ram[0x561] = 39;
                 if let Some(sel) = &s39 {
                     self.m.ram[0xD4] = sel.main_ptr as u8;
                     self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
                     self.m.ram[0xD6] = sel.data_ptr as u8;
                     self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
                 }
-                // $075A=1 from stage-5 exit (rel1246 hardware);
-                // $C4CB head clears consumed spawn marks.
-                self.m.ram[0x75A] = 1;
+                // $C4CB head clears consumed spawn marks ($075A=1
+                // from the rel1246 exit arm) — before the wipe,
+                // which zeroes $075A (hardware intra-frame order
+                // is UNVERIFIED; marks-clear is the observable).
                 staging::c4cb_clear_spawn_marks(&mut self.m.ram, &mut self.m.sram);
+                staging::ram_wipe_d280(&mut self.m.ram);
+                self.m.ram[0x75C] = 4;
+                self.m.ram[0x561] = 39;
+                self.m.ram[0x75A] = 1;
+                if let Some(sel) = &s39 {
+                    self.m.ram[0xD4] = sel.main_ptr as u8;
+                    self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
+                    self.m.ram[0xD6] = sel.data_ptr as u8;
+                    self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
+                }
                 let _ = staging::build_screen_buffers_two_pass(
                     Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
                     s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
@@ -1628,6 +1686,7 @@ impl Core {
                     self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
                 }
                 self.m.ram[0x561] = 39;
+                self.m.ram[0x748] = 0x3E;
                 // $C4CB head spawn-mark clear (no-op at first load:
                 // $075A=0 there, traced f1306).
                 staging::c4cb_clear_spawn_marks(&mut self.m.ram, &mut self.m.sram);
