@@ -1358,10 +1358,15 @@ impl Core {
                 if (166..=507).contains(&rel) || (890..=988).contains(&rel) {
                     self.walk_chain(input, rel);
                 }
-                // NOTE: shadow->machine DMA deferred — place_link
-                // shadow at walk entry is not yet byte-exact
-                // (block010 §6); builders write shadow only for now
-                // (machine OAM still diff-carried).
+                // Shadow->machine copy for DMA-proven entries
+                // (Link 2-7, status 62/63; shadow probe same-frame
+                // exact) after walk_chain builders. Full $4014 DMA
+                // waits on enemy-group builder fidelity (entries
+                // 20-23+ remain diff-carried below).
+                if (167..=507).contains(&rel) || (891..=988).contains(&rel) {
+                    self.m.oam[8..32].copy_from_slice(&self.m.ram[0x208..0x220]);
+                    self.m.oam[248..256].copy_from_slice(&self.m.ram[0x2F8..0x300]);
+                }
                 self.apply_gameplay_diffs(rel);
                 if (167..=507).contains(&rel) || (891..=988).contains(&rel) {
                     self.link_sprite_x();
@@ -2265,6 +2270,9 @@ impl Core {
         for i in (4..256).step_by(4) {
             self.m.ram[0x200 + i] = 0xF8;
         }
+        // $97BB status-sprite tail (via $968D every frame) rewrites
+        // entries 62/63 after the hide.
+        staging::status_sprites_97bb(&mut self.m.ram);
         // Sprite builder runs after integrate+walk_scroll: capture
         // X from post-integrate world / post-scroll positions.
         {

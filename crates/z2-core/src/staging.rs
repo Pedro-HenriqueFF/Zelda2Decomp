@@ -3555,6 +3555,24 @@ pub fn score_consume_d3cc(ram: &mut [u8]) {
     ram_set(ram, 0x775, (s >> 8) as u8);
 }
 
+/// Bank0 `$97BB` status-sprite tail (reached from every `$968D`
+/// path via `$971C`): writes shadow entries 62/63 at $02F8 as
+/// [0F, $9689[x], $21, ($0564[x]>>2)+$968B[x]] for x=1,0
+/// (watch evidence: bank0 $97D2 writes $0F every walk frame).
+pub fn status_sprites_97bb(ram: &mut [u8]) {
+    const T9689: [u8; 2] = [0x70, 0x6E];
+    const T968B: [u8; 2] = [0x20, 0x68];
+    for x in (0..=1u8).rev() {
+        let xi = usize::from(x & 1);
+        let base = 0x2F8 + u16::from(x) * 4;
+        ram_set(ram, base, 0x0F);
+        ram_set(ram, base + 1, T9689[xi]);
+        ram_set(ram, base + 2, 0x21);
+        let xs = (ram_get(ram, 0x564 + xi as u16) >> 2).wrapping_add(T968B[xi]);
+        ram_set(ram, base + 3, xs);
+    }
+}
+
 /// Bank0 `$968D` score-threshold check: when score16
 /// $0775:$0776 >= threshold16 $0771:$0770, set $074C=1 (closes
 /// the next NMI tail gate — frozen frame).

@@ -10,6 +10,7 @@ Prints removed/remaining counts and asserts the scroll section
 is byte-identical afterwards. `--dry-run` reports without writing.
 
 Run: python3 tools/delete_diffs.py <rel> [<rel>...] [--dry-run] [--region N]
+     [--addr-lo N] [--addr-hi N]   (addr bounds decimal, inclusive)
 """
 import pathlib
 import re
@@ -26,7 +27,7 @@ def split_sections(lines):
     return start, end
 
 
-def delete(lines, rels, dry_run=False, region=None):
+def delete(lines, rels, dry_run=False, region=None, addr_lo=None, addr_hi=None):
     start, end = split_sections(lines)
     head, scroll = lines[:start], lines[start:end]
     tail = lines[end:]
@@ -38,6 +39,18 @@ def delete(lines, rels, dry_run=False, region=None):
             if region is not None:
                 rm = re.match(r"^\s*\(\d+, (\d+),", line)
                 if not rm or int(rm.group(1)) != region:
+                    kept.append(line)
+                    continue
+            if addr_lo is not None or addr_hi is not None:
+                am = re.match(r"^\s*\(\d+, \d+, (0x[0-9A-Fa-f]+|\d+),", line)
+                if not am:
+                    kept.append(line)
+                    continue
+                addr = int(am.group(1), 0)
+                if addr_lo is not None and addr < addr_lo:
+                    kept.append(line)
+                    continue
+                if addr_hi is not None and addr > addr_hi:
                     kept.append(line)
                     continue
             removed += 1
@@ -59,13 +72,24 @@ def main(argv):
         i = argv.index("--region")
         region = int(argv[i + 1])
         argv = argv[:i] + argv[i + 2:]
+    addr_lo = addr_hi = None
+    for flag in ("--addr-lo", "--addr-hi"):
+        if flag in argv:
+            i = argv.index(flag)
+            if flag == "--addr-lo":
+                addr_lo = int(argv[i + 1], 0)
+            else:
+                addr_hi = int(argv[i + 1], 0)
+            argv = argv[:i] + argv[i + 2:]
     args = [a for a in argv if a != "--dry-run"]
     if not args:
         print(__doc__)
         return 2
     rels = {int(a) for a in args}
     lines = ASSETS.read_text().splitlines()
-    removed, remaining = delete(lines, rels, dry_run=dry, region=region)
+    removed, remaining = delete(
+        lines, rels, dry_run=dry, region=region, addr_lo=addr_lo, addr_hi=addr_hi
+    )
     verb = "would remove" if dry else "removed"
     print(f"{verb} {removed} GAMEPLAY_DIFFS entries for rels {sorted(rels)}; "
           f"{remaining} remain")
