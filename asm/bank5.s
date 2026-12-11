@@ -939,5 +939,136 @@ j9139:
         sta $55
 j9167:
         rts
-.incbin "build/rom.nes", $15178, $2E98
+; --- Hand asm: bank5 $9168 table + $9173 routines ($9168-$9258).
+; $9168 table (lda $9168,x at $9183; lda $916B,x at $9188; lda $916E,y at $919C):
+        .byte $64, $74, $74, $78, $70, $80, $21, $CB, $45, $F4, $FF
+; $9173 (entry unproven: no jsr/jmp xref):
+        lda $54
+        cmp #$12
+        bne j9194
+        lda #$00
+        sta $3F
+        sta $32
+        sta $33
+        ldx #$02
+j9183:
+        lda $9168,x
+        sta $38,x
+        lda $916B,x
+        sta $3B,x
+        dex
+        bpl j9183
+        inc $0761
+        rts
+j9194:
+        lda $54
+        cmp #$10
+        bne j91a5
+        ldy #$04
+j919c:
+        lda $916E,y
+        sta $0302,y
+        dey
+        bpl j919c
+j91a5:
+        inc $33
+        rts
+; $91A8 (entry unproven: no jsr/jmp xref):
+        lda $37
+        bne j91b3
+        ldy $55
+        lda $90AE,y
+        sta $37
+j91b3:
+        dec $37
+        bne j921b
+        lda $90B6
+        sta $00
+        lda $90B7
+        sta $01
+        lda #$3F
+        sta $0302
+        lda #$00
+        sta $0303
+        lda #$04
+        sta $0304
+        lda $55
+        asl a
+        asl a
+        tay
+        ldx #$00
+j91d7:
+        lda ($00),y
+        sta $0305,x
+        iny
+        inx
+        cpx #$04
+        bne j91d7
+        lda #$3F
+        sta $0309
+        lda #$08
+        sta $030A
+        lda #$04
+        sta $030B
+        ldx #$00
+        lda $55
+        asl a
+        asl a
+        ora #$20
+        tay
+j91fa:
+        lda ($00),y
+        sta $030C,x
+        iny
+        inx
+        cpx #$04
+        bne j91fa
+        lda #$FF
+        sta $030C,x
+        inc $55
+        lda $55
+        cmp #$08
+        bne j921b
+        lda #$00
+        sta $55
+        lda $9057
+        sta $33
+j921b:
+        rts
+; $921C (entry unproven: no jsr/jmp xref):
+        lda #$01
+        sta $07A0
+        lda #$00
+        sta $0775
+        sta $0776
+        ldy #$69
+j922b:
+        sta $0700,y
+        dey
+        bne j922b
+        ldy #$C0
+j9233:
+        sta $0700,y
+        iny
+        bne j9233
+        ldy #$0F
+j923b:
+        sta $E0,y
+        dey
+        bpl j923b
+        jsr $D293
+        inc $076C
+        rts
+; $9248 (entry unproven: no jsr/jmp xref):
+        jsr $8C8B
+        lda $F7
+        and #$10
+        beq j9254
+        inc $0761
+j9254:
+        rts
+; $9255:
+        inc $0736
+        rts
+.incbin "build/rom.nes", $15269, $2DA7
 
