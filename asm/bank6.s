@@ -1993,5 +1993,153 @@ k9c40:
         sta $07E6
         sta $07E5
         sta $07E4
-.incbin "build/rom.nes", $19C97, $2379
+; --- Hand asm: bank6 $9C87 tick complex ($9C87-$9DA7).
+; $9C87 entry (jmp $9B21 + fallthrough from $9C74 in prior slice). beq k9c3d below
+; uses trampoline label from prior slice. $FF pad $9DA8-$9FFF follows (separate .res).
+; $9C87:
+        lda $07FE
+        beq k9c91
+        lda #$00
+        sta $07E3
+k9c91:
+        dec $07E7
+        bne k9cc3
+        ldy $07EB
+        inc $07EB
+        lda ($E0),y
+        beq k9c3d
+        jsr $906F
+        sta $07E7
+        lda $07FE
+        bne k9cde
+        txa
+        and #$3E
+        jsr $9067
+        beq k9cc3
+        lda $07FB
+        and #$04
+        beq k9cbe
+        lda #$18
+        bne k9cc0
+k9cbe:
+        lda #$2F
+k9cc0:
+        sta $07E3
+k9cc3:
+        lda $07FE
+        bne k9cde
+        jsr $9097
+        lda $07E3
+        beq k9cd4
+        lsr a
+        dec $07E3
+k9cd4:
+        tay
+        lda $9135,y
+        tax
+        ldy #$7F
+        jsr $9038
+k9cde:
+        lda $07FF
+        ora $07DF
+        beq k9ceb
+        lda #$00
+        sta $07E2
+k9ceb:
+        dec $07E6
+        bne k9d1e
+        ldy $07EA
+        inc $07EA
+        lda ($E0),y
+        jsr $906F
+        sta $07E6
+        lda $07FF
+        ora $07DF
+        bne k9d3c
+        txa
+        and #$3E
+        jsr $9042
+        beq k9d1e
+        lda $07FB
+        and #$04
+        beq k9d19
+        lda #$18
+        bne k9d1b
+k9d19:
+        lda #$2F
+k9d1b:
+        sta $07E2
+k9d1e:
+        lda $07FF
+        ora $07DF
+        bne k9d3c
+        jsr $9089
+        lda $07E2
+        beq k9d32
+        lsr a
+        dec $07E2
+k9d32:
+        tay
+        lda $9135,y
+        tax
+        ldy #$7F
+        jsr $9031
+k9d3c:
+        dec $07E5
+        bne k9d6c
+        ldy $07E9
+        inc $07E9
+        lda ($E0),y
+        jsr $906F
+        sta $07E5
+        lda $07FD
+        and #$0A
+        bne k9d6c
+        lda $07FB
+        and #$10
+        bne k9d61
+        ldy #$1F
+        bne k9d63
+k9d61:
+        ldy #$60
+k9d63:
+        sty $4008
+        txa
+        and #$3E
+        jsr $906B
+k9d6c:
+        lda $07E8
+        beq k9da7
+        dec $07E4
+        bne k9da7
+k9d76:
+        ldy $07E8
+        inc $07E8
+        lda ($E0),y
+        bne k9d87
+        lda $E4
+        sta $07E8
+        bne k9d76
+k9d87:
+        jsr $906F
+        sta $07E4
+        lda $07FD
+        ora $07E0
+        bne k9da7
+        txa
+        and #$3E
+        bne k9d9e
+        lda #$10
+        bne k9da4
+k9d9e:
+        ldx #$0A
+        ldy #$38
+        lda #$17
+k9da4:
+        jsr $959D
+k9da7:
+        rts
+; --- Hand asm: bank6 $9DA8 FF padding ($9DA8-$9FFF).
+        .res $258, $FF
+.incbin "build/rom.nes", $1A010, $2000
 
