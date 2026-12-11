@@ -5249,5 +5249,28 @@ jbac0:
         .byte $00, $00, $00, $00, $00, $00, $00, $00, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
 ; --- Hand asm: bank5 $BB15 FF padding ($BB15-$BB94).
         .res $80, $FF
-.incbin "build/rom.nes", $17BA5, $46B
+; --- Hand asm: bank5 $BB95 sparse table records ($BB95-$BBD4).
+; Records ; next $BBD5.
+        .byte $FB, $FF, $FF, $9B, $FD, $9F, $FF, $FA, $FF, $FB, $FD, $FF, $BF, $F9, $FF, $FF
+        .byte $FF, $FF, $FF, $BF, $EF, $AB, $FE, $EF, $FF, $FD, $FD, $FF, $F9, $97, $9F, $BF
+        .byte $F5, $9F, $FB, $F5, $EF, $FF, $FB, $FF, $7F, $FF, $FF, $FF, $FF, $FF, $FF, $DF
+        .byte $DF, $DF, $FB, $FD, $FB, $FF, $FF, $DF, $F9, $FF, $EF, $FD, $FF, $F3, $FF, $DF
+; --- Hand asm: bank5 $BBD5 FF padding ($BBD5-$BBF4).
+        .res $20, $FF
+; --- Hand asm: bank5 $BBF5 records records ($BBF5-$BCBE).
+; Records ; next $BCBF.
+        .byte $3F, $00, $20, $0F, $30, $12, $16, $0F, $30, $30, $30, $0F, $30, $30, $30, $0F
+        .byte $30, $30, $30, $0F, $18, $36, $2A, $0F, $16, $27, $30, $0F, $30, $30, $30, $0F
+        .byte $27, $27, $0F, $FF, $20, $6A, $0B, $EC, $F4, $DE, $F4, $E5, $F4, $DE, $F4, $DC
+        .byte $F4, $ED, $20, $82, $01, $CA, $20, $83, $5A, $CB, $20, $9D, $01, $CA, $20, $A2
+        .byte $D2, $CC, $20, $BD, $D2, $CC, $20, $C7, $06, $F6, $E7, $DA, $E6, $DE, $F6, $20
+        .byte $D2, $07, $F6, $E5, $DE, $EF, $DE, $E5, $F6, $21, $10, $0B, $C9, $F6, $D0, $F4
+        .byte $FA, $F6, $D0, $F4, $F8, $F6, $D0, $21, $70, $0B, $C9, $F6, $D0, $F4, $FA, $F6
+        .byte $D0, $F4, $F8, $F6, $D0, $21, $D0, $0B, $C9, $F6, $D0, $F4, $FA, $F6, $D0, $F4
+        .byte $F8, $F6, $D0, $22, $46, $12, $EB, $DE, $E0, $E2, $EC, $ED, $DE, $EB, $F4, $F2
+        .byte $E8, $EE, $EB, $F4, $E7, $DA, $E6, $DE, $21, $29, $03, $00, $00, $00, $21, $89
+        .byte $03, $00, $00, $00, $21, $E9, $03, $00, $00, $00, $22, $A6, $10, $DE, $E5, $E2
+        .byte $E6, $E2, $E7, $DA, $ED, $E2, $E8, $E7, $F4, $E6, $E8, $DD, $DE, $22, $E2, $01
+        .byte $CA, $22, $E3, $5A, $CB, $22, $FD, $01, $CA, $FF
+.incbin "build/rom.nes", $17CCF, $341
 
