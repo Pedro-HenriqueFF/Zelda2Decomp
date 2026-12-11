@@ -2075,18 +2075,6 @@ impl Core {
 
     /// One stage-9 frame: `$03A3` stream-length reset (NMI handler
     /// writes it after each upload), driver frame, `$03A4` upload.
-    /// `$D2EC` upload of the $0302 stream + reset ($0301=0,
-    /// $0302=$FF), per $87F3 tail interleaving.
-    fn upload_0302(&mut self) {
-        let mut page = [0u8; 256];
-        page.copy_from_slice(&self.m.ram[0x300..0x400]);
-        self.m.upload_stream(0x0302, &|a: u16| {
-            page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
-        });
-        self.m.ram[0x301] = 0;
-        self.m.ram[0x302] = 0xFF;
-    }
-
     fn stage9_upload_frame(&mut self) {
         use crate::staging;
         // $D250 NMI shadow hide (entries 1..63 Y := $F8) before the
