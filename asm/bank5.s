@@ -5272,5 +5272,22 @@ jbac0:
         .byte $03, $00, $00, $00, $21, $E9, $03, $00, $00, $00, $22, $A6, $10, $DE, $E5, $E2
         .byte $E6, $E2, $E7, $DA, $ED, $E2, $E8, $E7, $F4, $E6, $E8, $DD, $DE, $22, $E2, $01
         .byte $CA, $22, $E3, $5A, $CB, $22, $FD, $01, $CA, $FF
-.incbin "build/rom.nes", $17CCF, $341
+; --- Hand asm: bank5 $BCBF records records ($BCBF-$BDA0).
+; Records $BD03; next $BDA1.
+        .byte $20, $64, $58, $CB, $20, $66, $14, $F4, $EB, $DE, $E0, $E2, $EC, $ED, $DE, $EB
+        .byte $F4, $F2, $E8, $EE, $EB, $F4, $E7, $DA, $E6, $DE, $F4, $21, $ED, $03, $DE, $E7
+        .byte $DD, $22, $24, $01, $CA, $22, $25, $57, $CB, $22, $3C, $01, $CA, $22, $44, $C7
+        .byte $CC, $22, $5C, $C7, $CC, $23, $24, $01, $CA, $23, $25, $57, $CB, $23, $3C, $01
+        .byte $CA, $22, $46, $15, $DA, $F4, $DB, $F4, $DC, $F4, $DD, $F4, $DE, $F4, $DF, $F4
+        .byte $E0, $F4, $E1, $F4, $E2, $F4, $E3, $F4, $E4, $22, $86, $15, $E5, $F4, $E6, $F4
+        .byte $E7, $F4, $E8, $F4, $E9, $F4, $EA, $F4, $EB, $F4, $EC, $F4, $ED, $F4, $EE, $F4
+        .byte $EF, $22, $C6, $0B, $F0, $F4, $F1, $F4, $F2, $F4, $F3, $F4, $F6, $F4, $CF, $23
+        .byte $06, $13, $D0, $F4, $D1, $F4, $D2, $F4, $D3, $F4, $D4, $F4, $D5, $F4, $D6, $F4
+        .byte $D7, $F4, $D8, $F4, $D9, $FF, $20, $64, $58, $CB, $20, $67, $12, $F4, $DE, $E5
+        .byte $E2, $E6, $E2, $E7, $DA, $ED, $E2, $E8, $E7, $F4, $E6, $E8, $DD, $DE, $F4, $21
+        .byte $ED, $03, $DE, $E7, $DD, $FF, $DA, $DB, $DC, $DD, $DE, $DF, $E0, $E1, $E2, $E3
+        .byte $E4, $E5, $E6, $E7, $E8, $E9, $EA, $EB, $EC, $ED, $EE, $EF, $F0, $F1, $F2, $F3
+        .byte $F6, $CF, $00, $00, $00, $00, $00, $D0, $D1, $D2, $D3, $D4, $D5, $D6, $D7, $D8
+        .byte $D9, $F4
+.incbin "build/rom.nes", $17DB1, $25F
 
