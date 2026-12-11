@@ -61318,18 +61318,3 @@ pub static NAME_LETTER_DIFFS: &[(u8, u8, u16, u8)] = &[
     (3, 1, 0x00cf, 0xda),
     (3, 1, 0x04cf, 0xda),
 ];
-
-/// FS-created transition SRAM writes (rel, addr, val).
-pub static FS_CREATED_SRAM_DIFFS: &[(u16, u16, u8)] = &[
-    (2, 0x173a, 0x69),
-    (3, 0x1498, 0x69),
-    (3, 0x173a, 0xa5),
-    (4, 0x1400, 0xa5),
-    (4, 0x142c, 0xda),
-    (4, 0x142d, 0xda),
-    (4, 0x142e, 0xda),
-    (4, 0x1498, 0xa5),
-    (7, 0x173a, 0x5a),
-    (8, 0x1498, 0x5a),
-    (9, 0x1400, 0x5a),
-];

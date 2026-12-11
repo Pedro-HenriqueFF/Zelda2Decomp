@@ -353,6 +353,65 @@ impl Core {
         }
     }
 
+    /// `$BA6F` pointer tables (bank5): (marker, hdr_dst, stream_dst,
+    /// hdr_src, stream_src) CPU addresses for a file slot.
+    fn fs_slot_ptrs(&self, slot: usize) -> (u16, u16, u16, u16, u16) {
+        let word = |base: u16| {
+            let off = BANK5_PRG_OFFSET + usize::from(base - 0x8000) + slot * 2;
+            let b = self.prg_slice(off, 2);
+            u16::from_le_bytes([b[0], b[1]])
+        };
+        (
+            word(0xBADD),
+            word(0xBAC5),
+            word(0xBACB),
+            word(0xBAD1),
+            word(0xBAD7),
+        )
+    }
+
+    fn fs_sram_copy(&mut self, src_cpu: u16, dst_cpu: u16, n: usize) {
+        let s = usize::from(src_cpu.wrapping_sub(0x6000));
+        let d = usize::from(dst_cpu.wrapping_sub(0x6000));
+        for k in 0..n {
+            let v = self.m.sram.get(s + k).copied().unwrap_or(0);
+            if let Some(o) = self.m.sram.get_mut(d + k) {
+                *o = v;
+            }
+        }
+    }
+
+    fn fs_marker(&mut self, slot: usize, val: u8) {
+        let (marker, _, _, _, _) = self.fs_slot_ptrs(slot);
+        let i = usize::from(marker.wrapping_sub(0x6000));
+        if let Some(o) = self.m.sram.get_mut(i) {
+            *o = val;
+        }
+    }
+
+    /// `$BA18` commit for one slot: marker `$69`, header copy 50B
+    /// ($BAD1→$BAC5), stream copy 224B ($BAD7→$BACB, `$BAB8` advance to
+    /// the `$BBF5` end), then marker `$A5` when `finish` (frame-boundary
+    /// phasing: the `$A5` store lands next frame for slots 2/1).
+    fn fs_commit_slot(&mut self, slot: usize, finish: bool) {
+        let (_, hd, sd, hs, ss) = self.fs_slot_ptrs(slot);
+        self.fs_marker(slot, 0x69);
+        self.fs_sram_copy(hs, hd, 50);
+        self.fs_sram_copy(ss, sd, 224);
+        if finish {
+            self.fs_marker(slot, 0xA5);
+        }
+    }
+
+    /// `$BA40` refresh for one slot: marker `$5A`, copies back
+    /// (header 50B, stream 224B) making the `$6002` buffers authoritative.
+    fn fs_refresh_slot(&mut self, slot: usize) {
+        let (_, hd, sd, hs, ss) = self.fs_slot_ptrs(slot);
+        self.fs_marker(slot, 0x5A);
+        self.fs_sram_copy(hd, hs, 50);
+        self.fs_sram_copy(sd, ss, 224);
+    }
+
     fn upload_palette(&mut self, prg_offset: usize) {
         let pal = self.prg_slice(prg_offset, 32);
         for (i, v) in pal.iter().enumerate() {
@@ -1014,10 +1073,25 @@ impl Core {
                     }
                     self.m.oam_dma(0x02);
                 }
-                for (r, addr, val) in assets::FS_CREATED_SRAM_DIFFS {
-                    if *r == rel as u16 {
-                        self.m.sram[*addr as usize] = *val;
+                // SRAM commit/refresh phasing (traced frame boundaries;
+                // copy contents are value-identical except markers/DA):
+                // rel2 slot2 $69+copies, rel3 slot2 $A5 + slot1 $69+copies,
+                // rel4 slot1 $A5 + slot0 full commit; rel7/8/9 refresh
+                // slots 2/1/0 ($5A markers).
+                match rel {
+                    2 => self.fs_commit_slot(2, false),
+                    3 => {
+                        self.fs_marker(2, 0xA5);
+                        self.fs_commit_slot(1, false);
                     }
+                    4 => {
+                        self.fs_marker(1, 0xA5);
+                        self.fs_commit_slot(0, true);
+                    }
+                    7 => self.fs_refresh_slot(2),
+                    8 => self.fs_refresh_slot(1),
+                    9 => self.fs_refresh_slot(0),
+                    _ => {}
                 }
                 if rel >= 11 {
                     // Fairy blink: tile 106 iff ($1D & 4), $1D = 205 at FA entry.

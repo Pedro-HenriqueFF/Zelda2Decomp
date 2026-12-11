@@ -14,7 +14,7 @@ record the date here when verified.
 
 | Role (PORT phase) | Session ID | Area / handoff dir | Liveness |
 |---|---|---|---|
-| bank5 streams & title/setup tables (was: bank5 asm) | `ses_d9d9b22e0ffetY1bz5ixya9CVy` | `/tmp/opencode/bank5/` | unverified |
+| bank5 streams & title/setup tables (was: bank5 asm) | `ses_d9a6d347effe6MkyBub6Zrpal5` | `/tmp/opencode/bank5/` | **verified 2026-12-11** (completed block001: FS_CREATED `$BA18/$BA40` mapping; predecessor `ses_d9d9b22e0…` confirmed dead) |
 | staging records & stream builders (was: bank4 asm) | `ses_d9d9b22e2ffecuB0X6jyYTMXNq` | `/tmp/opencode/bank4/` | unverified |
 | enemy builders & dispatch tables (was: freed asm) | `ses_d9d9b22daffe2kGDej63vFqTCX` | `/tmp/opencode/freed/` | unverified |
 | trace-search / oracle cross-checks (was: support asm) | `ses_d9d96ea94ffebK9Bu3KVLh9ZRD` | `/tmp/opencode/support/` | unverified |
