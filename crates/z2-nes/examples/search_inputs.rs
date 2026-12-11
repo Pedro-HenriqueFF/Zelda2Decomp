@@ -314,13 +314,13 @@ fn main() -> Result<(), String> {
 /// Beam search over the screen39 bird encounter (Q6, 2026-12-11).
 /// Snapshots the runner at bird contact (default f1449), then expands
 /// 12-frame action segments, keeping the best `SEARCH_BEAM_WIDTH`
-/// nodes scored by (alive, kills, scroll progress, all-enemies-clear
-/// bonus). Death = $70 zero-crossing in stage 5 after $70 was seen
-/// nonzero (stage-5 entry itself flashes $70=0 for 1f — probed
-/// 2026-12-11; $70 is a stage timer, not HP) or stage-01 re-entry
-/// (respawn signature). Success = town candidate ($0706==1 or
-/// $0707!=0) or survival to SEARCH_BEAM_END. Writes the best full
-/// script to out_path in record_golden format either way.
+/// nodes scored by (alive, kills, $0774 damage dealt, scroll
+/// progress, all-enemies-clear bonus). Death = stage-09 reload entry
+/// (respawn signature; $70==0 flashes at every stage-5 entry and
+/// stage 01 is battle START — both falsified as death criteria by
+/// probe 2026-12-11). Success = town candidate ($0706==1 or
+/// $0707!=0), $0561 change, or survival to SEARCH_BEAM_END. Writes
+/// the best full script to out_path in record_golden format.
 fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), String> {
     let env_u64 = |k: &str, d: u64| {
         std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d)
@@ -363,10 +363,14 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         kills: u32,
         /// Type-weighted kill score (type13/33 kills unlock the exit).
         kill_score: i64,
+        /// Cumulative enemy HP damage dealt ($0774 drops; hit gradient).
+        dmg: i64,
+        /// Previous frame's $0774 (shared enemy HP pool, $E2EF).
+        prev774: u8,
         /// Previous frame's active-slot bitmask ($B6+s>0), for kill edges.
         prev_active: u8,
     }
-    let score = |r: &Runner, kill_score: i64| -> i64 {
+    let score = |r: &Runner, kill_score: i64, dmg: i64| -> i64 {
         // Kill-reward + progress (2026-12-11: beam4 progress-only died
         // at the right edge to the type13 pair; sword kills on the
         // edge blockers must be rewarded or the beam never fights).
@@ -382,7 +386,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
             }
         }
         let clear_bonus = if any_enemy { 0 } else { 100_000 };
-        clear_bonus + kill_score + scroll * 10 + cc - best
+        clear_bonus + kill_score + dmg * 50 + scroll * 10 + cc - best
     };
     let active_mask = |r: &Runner| -> u8 {
         let mut m = 0u8;
@@ -426,6 +430,8 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         seen_hp: r.bus.ram_byte(0x70) != 0,
         kills: 0,
         kill_score: 0,
+        dmg: 0,
+        prev774: r.bus.ram_byte(0x774),
         prev_active: init_mask,
     }];
     let mut frame = start;
@@ -446,18 +452,22 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                 let mut seen_hp = node.seen_hp;
                 let mut kills = node.kills;
                 let mut kill_score = node.kill_score;
+                let mut dmg = node.dmg;
+                let mut prev774 = node.prev774;
                 let mut prev_active = node.prev_active;
                 let mut prev_stage = node.runner.bus.ram_byte(0x736);
                 for _ in 0..this_seg {
                     nr.run_frames(&[a], 500_000).map_err(|e| e.to_string())?;
                     let hp0 = nr.bus.ram_byte(0x70) == 0;
                     let stage_now = nr.bus.ram_byte(0x736);
-                    // Death: $70 zero-crossing in stage 5 after seen
-                    // nonzero, OR encounter re-init (stage 01 entry
-                    // after leaving it — the respawn signature).
-                    if (hp0 && stage_now == 5 && seen_hp)
-                        || (stage_now == 1 && prev_stage != 1 && frame > start)
-                    {
+                    // Death = reload entry (stage 09 after leaving it).
+                    // Earlier candidates falsified by probes: $70==0 in
+                    // stage 5 flashes 1f at EVERY battle entry, and
+                    // stage 01 is battle START (beam7 died on all actions
+                    // within 25f via encounter re-init from the f5600
+                    // snapshot). Respawn reload is the objective-level
+                    // failure for the town search.
+                    if stage_now == 9 && prev_stage != 9 && frame > start {
                         dead = true;
                         break;
                     }
@@ -480,11 +490,16 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                         }
                     }
                     prev_active = cur_active;
+                    let cur774 = nr.bus.ram_byte(0x774);
+                    if cur774 < prev774 {
+                        dmg += i64::from(prev774 - cur774);
+                    }
+                    prev774 = cur774;
                 }
                 let mut acts = node.acts.clone();
                 acts.push(a);
                 if town(&nr) {
-                    eprintln!("beam: TOWN CANDIDATE at f{} (score {})", frame + this_seg as u64, score(&nr, kill_score));
+                    eprintln!("beam: TOWN CANDIDATE at f{} (score {})", frame + this_seg as u64, score(&nr, kill_score, dmg));
                     write_script(&acts)?;
                     return Ok(());
                 }
@@ -493,7 +508,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                         "beam: NEW SCREEN ${:02x} (was ${init_screen:02x}) at f{} (score {})",
                         nr.bus.ram_byte(0x561),
                         frame + this_seg as u64,
-                        score(&nr, kill_score)
+                        score(&nr, kill_score, dmg)
                     );
                     write_script(&acts)?;
                     return Ok(());
@@ -504,6 +519,8 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                     seen_hp,
                     kills,
                     kill_score,
+                    dmg,
+                    prev774,
                     prev_active,
                 };
                 if dead {
@@ -512,7 +529,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                         best_dead = Some((s, cand_node));
                     }
                 } else {
-                    let s = score(&cand_node.runner, cand_node.kill_score);
+                    let s = score(&cand_node.runner, cand_node.kill_score, cand_node.dmg);
                     cand.push((s, cand_node));
                 }
             }
@@ -526,11 +543,12 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         }
         cand.sort_by_key(|x| std::cmp::Reverse(x.0));
         eprintln!(
-            "beam f{}: best score {} hp={:02x} kills={} alive={}",
+            "beam f{}: best score {} hp={:02x} kills={} dmg={} alive={}",
             frame + this_seg as u64,
             cand[0].0,
             cand[0].1.runner.bus.ram_byte(0x70),
             cand[0].1.kills,
+            cand[0].1.dmg,
             cand.len()
         );
         cand.truncate(width);
