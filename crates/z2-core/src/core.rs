@@ -2258,6 +2258,13 @@ impl Core {
             self.m.ram[0x3A3] = 0;
             self.m.ram[0x3A4] = 0xFF;
         }
+        // $D250 NMI shadow hide (entries 1..63 Y := $F8) before the
+        // sprite builders; machine OAM untouched (diffs carry it
+        // until shadow DMA is enabled). Builders rewrite the
+        // visible entries later this frame.
+        for i in (4..256).step_by(4) {
+            self.m.ram[0x200 + i] = 0xF8;
+        }
         // Sprite builder runs after integrate+walk_scroll: capture
         // X from post-integrate world / post-scroll positions.
         {
