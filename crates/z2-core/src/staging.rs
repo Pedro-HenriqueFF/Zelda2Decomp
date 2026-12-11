@@ -3565,15 +3565,9 @@ pub fn stream_8a79_step(ram: &mut [u8], max_packs: usize) -> (bool, usize) {
         pack |= pack87(ram_get(ram, 0x470 + u16::from(y))) << 4;
         pack |= pack87(ram_get(ram, 0x471 + u16::from(y))) << 6;
         if ram_get(ram, 0x562) & 4 != 0 && t77 & 0x0F != 0x0E {
-            // 4x (asl a; rol $00): nibble swap via $00 accumulator.
-            let mut acc: u8 = 0;
-            let mut a = pack;
-            for _ in 0..4 {
-                let c = a >> 7;
-                a <<= 1;
-                acc = (acc << 1) | c;
-            }
-            pack = acc;
+            // 4x (asl a; rol $00) then ora $00: true nibble swap
+            // (asm $8AF0-$8B0x; NOT a full bit-reverse).
+            pack = ((pack & 0x0F) << 4) | ((pack & 0xF0) >> 4);
         }
         ram_set(ram, 0x305 + u16::from(cnt), pack);
         packs += 1;
