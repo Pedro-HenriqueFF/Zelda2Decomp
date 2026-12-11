@@ -4280,5 +4280,125 @@ jb40c:
 ; $B41D:
         inc $073B
         rts
-.incbin "build/rom.nes", $17431, $BDF
+; --- Hand asm: bank5 $B421 routines ($B421-$B4FC).
+; $B421 (entry unproven: no jsr/jmp xref):
+        bmi jb46b
+        rts
+; $B424 (dispatch idx2 target $B425 skips sei):
+        sei
+        ldy $073E
+        bne jb433
+        lda #$06
+        sta $0725
+        inc $073E
+        rts
+jb433:
+        dey
+        bne jb443
+        lda #$07
+        sta $0725
+        inc $073E
+        lda #$00
+        sta $19
+        rts
+jb443:
+        lda #$00
+        sta $0726
+        lda $F5
+        and #$10
+        beq jb4a6
+        lda $19
+        cmp #$03
+        bne jb462
+        lda #$00
+        sta $073E
+        sta $073B
+        lda #$01
+        sta $0736
+        rts
+jb462:
+        lda $19
+        asl a
+        tax
+        lda $BAD1,x
+        sta $00
+jb46b:
+        lda $BAD2,x
+        sta $01
+        ldy #$31
+jb472:
+        lda $BAE3,y
+        sta ($00),y
+        dey
+        bpl jb472
+        lda #$08
+        sta $EB
+        iny
+        lda $B95E
+        sta $00
+        lda $B95F
+        sta $01
+        lda $BAD7,x
+        sta $02
+        lda $BAD8,x
+        sta $03
+jb493:
+        lda ($00),y
+        sta ($02),y
+        jsr $BAB8
+        lda $00
+        cmp #$F5
+        bne jb493
+        lda $01
+        cmp #$BB
+        bne jb493
+jb4a6:
+        lda $F5
+        and #$20
+        beq jb4bc
+        lda #$04
+        sta $EB
+        inc $19
+        lda $19
+        cmp #$04
+        bne jb4bc
+        lda #$00
+        sta $19
+jb4bc:
+        jsr $B502
+        lda $19
+        cmp #$03
+        beq jb4d5
+        asl a
+        bne jb4cb
+        clc
+        adc #$01
+jb4cb:
+        and $1A
+        beq jb4d5
+        inc $19
+        asl a
+        jmp $B4CB
+jb4d5:
+        ldx $19
+        lda $B421,x
+        sta $1B
+        lda #$4C
+        .byte $8D, $4D, $00
+        ldy $1B
+        dey
+        dey
+        dey
+        dey
+        jsr $B574
+        lda #$2C
+        ldy #$58
+        jsr $B596
+        lda #$20
+        sta $00
+        lda #$CD
+        sta $01
+        jsr $B529
+        rts
+.incbin "build/rom.nes", $1750D, $B03
 
