@@ -89,3 +89,7 @@ Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pu
   palette exactly and framebuffers to 99.7% (split line only); boot phase differs
   by 2 frames between emulators (comparator auto-aligns lag −4..+4), RAM stack page
   differs by power-on pattern, and sampler phase affects the `$FF` shadow byte.
+- Port-vs-probe RAM/OAM diagnosis (`tools/ramdiff.py`, `tools/shadow_probe.py`,
+  `tools/watch_ram` via `cargo run -p z2-nes --example watch_ram`): records are
+  same-frame aligned (record N = NMI+main of frame N in both dumps) — compare
+  port shadow page $0200 vs ref machine OAM at the same frame N, never N+1.

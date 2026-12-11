@@ -9,6 +9,13 @@ Run: python3 tools/ramdiff.py <port.bin> <ref.bin> <frame>
      python3 tools/ramdiff.py <port.bin> <ref.bin> --range A-B
 Options: --max N (diffs shown per region, default 12),
          --regions RAM,SRAM,NT,PAL,OAM (subset filter).
+
+Frame alignment: port record N and ref probe record N cover the
+same frame (NMI + main of frame N). Shadow-vs-machine OAM probes
+must therefore compare SAME frame: port RAM $0200 page at frame N
+vs ref OAM slice at frame N (not N+1 — the +1 comparison
+fabricates X/tile residuals; established 2026-12-11, walk1
+rel248/420 samples).
 """
 import pathlib
 import sys
