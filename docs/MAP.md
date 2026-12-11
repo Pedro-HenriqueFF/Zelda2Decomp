@@ -248,6 +248,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank5 `$97C4` D385 dispatch | $97C6 dispatch head + 8-word table + idx bodies (HAND ASM, $97C4-$98E6). Gate A PASS. |
 | bank5 `$98EB` D385 dispatch | $98EB index dispatch + 6-word table + bodies (HAND ASM, $98EB-$99DB). Gate A PASS. |
 | bank5 `$99DC` table/routines | $99DC table + $99E2/$9A0F/$9A50/$9A77 routines (HAND ASM, $99DC-$9A84). Gate A PASS. |
+| bank5 `$9E38` routines | $9E38/$9E42/$9E6B/$9EBF routines (HAND ASM, $9E38-$9FC3). Gate A PASS. |
 | bank5 `$9A85` overlap/routines | Overlap table + $9A8D/$9AF5/$9B07 routines (HAND ASM, $9A85-$9B39). Gate A PASS. |
 | bank5 `$9B3A` routines | $9B3A-$9BC8 routine chain (HAND ASM, $9B3A-$9BD1). Gate A PASS. |
 | bank5 `$9BD2` routines | $9BD2-$9CC9 routines + $9C99 sprite routine (HAND ASM, $9BD2-$9CFA). Gate A PASS. |
