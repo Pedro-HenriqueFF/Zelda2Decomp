@@ -4850,5 +4850,141 @@ jb823:
         cmp #$02
         .byte $D0, $02
         inc $20
-.incbin "build/rom.nes", $17841, $7CF
+; --- Hand asm: bank5 $B831 routines ($B831-$B910).
+; $B831:
+        lda #$30
+        ldx $1F
+jb835:
+        beq jb83e
+        clc
+        adc #$10
+        dex
+        jmp $B835
+jb83e:
+        sta $23
+        lda #$90
+        ldx $20
+jb844:
+        beq jb84d
+        clc
+        adc #$10
+        dex
+        jmp $B844
+jb84d:
+        sta $25
+        lda $22
+        cmp #$1F
+        bpl jb85f
+        lda $1D
+        and #$08
+        beq jb85f
+        lda #$F8
+        sta $25
+jb85f:
+        lda $25
+        sta $0244
+        dec $0244
+        lda $23
+        sta $0247
+        lda #$FF
+        sta $0245
+        lda #$03
+        sta $0246
+        ldx #$1C
+jb878:
+        lda #$C7
+        sta $0224,x
+        lda #$F5
+        sta $0225,x
+        lda #$00
+        sta $0226,x
+        lda #$10
+        sta $0227,x
+        dex
+        dex
+        dex
+        dex
+        bpl jb878
+        lda $F5
+        and #$80
+        beq jb8c4
+        ldx $20
+        lda $1F
+jb89c:
+        cpx #$00
+        beq jb8a7
+        clc
+        adc #$0B
+        dex
+        jmp $B89C
+jb8a7:
+        pha
+        ldy $1E
+        bne jb8ae
+        ldy #$08
+jb8ae:
+        dey
+        lda $19
+        asl a
+        tax
+        lda $B23C,x
+        sta $00
+        lda $B23D,x
+        sta $01
+        pla
+        tax
+        lda $BD75,x
+        sta ($00),y
+jb8c4:
+        lda #$20
+        sta $00
+        lda #$CD
+        sta $01
+        jmp $B529
+; $B8CE (fallthrough after jmp $B529; entry unproven):
+        jmp $CF05
+; $B8D1 (entry unproven: no jsr/jmp xref):
+        ldy #$D0
+jb8d3:
+        iny
+        sec
+        sbc #$E8
+        bcs jb8db
+        dec $00
+jb8db:
+        dec $00
+        dec $00
+        dec $00
+        bpl jb8d3
+        clc
+        adc #$E8
+        bcc jb8ea
+        inc $00
+jb8ea:
+        inc $00
+        inc $00
+        inc $00
+        dey
+        sty $01
+        ldy #$D0
+jb8f5:
+        iny
+        sec
+        sbc #$64
+        bcs jb8f5
+        dec $00
+        bpl jb8f5
+        adc #$64
+        dey
+        sty $00
+        ldy #$D0
+jb906:
+        iny
+        sec
+        sbc #$0A
+        bcs jb906
+        adc #$DA
+        dey
+        rts
+.incbin "build/rom.nes", $17921, $6EF
 
