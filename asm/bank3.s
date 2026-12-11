@@ -1608,5 +1608,10 @@ h9cae:  lda $0730
         .byte $F4, $F0, $E8, $E8, $DD, $EC, $CF, $FF, $E2, $F4, $DC, $DA, $E7, $F4, $E0, $E2
         .byte $EF, $DE, $FD, $F2, $E8, $EE, $F4, $E6, $E8, $EC, $ED, $FD, $E9, $E8, $F0, $DE
         .byte $EB, $DF, $EE, $E5, $FD, $E6, $DA, $E0, $E2, $DC, $CF, $FF
-.incbin "build/rom.nes", $EFA5, $106B
+; --- Hand asm: bank3 $AF95 stream records ($AF95-$AFBD).
+; Records ; next $AFBE.
+        .byte $F2, $E8, $EE, $F4, $DA, $EB, $DE, $FD, $E9, $DE, $EB, $EC, $E2, $EC, $ED, $DE
+        .byte $E7, $ED, $FD, $DF, $E2, $E7, $DD, $F4, $E1, $DE, $DA, $EB, $ED, $FD, $E8, $EF
+        .byte $DE, $EB, $F4, $E8, $DC, $DE, $DA, $E7, $FF
+.incbin "build/rom.nes", $EFCE, $1042
 
