@@ -1917,7 +1917,9 @@ fn f27d_offscreen(ram: &mut [u8], slot: u8) {
     for y in (0..=3usize).rev() {
         let (lo, c1) = ram_get(ram, 0x4E + x).overflowing_add(F274[y]);
         let hi = ram_get(ram, 0x3C + x).wrapping_add(u8::from(c1));
-        if lo != ram_get(ram, 0x72C) || hi != ram_get(ram, 0x72A) {
+        // Hardware cmp-lo/sbc-hi compare (see f27d_link).
+        let borrow = u8::from(lo < ram_get(ram, 0x72C));
+        if hi.wrapping_sub(ram_get(ram, 0x72A)).wrapping_sub(borrow) != 0 {
             let bits = ram_get(ram, 0xC9) | F270[y];
             ram_set(ram, 0xC9, bits);
         }
@@ -2417,6 +2419,84 @@ pub fn c4cb_clear_spawn_marks(ram: &mut [u8], sram: &mut [u8]) {
         }
         y += 2;
     }
+}
+
+/// `$F27D` Link-pair variant (x=0, y=0 -> $C8/$CC): worldX
+/// $3B:$4D + $F274 offsets vs scroll16, Y-page $F0 bit, relx $CC.
+fn f27d_link(ram: &mut [u8]) {
+    const F270: [u8; 4] = [0x08, 0x04, 0x02, 0x01];
+    const F274: [u8; 4] = [0x00, 0x08, 0x10, 0x18];
+    ram_set(ram, 0xC8, 0);
+    for y in (0..=3usize).rev() {
+        let (lo, c1) = ram_get(ram, 0x4D).overflowing_add(F274[y]);
+        let hi = ram_get(ram, 0x3B).wrapping_add(u8::from(c1));
+        // Hardware 16-bit compare via cmp lo / sbc hi: bit set iff
+        // hi - scroll_hi - borrow(lo) != 0 (page-level, not exact).
+        let borrow = u8::from(lo < ram_get(ram, 0x72C));
+        if hi.wrapping_sub(ram_get(ram, 0x72A)).wrapping_sub(borrow) != 0 {
+            let bits = ram_get(ram, 0xC8) | F270[y];
+            ram_set(ram, 0xC8, bits);
+        }
+    }
+    let (_, c1) = ram_get(ram, 0x29).overflowing_add(0x10);
+    if ram_get(ram, 0x19).wrapping_add(u8::from(c1)) != 1 {
+        let bits = ram_get(ram, 0xC8) | 0xF0;
+        ram_set(ram, 0xC8, bits);
+    }
+    let relx = ram_get(ram, 0x4D).wrapping_sub(ram_get(ram, 0x72C));
+    ram_set(ram, 0xCC, relx);
+}
+
+/// Bank7 `$E079` Link probe head (via `$E070`): $A7=0; probes at
+/// $13+7 and $13+5 (extra=1), direct $EAE8 at $1D; tile compares
+/// against bank1 $851A-$8522. $8520 hit sets $E9/$050C/$B5;
+/// $851D hit (with $17==0) inc $070E. The $851F tile-edit tail,
+/// $851A/B/C tail and $E12B fallthrough are omitted (none fire
+/// on the traced rel1255 path — verified by $29 end state).
+fn e079_link(ram: &mut [u8], sram: &[u8], bank1: &[u8]) {
+    ram_set(ram, 0xA7, 0);
+    let i7 = ram_get(ram, 0x13).wrapping_add(7);
+    let out = e1be_probe(ram, sram, 0, i7, 1);
+    ram_set(ram, 0x0D, out.3);
+    let i5 = ram_get(ram, 0x13).wrapping_add(5);
+    let _ = e1be_probe(ram, sram, 0, i5, 1);
+    let out = eae8_probe(ram, sram, 0, 0x1D);
+    ram_set(ram, 0x752, 0);
+    let tile = out.3;
+    let g = |off: usize| bank1.get(off).copied().unwrap_or(0);
+    if tile == g(0x520) {
+        ram_set(ram, 0xE9, 1);
+        ram_set(ram, 0x50C, 0x10);
+        ram_set(ram, 0xB5, ram_get(ram, 0xB5).wrapping_add(1));
+        return;
+    }
+    if (tile == g(0x521) || tile == g(0x522)) && ram_get(ram, 0x29) >= 0xA5 {
+        ram_set(ram, 0x752, 0x20);
+    }
+    if tile == g(0x51D) && ram_get(ram, 0x17) == 0 {
+        ram_set(ram, 0x70E, ram_get(ram, 0x70E).wrapping_add(1));
+    }
+}
+
+/// Bank7 `$E030` Link Y settle loop (stage21 at rel1255, via
+/// $C70C): $29 from $AF stepping -$10 with $F27D+$E079 probes
+/// until $A7==0 or $29-$10 < $10; then $29+=1.
+pub fn stage21_e030(ram: &mut [u8], sram: &[u8], bank1: &[u8]) {
+    let mut a: u8 = 0xAF;
+    loop {
+        ram_set(ram, 0x29, a);
+        f27d_link(ram);
+        e079_link(ram, sram, bank1);
+        if ram_get(ram, 0xA7) == 0 {
+            break;
+        }
+        let v = a.wrapping_sub(0x10);
+        if v < 0x10 {
+            break;
+        }
+        a = v;
+    }
+    ram_set(ram, 0x29, ram_get(ram, 0x29).wrapping_add(1));
 }
 
 /// Bank0 `$8CE1` stage-10 entry (rel1292, traced): OAM0 shadow :=

@@ -1641,6 +1641,7 @@ impl Core {
                 // extra-pass chunk (hardware rel1248; block006 §1-2).
                 self.m.ram[0x75C] = 4;
                 staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
+                self.m.ram[0x736] = 0x14;
                 if let Some(sel) = &s39 {
                     self.m.ram[0xD4] = sel.main_ptr as u8;
                     self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
@@ -1656,6 +1657,7 @@ impl Core {
                 self.m.ram[0x75C] = 4;
                 self.m.ram[0x561] = 39;
                 self.m.ram[0x75A] = 1;
+                self.m.ram[0x736] = 0x14;
                 if let Some(sel) = &s39 {
                     self.m.ram[0xD4] = sel.main_ptr as u8;
                     self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
@@ -1703,15 +1705,20 @@ impl Core {
                 if orig_rel != 1249 {
                     staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
                 }
-                self.m.ram[0x732] = self.m.sram[0x97B + 4];
-                self.m.ram[0x733] = self.m.sram[0x97B + 4];
-                self.m.ram[0x734] = self.m.sram[0x982 + 4];
-                self.m.ram[0x735] = self.m.sram[0x982 + 4];
-                self.m.ram[0x720] = 1;
-                self.m.ram[0x71B] = 3;
-                self.m.ram[0x740] = 0;
-                self.m.ram[0x722] = 15;
-                self.m.ram[0x736] = 9;
+                // Epilogue regs: first load sets them here (traced
+                // end-state); reload sets them at rel1254 instead
+                // (hardware $C5F9; block006 §1).
+                if orig_rel != 1249 {
+                    self.m.ram[0x732] = self.m.sram[0x97B + 4];
+                    self.m.ram[0x733] = self.m.sram[0x97B + 4];
+                    self.m.ram[0x734] = self.m.sram[0x982 + 4];
+                    self.m.ram[0x735] = self.m.sram[0x982 + 4];
+                    self.m.ram[0x720] = 1;
+                    self.m.ram[0x71B] = 3;
+                    self.m.ram[0x740] = 0;
+                    self.m.ram[0x722] = 15;
+                    self.m.ram[0x736] = 9;
+                }
                 self.m.ram[0x3A3] = 0;
                 self.m.ram[0x72A] = 0;
                 self.m.ram[0x72B] = 0;
@@ -1723,13 +1730,18 @@ impl Core {
                 self.m.ram[0xD1] =
                     (s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN)[1] & 0x60) >> 5;
                 self.m.ram[0x51A] = 0xA5;
-                self.m.ram[0x5F] = 2;
+                // Link spawn pos: first load only — reload keeps
+                // the wiped-zero Link state until stage21/walk
+                // (ref $4D/$3B/$19 = 0 through rel1255).
+                if orig_rel != 1249 {
+                    self.m.ram[0x5F] = 2;
+                    self.m.ram[0x4D] = 112;
+                    self.m.ram[0x3B] = 1;
+                    self.m.ram[0x29] = 176;
+                    self.m.ram[0x19] = 1;
+                    self.m.ram[0x3E6] = 72;
+                }
                 self.m.ram[0x3D6] = 0;
-                self.m.ram[0x4D] = 112;
-                self.m.ram[0x3B] = 1;
-                self.m.ram[0x29] = 176;
-                self.m.ram[0x19] = 1;
-                self.m.ram[0x3E6] = 72;
                 self.m.ram[0x70] = 0;
                 self.m.ram[0x57D] = 0;
                 self.m.ram[0x479] = 0;
@@ -1846,6 +1858,23 @@ impl Core {
                     0,
                     1,
                 );
+                if orig_rel == 1254 {
+                    // $C4CB epilogue $C5F9 + $C722 tail (block006 §1).
+                    self.m.ram[0x732] = self.m.sram[0x97B + 4];
+                    self.m.ram[0x733] = self.m.sram[0x97B + 4];
+                    self.m.ram[0x734] = self.m.sram[0x982 + 4];
+                    self.m.ram[0x735] = self.m.sram[0x982 + 4];
+                    self.m.ram[0x71B] = 3;
+                    self.m.ram[0x71F] = 1;
+                    self.m.ram[0x720] = 1;
+                    self.m.ram[0x71C] = 0;
+                    self.m.ram[0x721] = 0;
+                    self.m.ram[0x740] = 0;
+                    self.m.ram[0x722] = 0x0F;
+                    self.m.ram[0x73D] = 0;
+                    self.m.ram[0x726] = self.m.ram[0x726].wrapping_add(1);
+                    self.m.ram[0x736] = self.m.ram[0x736].wrapping_add(1);
+                }
             }
             1292 => {
                 // Stage-10 entry $8CE1 (block006 §1): OAM0 + scroll
@@ -1871,8 +1900,13 @@ impl Core {
                 self.m.ram[0x746] = 0;
             }
             852 => {
-                // Reload rel1255 is stage21 (no buffer work,
-                // block006 §4); first-load rel852 keeps its chunk.
+                // Reload rel1255 is stage21 $C70C->$E030 (no buffer
+                // work, block006 §4); first-load rel852 keeps chunk.
+                if orig_rel == 1255 {
+                    self.m.ram[0x720] = self.m.ram[0x71F];
+                    self.m.ram[0x736] = 9;
+                    staging::stage21_e030(&mut self.m.ram, &self.m.sram, bank1);
+                }
                 if orig_rel != 1255 {
                     let _ = staging::build_screen_buffers_two_pass(
                         Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),

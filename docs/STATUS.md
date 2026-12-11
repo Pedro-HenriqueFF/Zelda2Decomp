@@ -675,7 +675,13 @@ assets.rs scaffolding: 52452 lines, 2 statics (GAMEPLAY 52440L/2)
   landed 2026-12-11: rel1256 hi=$24 + rel1257 hi=$20 $D2BE fills
   (+$FC/$FD/$0746=0 tail), misplaced 852/853 buffer chunks
   suppressed on reload (stage21/NTClear frames); 3670 diffs
-  deleted (assets 56131->52452 lines).
+  deleted (assets 56131->52452 lines). Epilogue+stage21 landed
+  2026-12-11: $C5F9 regs at rel1254 (846 arm skips them on reload),
+  stage21 $E030 Link-Y settle at rel1255 (head ported; $851F/$851A
+  tails omitted, none fire traced), reload Link pos stays wiped
+  until stage21 (846 spawn-pos block first-load only), $0736
+  chain $14->15->9. $F27D compare fixed to hardware cmp-lo/sbc-hi
+  page semantics in both enemy and Link variants ($C8 exact).
   Rel1247 slice pinned (watch_sram f1707): SRAM $6A7D from bank7
   `$CC35` ($CC0F link routine, $74->$6A3F,y; port never sets
   $73/$74 spawn-Y from $CCAF/$6A00 tables); OAM hides are the NMI
