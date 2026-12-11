@@ -1819,5 +1819,90 @@ j9b15:
         jsr $E9F9
         bcc j9b06
         jmp $E2EF
-.incbin "build/rom.nes", $15B4A, $24C6
+; --- Hand asm: bank5 $9B3A routines ($9B3A-$9BD1).
+; $9B3A (entry unproven: no jsr/jmp xref):
+        lda $074B
+        cmp #$81
+        bne j9b46
+        lda #$0E
+        sta $0725
+j9b46:
+        lda $0479
+        ora $0504
+        bne j9b73
+        lda #$80
+        jmp $9805
+; $9B52 (entry unproven: no jsr/jmp xref):
+        lda #$03
+        sta $80
+        ldy $0504
+        bne j9b73
+        lsr a
+        sta $9F
+        sta $3B
+        sta $3C
+        lda $4D
+        adc #$0B
+        cmp #$6C
+        beq j9b81
+        dec $4D
+        bcs j9b73
+        inc $4D
+        inc $4D
+j9b73:
+        rts
+; $9B74:
+j9b74:
+        lda #$C0
+        sta $074B
+        lda #$20
+        sta $EB
+        lda #$15
+        bne j9b83
+j9b81:
+        lda #$0D
+j9b83:
+        sta $0512
+        lda #$7C
+        sta $4E
+        lda #$B0
+        sta $2A
+        jmp $980A
+; $9B91 (entry unproven: no jsr/jmp xref):
+        lda $0512
+        cmp #$02
+        beq j9b74
+        cmp #$09
+        bcs j9b73
+        cmp #$06
+        bcc j9ba5
+        lda $12
+        lsr a
+        bcc j9b73
+j9ba5:
+        jmp $EF11
+; $9BA8 (entry unproven: no jsr/jmp xref):
+        lda #$02
+        sta $9F
+        ldy $0512
+        beq j9bba
+        lda #$0B
+        sta $80
+        inc $AF
+        jmp $EF11
+; $9BBA:
+j9bba:
+        lda #$03
+        sta $076C
+        lda #$00
+        sta $2001
+        inc $0726
+        rts
+; $9BC8 (entry unproven: no jsr/jmp xref):
+        jsr $EA1C
+        .byte $90, $78
+        lda #$F4
+        sta $87,x
+        rts
+.incbin "build/rom.nes", $15BE2, $242E
 
