@@ -3912,5 +3912,120 @@ iBafa:
         inc $81,x
 iBb54:
         rts
-.incbin "build/rom.nes", $13B65, $4AB
+; --- Hand asm: bank4 $BB55-$BC10 tick blocks ($BB55-$BC10).
+; $BB55 fallthrough after $BB54 rts (bne $BB55 byte-encoded there);
+; $BB71 jsr $BADA in prior slice. $BA53 table read at $BBA6 (prior slice).
+; $BB55:
+        lda $12
+        and #$03
+        bne iBb5e
+        dec $05DE
+iBb5e:
+        rts
+; $BB5F:
+        jsr $BE8B
+        jsr $BC4E
+        jsr $E579
+        jsr $BC11
+        lda $12
+        bne iBb6f
+iBb6f:
+        lda #$04
+; $BB71:
+        jsr $9C45
+        lda $60,x
+        pha
+        jsr $DC91
+        iny
+        sty $01
+        pla
+        sta $00
+        lda $A1,x
+        cmp #$20
+        bne iBb8a
+        lda $81,x
+        bne iBb90
+iBb8a:
+        lda $12
+        and #$1F
+        beq iBb94
+iBb90:
+        lda $00
+        sta $60,x
+iBb94:
+        lda #$00
+        sta $71,x
+        lda $AF,x
+        asl a
+        beq iBbb2
+        bcc iBba0
+        iny
+iBba0:
+        lda $01
+        cmp $60,x
+        bne iBbc4
+        lda $BA53,y
+        sta $71,x
+        lda $12
+        lsr a
+        bcc iBbb2
+        dec $AF,x
+iBbb2:
+        lda $0F
+        bpl iBbb8
+        eor #$FF
+iBbb8:
+        cmp #$60
+        bcc iBbc5
+iBbbc:
+        lda $AF,x
+        and #$7F
+        ora #$10
+        sta $AF,x
+iBbc4:
+        rts
+iBbc5:
+        cmp #$20
+        bcc iBbd7
+        lda $12
+        and #$3F
+        bne iBbd6
+        lda $051B,x
+        and #$03
+        bne iBbbc
+iBbd6:
+        rts
+iBbd7:
+        lda $A1,x
+        cmp #$20
+        bne iBbf8
+        lda $051B,x
+        and #$07
+        ora $81,x
+        bne iBbf8
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        bne iBbf8
+        jsr $BC23
+iBbf8:
+        lda $AF,x
+        asl a
+        bne iBc10
+        lda $051B,x
+        and #$07
+        bne iBc10
+        jsr $BBBC
+        lda $051B,x
+        and #$80
+        ora $AF,x
+        sta $AF,x
+iBc10:
+        rts
+.incbin "build/rom.nes", $13C21, $3EF
 
