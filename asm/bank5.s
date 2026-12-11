@@ -4508,5 +4508,108 @@ jb598:
         dex
         bpl jb598
         rts
-.incbin "build/rom.nes", $175C5, $A4B
+; --- Hand asm: bank5 $B5B5 routines ($B5B5-$B677).
+; $B5B5:
+        lda #$00
+        sta $02
+        ldy #$29
+        ldx #$04
+jb5bd:
+        lda $BAC5,x
+        sta $00
+        lda $BAC6,x
+        sta $01
+        asl $02
+        lda ($00),y
+        beq jb5d3
+        lda $02
+        ora #$01
+        sta $02
+jb5d3:
+        dex
+        dex
+        bpl jb5bd
+        rts
+; $B5D8:
+        ldx #$00
+        ldy #$00
+        jsr $B5EA
+        ldx #$32
+        ldy #$0E
+        jsr $B5EA
+        ldx #$64
+        ldy #$1C
+; $B5EA:
+        lda $6002,x
+        ora #$D0
+        sta $7F3A,y
+        lda $6003,x
+        ora #$D0
+        sta $7F3E,y
+        lda $6004,x
+        ora #$D0
+        sta $7F42,y
+        rts
+; $B603:
+        ldx #$28
+        lda #$00
+        sta $02
+        jsr $B623
+        lda #$28
+        clc
+        adc #$32
+        tax
+        lda #$06
+        sta $02
+        jsr $B623
+        lda #$28
+        clc
+        adc #$64
+        tax
+        lda #$0C
+        sta $02
+; $B623:
+        lda #$00
+        sta $00
+        lda $6002,x
+        jsr $B8D2
+        ldx $02
+        sta $7F79,x
+        tya
+        sta $7F78,x
+        lda $00
+        sta $7F77,x
+        rts
+; $B63C:
+        jsr $B502
+        lda $1A
+        and #$01
+        beq jb64c
+        ldx #$00
+        ldy #$00
+        jsr $B663
+jb64c:
+        lda $1A
+        and #$02
+        beq jb659
+        ldx #$0E
+        ldy #$06
+        jsr $B663
+jb659:
+        lda $1A
+        and #$04
+        beq jb677
+        ldx #$1C
+        ldy #$0C
+; $B663:
+        lda #$F4
+        sta $7F3A,x
+        sta $7F3E,x
+        sta $7F42,x
+        sta $7F77,y
+        sta $7F78,y
+        sta $7F79,y
+jb677:
+        rts
+.incbin "build/rom.nes", $17688, $988
 
