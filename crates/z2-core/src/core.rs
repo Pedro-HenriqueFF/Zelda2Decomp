@@ -1737,34 +1737,45 @@ impl Core {
                 // Jump-physics ground reference reset (reload reuses
                 // this arm; first load y_q is already 176).
                 self.y_q = 176;
-                // First buffer chunk: reload already ran it at
-                // rel1248 (after the wipe); first load runs here.
-                if orig_rel != 1249 {
-                    let _ = staging::build_screen_buffers_two_pass(
-                        Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
-                        s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
-                        0,
-                        &mut self.m.sram,
-                        &mut self.m.ram,
-                        12,
-                        false,
-                        0,
-                        0,
-                        false,
-                        0,
-                        0,
-                    );
-                }
-            }
-            847 => {
+                // Buffer chunk: reload ran the first chunk at
+                // rel1248 (limit 12); rel1249 continues extra to
+                // col 39 (hardware $010B=$27). First load: 12 here.
+                let (chunk_limit, chunk_partial) = if orig_rel == 1249 {
+                    (39, true)
+                } else {
+                    (12, false)
+                };
                 let _ = staging::build_screen_buffers_two_pass(
                     Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
                     s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
                     0,
                     &mut self.m.sram,
                     &mut self.m.ram,
-                    39,
-                    true,
+                    chunk_limit,
+                    chunk_partial,
+                    0,
+                    0,
+                    false,
+                    0,
+                    0,
+                );
+            }
+            847 => {
+                // Reload rel1250 finishes the extra pass (64 cols,
+                // hardware $010B=$40); first load stops at 39.
+                let (chunk_limit, chunk_partial) = if orig_rel == 1250 {
+                    (64, false)
+                } else {
+                    (39, true)
+                };
+                let _ = staging::build_screen_buffers_two_pass(
+                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
+                    0,
+                    &mut self.m.sram,
+                    &mut self.m.ram,
+                    chunk_limit,
+                    chunk_partial,
                     0,
                     0,
                     false,
@@ -1782,7 +1793,7 @@ impl Core {
                     64,
                     false,
                     3,
-                    0,
+                    if orig_rel == 1251 { 19 } else { 0 },
                     false,
                     0,
                     0,
@@ -1798,7 +1809,7 @@ impl Core {
                     64,
                     false,
                     8,
-                    20,
+                    if orig_rel == 1252 { 42 } else { 20 },
                     false,
                     0,
                     0,
@@ -1814,7 +1825,7 @@ impl Core {
                     64,
                     false,
                     8,
-                    43,
+                    if orig_rel == 1253 { 64 } else { 43 },
                     false,
                     0,
                     0,
