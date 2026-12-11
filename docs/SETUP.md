@@ -186,6 +186,62 @@ residuals in STATUS). .gitattributes forces LF; edit files inside
 WSL, not from Windows apps over the \\wsl$ path.
 ```
 
+### Current handoff — next-session prompt (2026-12-11)
+
+```text
+Continue the Zelda II decomp → native Rust port autonomously
+(read AGENTS.md + docs/STATUS.md first; HEAD bba1cfb, tree clean,
+make baseline PASS, all 4 port goldens PASS — re-verify with
+make baseline + git status).
+
+Next unit: fit the NMI-tail $12 singles model (walk2 frozen
+rel891/899/906, double rel890/897/903), then fuller DMA +
+second-walk extension. Do NOT re-derive these established facts:
+
+- Handler inc offset from vblank ≈2379cy sits ~at the 2380cy
+  record wrap (89342 dots/frame ÷ 3). Normal walk2 frames land
+  the inc at dot ~0-60 of the NEXT record; frozen = pre-inc work
+  pushes it past the wrap, double = previous handler's inc lands
+  this record + own inc lands same record.
+- Measured (z2-nes, inc dot − entry dot): normal ≈2379cy,
+  rel890 double pair = 3708cy (delayed prev) + 2201cy (own),
+  rel891 frozen = 2542cy, load-stage9 frames ≈3708cy.
+- Entry delay is prompt (≤33cy, $C07B first fetch) — SEI/entry
+  theories dead. Gate bytes $074C/$0524 are 0 throughout walk2
+  (write-watch rel888-919: NO writes) — gate-exit theories dead.
+- $9000 bank6 sound tick = 602cy constant when it runs (every
+  walk2 handler via $C1C1; $C1C1 entry skips the $07AB inc, so
+  $07AB stays $68 all walk2 — $07AB-carry-sequence theories dead).
+  Remaining variance (±~340cy) is $C1CD/$9000 duration vs APU
+  state + main-loop carry at vblank.
+- A landing-queue model (offset = 1779 + 600·sound + 20·upload
+  writes, threshold 2380) reproduces rel890 double + rel891
+  frozen exactly, but breaks load-phase attribution (stage9
+  handler uploads would defer incs hardware lands same-record,
+  shifting $12 by −2 through walk1). Frozen frames correlate
+  with end-state $501==0 (891/899/906) but not exactly.
+- Port state: inert cycle-credit skeleton in core.rs
+  (tail_credit/walk_cost_prev, cap 1 tail/frame — cannot express
+  doubles). Queue experiment reverted; HEAD stays green.
+  $0727/$0729 parity exact (rel166-988, verified).
+
+Plan: (1) in z2-nes, decompose per-handler inc offset by PC
+range (head/upload/$C1C1 joypad/$C1CD/$9000/dec loop) across
+rel888-920 and correlate the $9000/carry term with APU state +
+main-loop terminal instruction before vblank; (2) port the
+dominant duration term into an offset function; (3) replace the
+credit skeleton with landing-queue attribution (handler k lands
+frame k iff offset_k < 2380cy; cap 2 tails/frame once a slip is
+owed), re-fit BASE so load attribution stays exact; (4) verify
+$12 exact rel166-988, next_screen golden, shadow_probe walk2
+enemy entries; (5) then selective→full $4014 DMA in walk
+windows, deleting walk2 enemy diffs (306) window-by-window.
+One verified unit per commit with STATUS/MAP updates (run
+tools/sync_status.py first); never regenerate goldens without a
+STATUS root-cause note; temp z2-nes diagnostic examples must be
+deleted before commit/push.
+```
+
 ## 7. Troubleshooting
 
 | Symptom | Cause / fix |
