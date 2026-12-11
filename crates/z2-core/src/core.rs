@@ -2193,7 +2193,13 @@ impl Core {
             self.m.ram[0x3B] = 1;
             self.m.ram[0x29] = 176;
             self.m.ram[0x19] = 1;
-            self.m.ram[0xB5] = 1;
+            // $B5=1 lands at rel167/891 (traced), not here: setting
+            // it at rel166 ran the $D5A7 loop one frame early and
+            // left $0485 rotation phase +1 for the whole walk.
+            // $0485/$B5 reset during load (ref 0 at every walk
+            // entry f626/f1350; writer in load tail unlocated).
+            self.m.ram[0x485] = 0;
+            self.m.ram[0xB5] = 0;
         }
         // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
         // placement $CC=112): walk_scroll early-outs all walk long.
@@ -2230,6 +2236,7 @@ impl Core {
             self.m.ram[0x701] = 1;
             self.m.ram[0x9F] = 2;
             self.m.ram[0x5F] = 2;
+            self.m.ram[0xB5] = 1;
         }
         // Velocity ramp starts two frames after screen39 entry
         // (traced $70 series); spawn entry ramps immediately.
