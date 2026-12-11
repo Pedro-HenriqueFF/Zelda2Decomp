@@ -220,6 +220,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank5 `$8BA0` copy page 3 | Fourth/last copy page -> $7300; mid-instruction resume (HAND ASM, $8BA0-$8C9F). Gate A PASS. |
 | bank5 `$8CA0` sta tail/routines | Operand tail + $8CA2/$8CBB/$8CE3/$8D64 routines (HAND ASM, $8CA0-$8D8C). Gate A PASS. |
 | bank5 `$8D8D` overlap/copy | Dual-use table bytes + $8DBA/$8DD5/$8E0A routines (HAND ASM, $8D8D-$8E6E). Gate A PASS. |
+| bank5 `$8E6F` routines/tables | $8E6F routine + $8EA1/$8EFB tables + $8F1B/$8F6B routines (HAND ASM, $8E6F-$8F8E). Gate A PASS. |
 | bank6 `$8000` opening | APU-init routine + $8017 tables + $810F helpers (HAND ASM, $8000-$8159). Gate A PASS. |
 | bank6 `$815A` sound | $815A-$821B sound entries/dispatcher (HAND ASM, $815A-$8269). Gate A PASS. |
 | bank6 `$826A` song load | $826A update + $8289 song select + $82EF header load (HAND ASM, $826A-$8346). Gate A PASS. |

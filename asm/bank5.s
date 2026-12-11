@@ -612,5 +612,138 @@ j8e4d:
         sta $EF
 j8e6e:
         rts
-.incbin "build/rom.nes", $14E7F, $3191
+; --- Hand asm: bank5 $8E6F routines + $8EA1/$8EFB tables ($8E6F-$8F8E).
+; $8E6F:
+        lda $0761
+        cmp #$0D
+        beq j8e83
+        cmp #$09
+        beq j8e80
+        jsr $8DD5
+        jmp $8E83
+j8e80:
+        jsr $8F6B
+j8e83:
+        lda $33
+        jsr $D385
+; $8E88 overlap bytes (stx $AE8E / stx $8F1B; $D385 words at $8E89/$8E8B):
+        .byte $8E, $8E, $AE, $8E, $1B, $8F
+        lda #$21
+        sta $27
+        lda #$60
+        sta $28
+        lda #$D8
+        sta $2E
+        lda #$00
+        sta $3F
+        inc $33
+        rts
+; $8EA1 table (lda $8EA1,x at $8EC9; lda $8EA8,x at $8EE3):
+        .byte $60, $F4, $23, $00, $48, $00, $FF, $0F, $FF, $0F, $FF, $5F, $FF
+; $8EAE:
+        lda $12
+        and #$07
+        bne j8efa
+        lda $3F
+        bne j8ef8
+        lda $28
+        clc
+        adc #$20
+        sta $0303
+        lda $27
+        adc #$00
+        sta $0302
+        ldx #$06
+j8ec9:
+        lda $8EA1,x
+        sta $0304,x
+        dex
+        bpl j8ec9
+        lda $32
+        and #$0E
+        lsr a
+        tax
+        lda $2E
+        sta $0307
+        cmp #$F0
+        bne j8ee3
+        ldx #$01
+j8ee3:
+        lda $8EA8,x
+        sta $0309
+        inc $32
+        lda $32
+        and #$03
+        bne j8ef8
+        lda $2E
+        clc
+        adc #$08
+        sta $2E
+j8ef8:
+        inc $33
+j8efa:
+        rts
+; $8EFB table (lda $8EFB,y at $901E):
+        .byte $70, $71, $72, $73, $70, $71, $74, $75, $70, $71, $76, $77, $84, $86, $85, $87
+        .byte $70, $71, $76, $77, $70, $71, $74, $75, $70, $71, $72, $73, $84, $86, $F4, $F4
+; $8F1B:
+        lda $37
+        bne j8f62
+        lda #$00
+        sta $00
+        jsr $8FF6
+        inc $3F
+        lda $3F
+        cmp #$04
+        bne j8f65
+        lda #$00
+        sta $3F
+        lda $28
+        clc
+        adc #$20
+        sta $28
+        lda $27
+        adc #$00
+        sta $27
+        lda $0761
+        cmp #$0D
+        beq j8f52
+        lda $27
+        cmp #$22
+        bne j8f52
+        lda $28
+        cmp #$E0
+        beq j8f62
+j8f52:
+        lda $27
+        cmp #$23
+        bne j8f65
+        lda $28
+        beq j8f65
+        lda #$00
+        sta $3F
+        sta $28
+j8f62:
+        jmp $8C44
+j8f65:
+        dec $33
+        rts
+; $8F68 (fallthrough to $8F6B entry):
+        jsr $8C44
+; $8F6B:
+        jsr $8DD5
+        lda #$75
+        sta $0213
+        sta $0223
+        lda #$7D
+        sta $0217
+        sta $0227
+        lda #$7B
+        sta $021B
+        sta $022B
+        lda #$83
+        sta $021F
+        sta $022F
+        rts
+.incbin "build/rom.nes", $14F9F, $3071
 

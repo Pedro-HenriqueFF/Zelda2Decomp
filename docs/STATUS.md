@@ -1,12 +1,12 @@
 # STATUS — work ledger
 
-Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$93FF; bank5 $8000-$8E6E; bank6 $8000-$9A1F; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$93FF; bank5 $8000-$8F8E; bank6 $8000-$9A1F; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$93FF; bank5 $8000-$8E6E; bank6 $8000-$9A1F; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$93FF; bank5 $8000-$8F8E; bank6 $8000-$9A1F; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 97262 / 131072 bytes (74.21%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$93FF; bank5 $8000-$8E6E; bank6 $8000-$9A1F; bank7 $C07B-$FFDF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~34359B, tables/pattern data ~34827B, `$FF` padding ~28076B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 97550 / 131072 bytes (74.42%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$93FF; bank5 $8000-$8F8E; bank6 $8000-$9A1F; bank7 $C07B-$FFDF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~34596B, tables/pattern data ~34874B, `$FF` padding ~28080B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -39,7 +39,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG2 | 3099 | 7028 | 6255 | 0 | complete |
 | PRG3 | 3844 | 7557 | 4981 | 0 | complete |
 | PRG4 | 357 | 3065 | 1698 | 11264 | $8000-$93FF |
-| PRG5 | 681 | 2873 | 141 | 12689 | $8000-$8E6E |
+| PRG5 | 918 | 2920 | 145 | 12401 | $8000-$8F8E |
 | PRG6 | 2942 | 1580 | 2166 | 9696 | $8000-$9A1F |
 | PRG7 | 11817 | 3774 | 638 | 155 | $C07B-$FFDF |
 Overlap-debt regions marked `; DEBT:` in asm: 4
@@ -306,6 +306,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Asm: bank5 $8BA0 copy page 3 (scout r11) ($8BA0-$8C9F) | done | Hand ca65 asm (256 bytes, subagent draft integrated via ROM-generated rows): fourth/last copy page (bank7 $CDB5 loop -> $7300; scout corrected region total $88A0-$8C9F 1024B); resume $8CA0 is MID-INSTRUCTION (sta $0235,y opcode $99 is this slice's last byte — next slice must emit operand tail). Incbin resumes $14CB0/$3360 at $8CA0. Gate A PASS (byte-identical) + checker PASS |
 | Asm: bank5 $8CA0 sta tail + routines (scout r12) ($8CA0-$8D8C) | done | Hand ca65 asm (237 bytes, subagent draft integrated by orchestrator): operand-tail .byte $35,$02 (mid-instruction resume), $8CA2 routine to rts $8CBA (outward bpl $8C8D byte-encoded), $8CBB/$8CE3 routines, $8D4E table, $8D64 routine to shared rts $8D8C. Labels j-prefixed. Incbin resumes $14D9D/$3273 at $8D8D. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $8D8D overlap table + copy routines (scout r13) ($8D8D-$8E6E) | done | Hand ca65 asm (226 bytes, subagent draft integrated by orchestrator): $8D8D-$8DB9 dual-use table/branch-entry bytes (outward bvs $8D42 + bcs $8D77 kept as data), $8DBA routine, $8DD5 copy subroutine, $8DE1 table, $8E0A routine to shared rts $8E6E. Labels j-prefixed. Incbin resumes $14E7F/$3191 at $8E6F. Gate A PASS (byte-identical, first try) + checker PASS |
+| Asm: bank5 $8E6F routines + tables (scout r14) ($8E6F-$8F8E) | done | Hand ca65 asm (288 bytes, subagent draft integrated by orchestrator): $8E6F routine + $8E88 $D385-overlap bytes, $8EA1 table, $8EAE routine, $8EFB table, $8F1B routine, $8F6B entry to rts $8F8E. Labels j-prefixed. Incbin resumes $14F9F/$3071 at $8F8F. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank2 $9019 blob + $938F/$93BA routines ($9019-$93FF) | done | Hand ca65 asm (999 bytes): $9019-$938E blob rows (886B), $938F routine (ldx #$0D loop head, jsr $821D, $0730/$0731/$0717 updates), $93BA pointer-fetch twin (jsr target from $83E1), .res $37,$FF. Gate A PASS (byte-identical) + checker PASS |
 | Asm: bank2 $9400 dispatch/data tables + $95AD rts ($9400-$95AD) | done | Hand ca65 asm (430 bytes): $9400-$95AC .byte rows (word tables $962F/$9637/$964A/$9627/$965B, byte tables, $95AD dispatch word runs), $95AD type33-init rts. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank2 $95AE data + $9610 routines ($95AE-$96B2) | done | Hand ca65 asm (261 bytes): $95AE-$960F data rows, $9610/$961B bodies, $9627/$9632/$9648 variants (beq back to $962F), $967E sprite routine (no $00/$01 writes vs bank1 twin; ora overlap bytes byte-encoded). Gate A PASS (byte-identical) + checker PASS |
