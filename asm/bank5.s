@@ -2439,5 +2439,92 @@ j9fba:
         pla
         sta $C9
         rts
-.incbin "build/rom.nes", $15FD4, $203C
+; --- Hand asm: bank5 $9FC4 table + routines ($9FC4-$A05A).
+; $9FC4 table (lda $9FCF,x at $A021; lda $9FC7,x at $A02B; lda $9FC3,x at $A051):
+j9fc4:
+        .byte $14, $16, $18, $16, $05, $F8, $04, $F8, $FB, $08, $FC, $08, $E0, $E0, $F0, $F0
+; $9FD4 (entry unproven: no jsr/jmp xref):
+        lda $0444,x
+        ldy #$00
+        cmp #$00
+        bne j9fdf
+        ldy #$08
+j9fdf:
+        lda $A8,x
+        and #$04
+        bne j9fee
+        lda $057E,x
+        bpl ja008
+        ldy #$10
+        bne ja008
+j9fee:
+        lda $71,x
+        beq ja008
+        bpl j9ff9
+        eor #$FF
+        clc
+        adc #$01
+j9ff9:
+        cmp #$10
+        lda #$08
+        bcc ja000
+        lsr a
+ja000:
+        and $12
+        bne ja008
+        iny
+        iny
+        iny
+        iny
+ja008:
+        tya
+        ldy $91,x
+        tax
+        jsr $F1F4
+        jsr $F0D7
+        lda $81,x
+        beq ja058
+        sta $06
+        tax
+        lda $00
+        clc
+        adc $9FCF,x
+        sta $00
+        lda $02
+        cmp #$01
+        bne ja02b
+        inx
+        inx
+        inx
+        inx
+ja02b:
+        lda $9FC7,x
+        ldx $10
+        sty $07
+        ldy $0504,x
+        cpy #$03
+        bcc ja03e
+        cpy #$0D
+        bcs ja03e
+        asl a
+ja03e:
+        clc
+        adc $01
+        sta $01
+        ldy $07
+        ldx $06
+        cpx #$04
+        bne ja051
+        lda $03
+        ora #$80
+        sta $03
+ja051:
+        lda $9FC3,x
+        tax
+        jmp $F0D7
+; $A058:
+ja058:
+        ldx $10
+        rts
+.incbin "build/rom.nes", $1606B, $1FA5
 
