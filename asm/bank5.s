@@ -833,5 +833,111 @@ j901e:
         lda #$FF
         sta $0348
         rts
-.incbin "build/rom.nes", $15052, $2FBE
+; --- Hand asm: bank5 $9042 $D385 routines + $9058/$90AE tables ($9042-$9167).
+; $9042:
+        lda #$00
+        sta $0765
+        lda $33
+        jsr $D385
+; $904C-$9057 $D385 table (words at $904D: $8D90/$FE90/$7390/$A891/$0391; $9056/$9057 also read at $915D):
+        .byte $75, $90, $8D, $90, $FE, $90, $73, $91, $A8, $91, $03, $01
+; $9058 table (lda $9058,y at $9077):
+        .byte $21, $CB, $05, $60, $61, $62, $63, $63, $23, $D8, $48, $55, $23, $E0, $48, $00
+        .byte $23, $E8, $48, $AA, $3F, $00, $44, $0F, $3F, $08, $44, $0F, $FF
+; $9075 (entry unproven: no jsr/jmp xref):
+        ldy #$1C
+j9077:
+        lda $9058,y
+        sta $0302,y
+        dey
+        bpl j9077
+        lda #$11
+        sta $29
+        lda #$00
+        sta $2A
+        sta $3F
+        inc $33
+        rts
+; $908D (entry unproven: no jsr/jmp xref):
+        lda #$00
+        sta $02
+        lda $54
+        asl a
+        tay
+        lda $9259,y
+        sta $00
+        lda $925A,y
+        sta $01
+        ldy #$00
+j90a1:
+        lda ($00),y
+        sta $0302,y
+        iny
+        cmp #$FF
+        bne j90a1
+        inc $33
+        rts
+; $90AE tables (lda $90AE,y at $9104/$914D; $90B6,x/$90B7,x at $9113/$9118; $90FA,x at $9127; $90FC,y at $9162):
+        .byte $08, $08, $08, $08, $C0, $08, $08, $08, $BA, $90, $DA, $90, $0F, $05, $05, $16
+        .byte $0F, $15, $05, $16, $0F, $25, $05, $16, $0F, $30, $15, $16, $0F, $25, $05, $16
+        .byte $0F, $15, $05, $16, $0F, $05, $05, $16, $0F, $0F, $0F, $0F, $0F, $02, $02, $16
+        .byte $0F, $12, $02, $16, $0F, $22, $02, $16, $0F, $30, $12, $16, $0F, $22, $02, $16
+        .byte $0F, $12, $02, $16, $0F, $02, $02, $16, $0F, $0F, $0F, $0F, $00, $08, $04, $00
+; $90FE (entry unproven: no jsr/jmp xref):
+        lda $37
+        bne j9109
+        ldy $55
+        lda $90AE,y
+        sta $37
+j9109:
+        dec $37
+        bne j9167
+        lda $54
+        and #$01
+        asl a
+        tax
+        lda $90B6,x
+        sta $00
+        lda $90B7,x
+        sta $01
+        lda #$3F
+        sta $0302
+        lda $54
+        and #$01
+        tax
+        lda $90FA,x
+        sta $0303
+        lda #$04
+        sta $0304
+        lda $55
+        asl a
+        asl a
+        tay
+        ldx #$00
+j9139:
+        lda ($00),y
+        sta $0305,x
+        iny
+        inx
+        cpx #$04
+        bne j9139
+        lda #$FF
+        sta $0309
+        inc $55
+        ldy $55
+        lda $90AE,y
+        sta $37
+        cpy #$04
+        bne j9167
+        inc $54
+        lda $54
+        and #$01
+        tay
+        lda $9056,y
+        sta $33
+        lda $90FC,y
+        sta $55
+j9167:
+        rts
+.incbin "build/rom.nes", $15178, $2E98
 
