@@ -1956,6 +1956,28 @@ impl Core {
                     );
                 }
             }
+            854 => {
+                // First-load stage-9 substep0 NT clear hi=$24.
+                for a in 0x2400..0x27C0u16 {
+                    self.m.vram_write(a, 0xF4);
+                }
+                for a in 0x27C0..0x2800u16 {
+                    self.m.vram_write(a, 0x00);
+                }
+            }
+            855 => {
+                // First-load stage-9 substep1 NT clear hi=$20 +
+                // $FC/$FD/$0746=0 tail (mirrors rel1257).
+                for a in 0x2000..0x23C0u16 {
+                    self.m.vram_write(a, 0xF4);
+                }
+                for a in 0x23C0..0x2400u16 {
+                    self.m.vram_write(a, 0x00);
+                }
+                self.m.ram[0xFC] = 0;
+                self.m.ram[0xFD] = 0;
+                self.m.ram[0x746] = 0;
+            }
             856 => {
                 // Palette ($D05B offsets from main rec[3]).
                 let rec3 = s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN)[3];
