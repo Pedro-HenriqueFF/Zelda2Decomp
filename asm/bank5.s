@@ -4016,5 +4016,116 @@ jaf0f:  lda #$00
         .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
         .byte $F4, $2B, $E0, $18, $5A, $AA, $AA, $FA, $FA, $FA, $76, $15, $55, $FA, $FE, $77
         .byte $55, $55, $55, $55, $55, $DF, $FF
-.incbin "build/rom.nes", $17237, $DD9
+; --- Hand asm: bank5 $B227 routines ($B227-$B302).
+; $B227-$B22C record tail bytes:
+        .byte $FF, $75, $55, $55, $55, $FF
+; $B22D (entry unproven: no jsr/jmp xref):
+        jsr $D24C
+        jsr $D168
+        jsr $D385
+; $B236-$B23B $D385 table (words: $B242/$B3CF/$B3FA):
+        .byte $42, $B2, $CF, $B3, $FA, $B3
+        bit $5E60
+        rts
+; $B240 (entry unproven: no jsr/jmp xref):
+        bcc jb2a2
+        lda $073B
+        jsr $D385
+; $B248-$B24D $D385 table (words: $B40A/$B24E/$B261):
+        .byte $0A, $B4, $4E, $B2, $61, $B2
+; $B24E:
+        ldy #$00
+jb250:
+        lda $BC19,y
+        sta $7F00,y
+        iny
+        cpy #$A6
+        bcc jb250
+        jsr $D266
+        jmp $B41D
+; $B262 (entry unproven: no jsr/jmp xref):
+        jsr $B5D8
+        jsr $B603
+        jsr $B63C
+        jsr $B5B5
+        ldy $073E
+        bne jb27b
+        lda #$02
+        sta $0725
+        inc $073E
+        rts
+jb27b:
+        dey
+        bne jb28b
+        inc $073E
+        lda #$05
+        sta $0725
+        lda #$00
+        sta $19
+        rts
+jb28b:
+        lda #$00
+        sta $0726
+        lda $F5
+        and #$10
+        .byte $F0, $6D
+        lda #$00
+        sta $073E
+        sta $073B
+        lda $19
+        cmp #$03
+jb2a2:
+        bne jb2aa
+        lda #$01
+        sta $0736
+        rts
+jb2aa:
+        cmp #$04
+        bne jb2b4
+        lda #$02
+        sta $0736
+        rts
+jb2b4:
+        lda $19
+        sta $0772
+        jsr $B911
+        lda $07A0
+        cmp #$01
+        bne jb2ee
+        lda $0796
+        and #$14
+        sta $00
+        ldy #$29
+jb2cc:
+        lda $BAE3,y
+        sta $0777,y
+        dey
+        cpy #$0C
+        bcs jb2cc
+        ldy #$DF
+jb2d9:
+        lda $BB15,y
+        sta $0600,y
+        dey
+        cpy #$FF
+        bne jb2d9
+        lda $00
+        sta $0796
+        lda #$02
+        sta $07A0
+jb2ee:
+        ldx #$0F
+        lda #$00
+jb2f2:
+        sta $E0,x
+        dex
+        bpl jb2f2
+        ldy #$DA
+jb2f9:
+        sta $0700,y
+        iny
+        bne jb2f9
+        inc $076C
+        rts
+.incbin "build/rom.nes", $17313, $CFD
 
