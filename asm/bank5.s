@@ -3469,5 +3469,27 @@ ja931:  rts
         .byte $DC, $DE, $EC, $EC, $F4, $F4, $FD, $F3, $DE, $E5, $DD, $DA, $CF, $F4, $EC, $E1
         .byte $DE, $F4, $F0, $E2, $E5, $E5, $F4, $F0, $DA, $E4, $DE, $F4, $E8, $E7, $E5, $F2
         .byte $F4, $F4, $F4, $FD
-.incbin "build/rom.nes", $169B6, $165A
+; --- Hand asm: bank5 $A9A6 data records ($A9A6-$AAE4).
+; Records $AA91; next $AAE5.
+        .byte $F0, $E2, $ED, $E1, $F4, $ED, $E1, $DE, $F4, $E9, $E8, $F0, $DE, $EB, $F4, $E8
+        .byte $DF, $F4, $E7, $E8, $CF, $D3, $F4, $F4, $F4, $F4, $F4, $F4, $FD, $ED, $EB, $E2
+        .byte $DF, $E8, $EB, $DC, $DE, $F4, $EC, $DE, $DA, $E5, $DE, $DD, $F4, $E2, $E7, $F4
+        .byte $DA, $F4, $E9, $DA, $E5, $DA, $DC, $DE, $F4, $FD, $E2, $E7, $F4, $E1, $F2, $EB
+        .byte $EE, $E5, $DE, $CF, $F4, $ED, $E8, $F4, $DB, $EB, $DE, $DA, $E4, $F4, $ED, $E1
+        .byte $DE, $F4, $F4, $F4, $F4, $F4, $FD, $EC, $DE, $DA, $E5, $9C, $DC, $EB, $F2, $EC
+        .byte $ED, $DA, $E5, $EC, $F4, $E6, $EE, $EC, $ED, $F4, $DB, $DE, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $FD, $E9, $E5, $DA, $DC, $DE, $DD, $F4, $E2, $E7, $F4, $EC, $ED
+        .byte $DA, $ED, $EE, $DE, $EC, $F4, $E2, $E7, $F4, $D6, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $FD, $F0, $DE, $E5, $E5, $F4, $E0, $EE, $DA, $EB, $DD, $DE, $DD, $F4, $E9, $DA
+        .byte $E5, $DA, $DC, $DE, $EC, $CF, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $FD, $E5, $E2
+        .byte $E7, $E4, $F4, $EC, $DE, $ED, $F4, $E8, $EE, $ED, $F4, $E8, $E7, $F4, $E1, $E2
+        .byte $EC, $F4, $E6, $E8, $EC, $ED, $F4, $F4, $F4, $F4, $FD, $DA, $DD, $EF, $DE, $E7
+        .byte $ED, $EE, $EB, $DE, $EC, $E8, $E6, $DE, $F4, $EA, $EE, $DE, $EC, $ED, $F4, $F2
+        .byte $DE, $ED, $CF, $CF, $CF, $F4, $F4, $FD, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $0E
+        .byte $D1, $D9, $D8, $D7, $F4, $E7, $E2, $E7, $ED, $DE, $E7, $DD, $E8, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $FD, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $FD, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $FD
+.incbin "build/rom.nes", $16AF5, $151B
 
