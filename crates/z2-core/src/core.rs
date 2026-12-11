@@ -1358,6 +1358,10 @@ impl Core {
                 if (166..=507).contains(&rel) || (890..=988).contains(&rel) {
                     self.walk_chain(input, rel);
                 }
+                // NOTE: shadow->machine DMA deferred — place_link
+                // shadow at walk entry is not yet byte-exact
+                // (block010 §6); builders write shadow only for now
+                // (machine OAM still diff-carried).
                 self.apply_gameplay_diffs(rel);
                 if (167..=507).contains(&rel) || (891..=988).contains(&rel) {
                     self.link_sprite_x();
@@ -2102,6 +2106,23 @@ impl Core {
         use crate::staging;
         // Render uses previous frame-end scroll state (asset lag).
         if rel == 166 || rel == 890 || rel == 1293 || rel == 1817 {
+            // place_link $EC02 (bank7:441-455 presets $29=$50,
+            // $CC=$78, $80=3, $9F=1, $C8=0, $13=0, $11=0, $90=0)
+            // runs before stage-10 $8CE1 overwrites entry0.
+            self.m.ram[0x29] = 0x50;
+            self.m.ram[0xCC] = 0x78;
+            self.m.ram[0x11] = 0;
+            self.m.ram[0x90] = 0;
+            self.m.ram[0x80] = 3;
+            self.m.ram[0x9F] = 1;
+            self.m.ram[0xC8] = 0;
+            self.m.ram[0x13] = 0;
+            staging::ec02_object(&mut self.m.ram, &self.prg[7 * 16384..8 * 16384]);
+            staging::stage10_8ce1(&mut self.m.ram, &self.m.sram);
+            self.m.oam[0] = 0x0E;
+            self.m.oam[1] = 0xC5;
+            self.m.oam[2] = 0x21;
+            self.m.oam[3] = 0x6A;
             // Stage-11 entry writes traced at $8D39 (f626/f1350):
             // $072A=1 and frac accumulators zeroed ($03D6 overlaps
             // the strip-stream page, left as stream data by load).
@@ -2147,6 +2168,14 @@ impl Core {
         // Right at f700 ramps velocity at f701).
         let _ = input;
         self.m.ram[0x742] = if self.prev_input_bits & 1 != 0 { 1 } else { 0 };
+        // $959C: $9F[0] = $F7&3 when nonzero (facing index).
+        if self.prev_input_bits & 3 != 0 {
+            self.m.ram[0x9F] = self.prev_input_bits & 3;
+        }
+        // place_link $80=3 at first full walk frame (traced).
+        if matches!(rel, 167 | 891) {
+            self.m.ram[0x80] = 3;
+        }
         // Velocity ramp starts two frames after screen39 entry
         // (traced $70 series); spawn entry ramps immediately.
         // Integrate below uses the post-ramp velocity (traced:
@@ -2218,6 +2247,17 @@ impl Core {
                     staging::enemy_update_dispatch(&mut self.m.ram, &mut self.m.sram, slot);
                 }
             }
+        }
+        // $D477 tail: $0497 dec -> $80=6, then $EBF0 Link sprite
+        // builder (gated by $0518/$12 like hardware).
+        if self.m.ram[0x497] != 0 {
+            self.m.ram[0x497] -= 1;
+            self.m.ram[0x80] = 6;
+        }
+        if !matches!(rel, 166 | 890 | 1293 | 1817)
+            && (self.m.ram[0x518] == 0 || self.m.ram[0x518] >= 3 || self.m.ram[0x12] & 1 == 0)
+        {
+            staging::link_sprite_ebf0(&mut self.m.ram, &self.prg[7 * 16384..8 * 16384]);
         }
         // Render next frame uses this frame-end scroll state.
         self.render_next_scroll16 =

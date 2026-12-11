@@ -1463,6 +1463,24 @@ pub fn link_y_update(ram: &mut [u8], ground_contact: bool, a_held: bool) -> bool
         0x48
     };
     integrate_y_gravity(ram, frac_lo);
+    // $952D $80 tail (bank0:2641-2667): $479!=1 -> y=6 (or 8 when
+    // $0796&4 and $F7&8), $80 = y when vel<0 else 2; then
+    // $0796&$10 && $17==0 -> $80=9.
+    if ram_get(ram, 0x479) != 1 {
+        let mut y80: u8 = 6;
+        if ram_get(ram, 0x796) & 4 != 0 && ram_get(ram, 0xF7) & 8 != 0 {
+            y80 = 8;
+        }
+        let v = if ram_get(ram, 0x57D) & 0x80 != 0 {
+            y80
+        } else {
+            2
+        };
+        ram_set(ram, 0x80, v);
+    }
+    if ram_get(ram, 0x796) & 0x10 != 0 && ram_get(ram, 0x17) == 0 {
+        ram_set(ram, 0x80, 9);
+    }
     true
 }
 
@@ -2550,6 +2568,279 @@ pub fn stage21_e030(ram: &mut [u8], sram: &[u8], bank1: &[u8]) {
         a = v;
     }
     ram_set(ram, 0x29, ram_get(ram, 0x29).wrapping_add(1));
+}
+
+/// Bank7 `$F2D3` 8-point off-screen mask (x=0 Link): worldX
+/// $3B:$4D + offsets $00..$38 vs scroll16 (cmp-lo/sbc-hi page
+/// compare), bits $80..$01 from $F26C.
+fn f2d3_link(ram: &[u8]) -> u8 {
+    const BITS: [u8; 8] = [0x80, 0x40, 0x20, 0x10, 0x08, 0x04, 0x02, 0x01];
+    let mut mask: u8 = 0;
+    for y in (0..=7usize).rev() {
+        let off = (y as u8) << 3;
+        let (lo, c1) = ram_get(ram, 0x4D).overflowing_add(off);
+        let hi = ram_get(ram, 0x3B).wrapping_add(u8::from(c1));
+        let borrow = u8::from(lo < ram_get(ram, 0x72C));
+        if hi.wrapping_sub(ram_get(ram, 0x72A)).wrapping_sub(borrow) != 0 {
+            mask |= BITS[7 - y];
+        }
+    }
+    mask
+}
+
+/// Bank7 `$EBB8` Link entry-2 builder (carry-exact adc chain):
+/// gated by ($C8&6)==0; Y=$29+8+carry(lsr chain)+$EBB0[y],
+/// X=$CC+$0C+carry2, tile $68+(($12&4)>>1), attr per $050C.
+pub fn ebb8_link_entry(ram: &mut [u8]) {
+    if ram_get(ram, 0xC8) & 6 != 0 {
+        return;
+    }
+    let f12 = ram_get(ram, 0x12);
+    let y = usize::from((f12 & 0x38) >> 3);
+    let (s1, c1) = ram_get(ram, 0x29).overflowing_add(8 + u8::from(f12 & 0x10 != 0));
+    let tot = u16::from(s1) + u16::from(TEBB0[y]) + u16::from(c1);
+    let (s2, c2) = (tot as u8, tot > 0xFF);
+    ram_set(ram, 0x208, s2);
+    ram_set(
+        ram,
+        0x20B,
+        ram_get(ram, 0xCC)
+            .wrapping_add(0x0C)
+            .wrapping_add(u8::from(c2)),
+    );
+    ram_set(ram, 0x209, 0x68 + ((f12 & 4) >> 1));
+    let attr = if ram_get(ram, 0x50C) == 0 {
+        1
+    } else {
+        (ram_get(ram, 0x50C) >> 1) & 3
+    };
+    ram_set(ram, 0x20A, attr);
+}
+
+/// Bank7 `$ED7A` sprite-pair builder: writes 3 entry tiles/Ys/Xs
+/// and 4 attrs at shadow base `ybase` from tile triple at
+/// EB25[tile_off]; returns (tile_off+3, ybase+$0C) for chaining.
+/// Tables read from the bank7 ROM slice (prg bank7 at $C000).
+pub fn ed7a_build(ram: &mut [u8], bank7: &[u8], tile_off: u8, ybase: u8) -> (u8, u8) {
+    let eb = |cpu: usize| bank7.get(cpu - 0xC000).copied().unwrap_or(0);
+    let y = u16::from(ybase);
+    let x11 = ram_get(ram, 0x11);
+    ram_set(ram, 0x08, ybase);
+    ram_set(ram, 0x09, tile_off);
+    ram_set(ram, 0x200 + 1 + y, eb(0xEB25 + usize::from(tile_off)));
+    ram_set(ram, 0x200 + 5 + y, eb(0xEB26 + usize::from(tile_off)));
+    ram_set(ram, 0x200 + 9 + y, eb(0xEB27 + usize::from(tile_off)));
+    let mut flag01: u8 = 0;
+    let mut ob = ram_get(ram, 0xC8 + u16::from(x11));
+    let ccx = ram_get(ram, 0xCC + u16::from(x11));
+    let nf = ram_get(ram, 0x9F + u16::from(x11));
+    let mut scrx = ccx;
+    if ram_get(ram, 0x80 + u16::from(x11)) == 4 {
+        let adj = eb(0xED77 + usize::from(nf));
+        scrx = ccx.wrapping_add(adj);
+        let m = f2d3_link(ram) >> 3;
+        let m = if nf == 1 { m >> 2 } else { m };
+        ob = m;
+    }
+    ram_set(ram, 0x02, scrx);
+    if nf < 2 {
+        ob <<= 1;
+        ram_set(ram, 0x200 + 9 + y, eb(0xEB25 + usize::from(tile_off)));
+        ram_set(ram, 0x200 + 1 + y, eb(0xEB27 + usize::from(tile_off)));
+        ram_set(ram, 0x02, scrx.wrapping_add(8));
+        flag01 = 0x40;
+    }
+    let mut attr = ram_get(ram, 0x50C + u16::from(x11));
+    if attr != 0 {
+        attr = (attr >> 1) & 3;
+    }
+    attr |= flag01;
+    attr |= ram_get(ram, 0x752 + u16::from(x11));
+    if ram_get(ram, 0xB5) != 1 {
+        attr |= 0x20;
+    }
+    for off in [2u16, 6, 10, 14] {
+        ram_set(ram, 0x200 + off + y, attr);
+    }
+    let yv = ram_get(ram, 0x00);
+    for off in [0u16, 4, 8] {
+        ram_set(ram, 0x200 + off + y, yv);
+    }
+    let nyv = yv.wrapping_add(0x10);
+    ram_set(ram, 0x00, nyv);
+    let mut yy = y;
+    let mut hide_bits: u8 = 0x08;
+    for _ in 0..3 {
+        if hide_bits & ob != 0 {
+            ram_set(ram, 0x200 + yy, 0xF8);
+        }
+        yy += 4;
+        hide_bits >>= 1;
+    }
+    let scrx = ram_get(ram, 0x02);
+    ram_set(ram, 0x200 + 3 + y, scrx);
+    let (sx1, _) = scrx.overflowing_add(8);
+    ram_set(ram, 0x200 + 7 + y, sx1);
+    let (sx2, _) = sx1.overflowing_add(8);
+    ram_set(ram, 0x200 + 11 + y, sx2);
+    (tile_off.wrapping_add(3), ybase.wrapping_add(0x0C))
+}
+
+/// Bank7 `$ECEA` shared box-Y/X computation; returns A = $29-4.
+fn ecea_box(ram: &mut [u8], bank7: &[u8]) -> u8 {
+    let x11 = ram_get(ram, 0x11);
+    let nf = ram_get(ram, 0x9F + u16::from(x11));
+    let adj = bank7
+        .get(0xEBAD - 0xC000 + usize::from(nf))
+        .copied()
+        .unwrap_or(0);
+    let a = ram_get(ram, 0x15 + u16::from(x11)).wrapping_add(adj);
+    ram_set(ram, 0x47E + u16::from(x11), a);
+    let yv = ram_get(ram, 0x29 + u16::from(x11)).wrapping_sub(4);
+    ram_set(ram, 0x480 + u16::from(x11), yv);
+    yv
+}
+
+/// Bank7 `$ED02` tail: $80==9 sword-box adjust, then $80[0]>=$0C
+/// entry8/9 tiles from $EE7F/$F0FC tables (bank7 ROM bytes).
+fn ed02_tail(ram: &mut [u8], bank7: &[u8]) {
+    let x11 = ram_get(ram, 0x11);
+    if ram_get(ram, 0x80 + u16::from(x11)) == 9 {
+        let a = ecea_box(ram, bank7);
+        ram_set(ram, 0x480 + u16::from(x11), a.wrapping_add(0x25));
+        let v = ram_get(ram, 0xCC + u16::from(x11)).wrapping_add(0x10);
+        ram_set(ram, 0x47E + u16::from(x11), v);
+    }
+    if ram_get(ram, 0x80) < 0x0C {
+        return;
+    }
+    let y = usize::from(ram_get(ram, 0x49D) << 1);
+    let eb = |cpu: usize| bank7.get(cpu - 0xC000).copied().unwrap_or(0);
+    ram_set(ram, 0x221, eb(0xEE7F + y));
+    ram_set(ram, 0x225, eb(0xEE80 + y));
+    let yv = ram_get(ram, 0x29).wrapping_sub(0x10);
+    ram_set(ram, 0x220, yv);
+    ram_set(ram, 0x224, yv);
+    let (x1, c1) = ram_get(ram, 0xCC).overflowing_add(8);
+    ram_set(ram, 0x223, x1);
+    let x2b = x1.wrapping_add(8).wrapping_add(u8::from(c1));
+    ram_set(ram, 0x227, x2b);
+    ram_set(ram, 0x222, 0x01);
+    ram_set(ram, 0x226, 0x41);
+    let nf = ram_get(ram, 0x49D);
+    if nf >= 0x10 {
+        let v = eb(0xF0FC + usize::from(nf));
+        ram_set(ram, 0x222, v);
+        ram_set(ram, 0x226, v | 0x40);
+    }
+}
+
+/// Bank7 `$EC02` single-object sprite body (caller presets
+/// $11/$90/$13 and object arrays). See block010 §2.
+pub fn ec02_object(ram: &mut [u8], bank7: &[u8]) {
+    let x11 = ram_get(ram, 0x11);
+    let xi = u16::from(x11);
+    let mut yv = ram_get(ram, 0x29 + xi);
+    if x11 == 0 && ram_get(ram, 0x479) != 0 && ram_get(ram, 0x80) == 6 {
+        yv = yv.wrapping_sub(4);
+    }
+    ram_set(ram, 0x00, yv);
+    ram_set(ram, 0x480 + xi, 0xF8);
+    if ram_get(ram, 0x13) != 0 {
+        ebb8_link_entry(ram);
+        return;
+    }
+    if ram_get(ram, 0x752) != 0 && ram_get(ram, 0x29) & 0x80 != 0 && ram_get(ram, 0x70) != 0 {
+        let wob = TEBB0[usize::from((ram_get(ram, 0x12) >> 4) & 7)];
+        ram_set(ram, 0x00, yv.wrapping_sub(wob));
+    }
+    let ybase = ram_get(ram, 0x90 + xi);
+    let mut tile_off = bank7
+        .get(0xEB97 - 0xC000 + usize::from(ram_get(ram, 0x80 + xi)))
+        .copied()
+        .unwrap_or(0);
+    let mut yb = ybase;
+    if ram_get(ram, 0xC8) & 0xC0 == 0 {
+        let saved = ram_get(ram, 0x752);
+        if ram_get(ram, 0x70E) == 0 {
+            ram_set(ram, 0x752, 0);
+        }
+        let (nt, ny) = ed7a_build(ram, bank7, tile_off, yb);
+        tile_off = nt;
+        yb = ny;
+        ram_set(ram, 0x752, saved);
+    }
+    if ram_get(ram, 0xC8) & 0x30 == 0 {
+        let _ = ed7a_build(ram, bank7, tile_off, yb);
+    }
+    // Hide sweep: absolute $0209+y tiles == $F5 -> Y=$F8.
+    let mut yy: i16 = 0x14;
+    while yy >= 0 {
+        let yv2 = yy as u16;
+        if ram_get(ram, 0x209 + yv2) == 0xF5 {
+            ram_set(ram, 0x208 + yv2, 0xF8);
+        }
+        yy -= 4;
+    }
+    let ys = ram_get(ram, 0x90 + xi);
+    ram_set(ram, 0x15 + xi, ram_get(ram, 0x203 + u16::from(ys)));
+    if ram_get(ram, 0x80 + xi) == 0x0B {
+        ram_set(ram, 0x20A + u16::from(ys), 0x40);
+        ram_set(ram, 0x216 + u16::from(ys), 0x40);
+    }
+    let a80 = ram_get(ram, 0x80 + xi);
+    let nf = ram_get(ram, 0x9F + xi);
+    match a80 {
+        5 | 7 => {
+            // ECAC: entry8 tile/Y then X via $EBAB[$9F] chain.
+            if a80 == 5 {
+                ram_set(ram, 0x219 + u16::from(ys), 0x32);
+                let v = ram_get(ram, 0x29 + xi);
+                ram_set(ram, 0x218 + u16::from(ys), v);
+            } else {
+                ram_set(ram, 0x219 + u16::from(ys), 0x54);
+                let v = ram_get(ram, 0x29 + xi).wrapping_add(0x10);
+                ram_set(ram, 0x218 + u16::from(ys), v);
+            }
+            let ccx = ram_get(ram, 0xCC + xi);
+            let (s1, c1) = ccx.overflowing_add(0x0C);
+            let adj = bank7
+                .get(0xEBAB - 0xC000 + usize::from(nf))
+                .copied()
+                .unwrap_or(0);
+            let (sx, c2) = s1.overflowing_add(adj);
+            let _ = c1;
+            ram_set(ram, 0x21B + u16::from(ys), sx);
+            let hide = if nf == 1 { c2 } else { !c2 };
+            if hide {
+                ram_set(ram, 0x218 + u16::from(ys), 0xF8);
+            }
+            // ED67: save entry8 Y/X into box arrays, then ED02 tail.
+            let v1 = ram_get(ram, 0x218 + u16::from(ys));
+            ram_set(ram, 0x480 + xi, v1);
+            let v2 = ram_get(ram, 0x21B + u16::from(ys));
+            ram_set(ram, 0x47E + xi, v2);
+            ed02_tail(ram, bank7);
+        }
+        8 => {
+            let _ = ecea_box(ram, bank7);
+        }
+        _ => {
+            ed02_tail(ram, bank7);
+        }
+    }
+}
+
+/// Bank7 `$EBF0` Link sprite entry: $048D gate, $11=0, $90[0]=8,
+/// $F27D Link pair, then $EC02 object body.
+pub fn link_sprite_ebf0(ram: &mut [u8], bank7: &[u8]) {
+    if ram_get(ram, 0x48D) != 0 {
+        return;
+    }
+    ram_set(ram, 0x11, 0);
+    ram_set(ram, 0x90, 8);
+    f27d_link(ram);
+    ec02_object(ram, bank7);
 }
 
 /// Bank0 `$8CE1` stage-10 entry (rel1292, traced): OAM0 shadow :=
