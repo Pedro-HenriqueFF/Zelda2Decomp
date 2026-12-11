@@ -652,6 +652,16 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   RAM-page rebuild pacing still differs (582 RAM diffs at
   f1752, mostly stream/scratch pages outside the observable
   digest) — the remaining rel1247-1291 diff-deletion blocker.
+  Rel1247 slice pinned (watch_sram f1707): SRAM $6A7D from bank7
+  `$CC35` ($CC0F link routine, $74->$6A3F,y; port never sets
+  $73/$74 spawn-Y from $CCAF/$6A00 tables); OAM hides are the NMI
+  $D250 loop (DMA at $C0BF) — port builders rewrite entries
+  52/53/56/57 post-NMI during the load slice. Trio evidence
+  (pc_watch beam7, 6000f): $E48B->$E38C projectile hits 19x from
+  f1852 (tail ≈ e371 knockback $043E,x=$E369[facing]); $E880
+  sword-death 0 hits; $E677/$E4D9 run head-only in beam2/next.
+  Trio verification needs beam7 replay = blocked on diff
+  deletion (diffs are next_script-specific).
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing
