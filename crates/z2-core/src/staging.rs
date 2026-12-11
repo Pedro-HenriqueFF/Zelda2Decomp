@@ -527,9 +527,14 @@ impl Stager<'_> {
         }
         let val = C4A7[x];
         // buf_hi==2 is the mid-tail snapshot stage: buffers 0-1 full
-        // plus buffer 2 cols 0-7 (traced at rel851).
+        // plus buffer 2 cols 0-7 (traced at rel851). buf_hi==3 is
+        // the reload rel1253 stage: buffers 0-1 full only.
         let partial_buf2 = buf_hi == 2;
-        let full_hi = if partial_buf2 { 2 } else { buf_hi };
+        let full_hi = if partial_buf2 || buf_hi == 3 {
+            2
+        } else {
+            buf_hi
+        };
         for &base in BUF_BASE.iter().take(full_hi) {
             let mut y = row;
             loop {
@@ -592,7 +597,11 @@ pub fn build_screen_buffers_two_pass(
     stager.phase755(main_place, main_partial)?;
     if tail_stage > 0 {
         let rec1 = stager.rec_at(1)?;
-        let buf_hi = if tail_stage == 1 { 2 } else { 4 };
+        let buf_hi = match tail_stage {
+            1 => 2,
+            5 => 3,
+            _ => 4,
+        };
         stager.tail_c5da(rec1, buf_hi);
     }
     stager.phase89d(main_pairs)

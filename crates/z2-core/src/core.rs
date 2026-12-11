@@ -1834,7 +1834,7 @@ impl Core {
                     if orig_rel == 1253 { 64 } else { 43 },
                     0,
                     0,
-                    0,
+                    if orig_rel == 1253 { 5 } else { 0 },
                 );
             }
             851 => {
@@ -1849,8 +1849,8 @@ impl Core {
                     8,
                     64,
                     0,
-                    0,
-                    1,
+                    if orig_rel == 1254 { 255 } else { 0 },
+                    if orig_rel == 1254 { 2 } else { 1 },
                 );
                 if orig_rel == 1254 {
                     // $C4CB epilogue $C5F9 + $C722 tail (block006 §1).
