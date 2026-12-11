@@ -45,7 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG6 | 3964 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11911 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
-assets.rs scaffolding: 62135 lines, 19 statics (GAMEPLAY 58214L/2, SRAM 1621L/3, NAME 1475L/8, FS 813L/6)
+assets.rs scaffolding: 62095 lines, 17 statics (GAMEPLAY 58214L/2, SRAM 1621L/3, NAME 1475L/8, FS 773L/4)
 <!-- END GENERATED COVERAGE -->
 
 
@@ -447,7 +447,8 @@ assets.rs scaffolding: 62135 lines, 19 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Shared renderer moved to z2-core (z2-nes delegates); Mirroring/digest unified | done | single renderer implementation; z2-nes tests unchanged |
 | Vertical slice in z2-core: boot phases → title loop (split, attr animation) → file-select transition + cursor, golden-exact | done* | `core.rs`/`machine.rs`/`assets.rs` + port golden tests; *boot/transition are trace-timed phase tables (see Limitations) |
 | Q7 TITLE/OAM statics burn-down (boot f4/f8/f9) | done | `TITLE_NT_PAGE0`/`TITLE_NT_PAGE2`/`TITLE_NT_F8`/`OAM_STAGE1` statics deleted (298L): bank5 `$AF61` title stream (ptr `$A600[4]`, selected `$0725`=4 in `$A610` NMI tail, `$D2EC` engine) split f8 `$AF61-$AF74` / f9 `$AF75-$B22C` (`$FF` at `$B22C`); `$D24C` shadow-hide loop (`$F8` every 4th `$0200` byte, from `$A6A0` boot head) replaces OAM_STAGE1. Python sim of the stream byte-exact vs the deleted statics (final pages + f8 partial state); all 4 port goldens PASS |
-| Q7 FS NT statics burn-down (press+6/8/9) | done* | `FS_NT_PAGE0/PAGE2` deleted as dead (never referenced); `FS_NT_6/8/9` deleted (742L span): rel6 = `$D2BE` `$F4` fill + attr zeros (sim-exact vs former static diff), rel8/rel9 = bank5 `$BC19` stream (SRAM `$7F00` copy via `$B24E`, `$D2EC` via `$A600[5]`) split mid-blk5 (14/4 column writes) with `$7F00`-copy patches (`$B5EA` sram\|$D0, `$B623`/`$B8D2` divmod digits — all-256-input unit test — `$B663` `$F4` override for empty slots via `$B502` mask). Python sim byte-exact at rel6/8/9 vs former statics; all 4 port goldens PASS; *`FS_OAM_STAGE1/FINAL` + `FS_CREATED_*` statics remain (next units) |
+| Q7 FS NT statics burn-down (press+6/8/9) | done* | `FS_NT_PAGE0/PAGE2` deleted as dead (never referenced); `FS_NT_6/8/9` deleted (742L span): rel6 = `$D2BE` `$F4` fill + attr zeros (sim-exact vs former static diff), rel8/rel9 = bank5 `$BC19` stream (SRAM `$7F00` copy via `$B24E`, `$D2EC` via `$A600[5]`) split mid-blk5 (14/4 column writes) with `$7F00`-copy patches (`$B5EA` sram\|$D0, `$B623`/`$B8D2` divmod digits — all-256-input unit test — `$B663` `$F4` override for empty slots via `$B502` mask). Python sim byte-exact at rel6/8/9 vs former statics; all 4 port goldens PASS; *`FS_OAM_*` done in the next row; `FS_CREATED_*` statics remain |
+| Q7 FS OAM burn-down (press+1/+9) | done* | `FS_OAM_STAGE1/FINAL` deleted: rel1 = `$D250` hide-from-entry1 (`$F8` stride4 from `$0204`, sprite0 kept — probe diff title→stage1 is exactly 63 Y-bytes); rel9 = `$B384` builders (`$B574` sprite0 y=`SLOT_Y[slot]` tile `$68` first-call `$1D`&4=0 phase, `$B596` entries3-5, `$B5B5`+jb39e entries6-8 gated by `$02` bits from `$BAC5` ptrs; steady per-frame rebuild collapsed into the existing rel>=12 blink toggle, same `$1D`&4 phase). Reference probe OAM byte-equal at f151 (stage1) / f159 (final); all 4 port goldens PASS; *`SLOT_Y` table + blink remain port-side (steady-state `$B303` Select/slot logic not yet unified) |
 | Name-registration screen (formerly mislabelled new-game/overworld) | done* | golden + port state renamed `NameEntry`; *exit-to-gameplay condition not yet found (see Limitations) |
 | Gameplay entry + spawn overworld walk (letters→exit→load→walk) | done* | `gameplay_entry` golden (950f) + port Gameplay state; *load/walk via diff+scroll assets (see Limitations) |
 | Overworld beyond spawn: jump (fitted arc physics), attack, pause/unpause, walk-to-edge | done* | `overworld_walk` golden (1600f) + port Paused state + jump physics; *post-unpause rendering diverges vs FCEUX (see Limitations) |
@@ -590,7 +591,7 @@ assets.rs scaffolding: 62135 lines, 19 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 
 ## Next units (in order; "continue" = first unfinished)
 
-**NEXT:** Q7 burn-down continues with FS OAM routines (`FS_OAM_STAGE1/FINAL` via bank5 `$B574/$B596/$B5B5` builders) then the FS_CREATED group, alternating with Q6/Q3 trace attempts and Phase 2 fidelity units (post-unpause `$2005` first). ROADMAP Phases 0 + 3.1(NT) done 2026-12-11 — see `docs/ROADMAP.md`.
+**NEXT:** Q7 burn-down continues with the FS_CREATED group (`FS_CREATED_NT_PAGE0/PAGE2` + `FS_CREATED_DIFFS/SRAM_DIFFS` via the created-slot streams/builders), alternating with Q6/Q3 trace attempts and Phase 2 fidelity units (post-unpause `$2005` first). ROADMAP Phases 0 + 3.1 done 2026-12-11 — see `docs/ROADMAP.md`.
 
 1. ~~**Independent-oracle cross-check**~~ — done (see Gates). Re-run after each emulation
    change: `tools/oracle/run_cross_check.sh [frames] [start_frame]`.
@@ -609,7 +610,7 @@ assets.rs scaffolding: 62135 lines, 19 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
    - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (62,135 lines tracked, 19 statics; GAMEPLAY_DIFFS l.3878 + GAMEPLAY_SCROLL l.60148 dominate ~56K lines; TITLE/OAM groups DONE 2026-12-11 via bank5 `$AF61` stream + `$D24C`; FS NT subgroup DONE 2026-12-11 via `$D2BE` fill + patched `$BC19` stream; replace per-system, GAMEPLAY statics first)
+   - Q7 [PORT] assets.rs scaffolding burn-down (62,095 lines tracked, 17 statics; GAMEPLAY_DIFFS l.3838 + GAMEPLAY_SCROLL l.60108 dominate ~56K lines; TITLE/OAM groups DONE 2026-12-11 via bank5 `$AF61` stream + `$D24C`; FS NT subgroup DONE 2026-12-11 via `$D2BE` fill + patched `$BC19` stream; FS OAM DONE 2026-12-11 via `$D250` hide + `$B384` builders; replace per-system, GAMEPLAY statics first)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state

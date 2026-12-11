@@ -281,6 +281,61 @@ impl Core {
         }
     }
 
+    /// `$B5B5` bit accumulator: for slots 2,1,0 (x=4,2,0): `$02 <<= 1`,
+    /// then `$02 |= 1` iff the byte at `$BAC5[slot]+$29` in SRAM is
+    /// nonzero. Result bits are consumed LSB-first by the jb39e loop.
+    fn fs_b5b5_bits(&self) -> u8 {
+        let off = BANK5_PRG_OFFSET + usize::from(0xBAC5u16 - 0x8000);
+        let ptrs = self.prg_slice(off, 6);
+        let mut z02 = 0u8;
+        for slot in (0..3usize).rev() {
+            z02 <<= 1;
+            let base = u16::from_le_bytes([ptrs[slot * 2], ptrs[slot * 2 + 1]]);
+            let i = usize::from(base.wrapping_sub(0x6000)) + 0x29;
+            if self.m.sram.get(i).copied().unwrap_or(0) != 0 {
+                z02 |= 1;
+            }
+        }
+        z02
+    }
+
+    /// `$B384` FS OAM build (entered from `$B303` with `$1B` = cursor Y
+    /// for the current slot): `$B574` sprite0, `$B596` entries 3-5,
+    /// `$B5B5`+jb39e entries 6-8. Former `FS_OAM_FINAL` static.
+    fn fs_build_oam_final(&mut self) {
+        // $B574: y=$1B (SLOT_Y[slot]), tile $68 (first FS build: $1D
+        // inc'd from 0, &$04=0; the rel>=12 blink toggle below is the
+        // same $1D&4 phase), attr $01, x=$1C ($4D set by $B384).
+        self.m.ram[0x200] = SLOT_Y[usize::from(self.fs_slot)];
+        self.m.ram[0x201] = 0x68;
+        self.m.ram[0x202] = 0x01;
+        self.m.ram[0x203] = 0x1C;
+        // $B596 (A=$40, Y=$28): entries at $020C+x, x=8,4,0; A += $18.
+        let mut a = 0x40u8;
+        for x in [8usize, 4, 0] {
+            self.m.ram[0x20C + x] = a;
+            self.m.ram[0x20D + x] = 0xD0;
+            self.m.ram[0x20E + x] = 0x00;
+            self.m.ram[0x20F + x] = 0x28;
+            a = a.wrapping_add(0x18);
+        }
+        // jb39e: entries 6-8 at $0218+x gated by $B5B5 $02 bits (LSB
+        // first); y accumulates $43 + $18 per step regardless.
+        let mut z02 = self.fs_b5b5_bits();
+        let mut ty = 0x43u8;
+        for x in [8usize, 4, 0] {
+            let bit = z02 & 1;
+            z02 >>= 1;
+            if bit == 1 {
+                self.m.ram[0x218 + x] = ty;
+                self.m.ram[0x219 + x] = 0xD2;
+                self.m.ram[0x21A + x] = 0x01;
+                self.m.ram[0x21B + x] = 0x30;
+            }
+            ty = ty.wrapping_add(0x18);
+        }
+    }
+
     fn upload_palette(&mut self, prg_offset: usize) {
         let pal = self.prg_slice(prg_offset, 32);
         for (i, v) in pal.iter().enumerate() {
@@ -531,7 +586,16 @@ impl Core {
     fn file_select_frame(&mut self, input: Input) {
         let rel = self.frame - self.press_frame;
         match rel {
-            1 => self.set_shadow(&assets::FS_OAM_STAGE1),
+            1 => {
+                // $D250 shadow-hide from entry 1 (y=4 entry of $D24C;
+                // called from the NMI tail every frame, main-loop
+                // builders rebuild visible entries after the DMA):
+                // $F8 at every 4th shadow byte from $0204, sprite0 kept.
+                for i in (4..256).step_by(4) {
+                    self.m.ram[0x200 + i] = 0xF8;
+                }
+                self.m.oam_dma(0x02);
+            }
             5 => {
                 self.m.ram[0x200] = 248; // sprite0 Y hidden during transition
             }
@@ -565,7 +629,8 @@ impl Core {
                 buf.extend(self.prg_slice(off, usize::from(FS_STREAM_END - FS_STREAM_BLK6)));
                 self.fs_patch_stream(&mut buf);
                 self.upload_stream_slice(&buf);
-                self.set_shadow(&assets::FS_OAM_FINAL);
+                self.fs_build_oam_final();
+                self.m.oam_dma(0x02);
             }
             _ => {}
         }
