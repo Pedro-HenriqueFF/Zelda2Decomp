@@ -136,6 +136,7 @@ impl Stager<'_> {
         look_off: usize,
         attr: u8,
         phase1_only: bool,
+        sub_limit: u8,
     ) -> Result<()> {
         let mut y = tile_type.wrapping_mul(2);
         let mut a0 = col;
@@ -146,7 +147,11 @@ impl Stager<'_> {
             (0xE0, 5)
         };
         let base = BUF_BASE[usize::from(frame & 3)];
+        let mut subs: u8 = 0;
         loop {
+            if sub_limit > 0 && subs >= sub_limit {
+                return Ok(());
+            }
             let bits = C735
                 .get(usize::from(y))
                 .copied()
@@ -165,6 +170,7 @@ impl Stager<'_> {
                     self.put(base + usize::from(a0), tile)?;
                 }
             }
+            subs += 1;
             a0 = a0.wrapping_add(0x10);
             mask >>= 1;
             cnt -= 1;
@@ -186,7 +192,7 @@ impl Stager<'_> {
     }
 
     /// `$C755` main interpreter phase.
-    fn phase755(&mut self, placement_limit: u8, partial_next: bool) -> Result<()> {
+    fn phase755(&mut self, placement_limit: u8, partial_subs: u8) -> Result<()> {
         let len = self.rec_at(0)?;
         let b2 = self.rec_at(2)?;
         let mut a010a: u8 = 0;
@@ -278,7 +284,7 @@ impl Stager<'_> {
                 }
                 Pc::Place => {
                     if b010b >= placement_limit {
-                        if partial_next && b010b == placement_limit {
+                        if partial_subs > 0 && b010b == placement_limit {
                             self.place(
                                 b010b >> 4,
                                 b010b & 0x0F,
@@ -286,7 +292,8 @@ impl Stager<'_> {
                                 flag486,
                                 look_off,
                                 attr,
-                                true,
+                                partial_subs >= 6,
+                                partial_subs,
                             )?;
                         }
                         return Ok(());
@@ -300,6 +307,7 @@ impl Stager<'_> {
                         look_off,
                         attr,
                         false,
+                        0,
                     )?;
                     b010b = b010b.wrapping_add(1);
                     if b010b == 0x40 {
@@ -495,7 +503,7 @@ pub fn build_screen_buffers_partial(
         sram,
         ram,
     };
-    stager.phase755(placement_limit, partial_next)?;
+    stager.phase755(placement_limit, if partial_next { 6 } else { 0 })?;
     if placement_limit >= 64 {
         let rec1 = stager.rec_at(1)?;
         stager.tail_c5da(rec1, 4);
@@ -552,10 +560,10 @@ pub fn build_screen_buffers_two_pass(
     sram: &mut [u8],
     ram: &mut [u8],
     extra_place: u8,
-    extra_partial: bool,
+    extra_partial: u8,
     extra_pairs: u8,
     main_place: u8,
-    main_partial: bool,
+    main_partial: u8,
     main_pairs: u8,
     tail_stage: u8,
 ) -> Result<()> {
@@ -4962,10 +4970,10 @@ mod tests {
             &mut sram,
             &mut ram,
             64,
-            false,
+            0,
             u8::MAX,
             64,
-            false,
+            0,
             u8::MAX,
             3,
         )

@@ -1672,10 +1672,10 @@ impl Core {
                     &mut self.m.sram,
                     &mut self.m.ram,
                     12,
-                    false,
                     0,
                     0,
-                    false,
+                    0,
+                    0,
                     0,
                     0,
                 );
@@ -1753,11 +1753,7 @@ impl Core {
                 // Buffer chunk: reload ran the first chunk at
                 // rel1248 (limit 12); rel1249 continues extra to
                 // col 39 (hardware $010B=$27). First load: 12 here.
-                let (chunk_limit, chunk_partial) = if orig_rel == 1249 {
-                    (39, true)
-                } else {
-                    (12, false)
-                };
+                let (chunk_limit, chunk_partial) = if orig_rel == 1249 { (39, 6) } else { (12, 0) };
                 let _ = staging::build_screen_buffers_two_pass(
                     Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
                     s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
@@ -1768,7 +1764,7 @@ impl Core {
                     chunk_partial,
                     0,
                     0,
-                    false,
+                    0,
                     0,
                     0,
                 );
@@ -1776,11 +1772,7 @@ impl Core {
             847 => {
                 // Reload rel1250 finishes the extra pass (64 cols,
                 // hardware $010B=$40); first load stops at 39.
-                let (chunk_limit, chunk_partial) = if orig_rel == 1250 {
-                    (64, false)
-                } else {
-                    (39, true)
-                };
+                let (chunk_limit, chunk_partial) = if orig_rel == 1250 { (64, 0) } else { (39, 6) };
                 let extra_pairs = if orig_rel == 1250 { 3 } else { 0 };
                 let _ = staging::build_screen_buffers_two_pass(
                     Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
@@ -1792,7 +1784,7 @@ impl Core {
                     chunk_partial,
                     extra_pairs,
                     0,
-                    false,
+                    0,
                     0,
                     0,
                 );
@@ -1805,10 +1797,10 @@ impl Core {
                     &mut self.m.sram,
                     &mut self.m.ram,
                     64,
-                    false,
-                    3,
+                    0,
+                    if orig_rel == 1251 { 255 } else { 3 },
                     if orig_rel == 1251 { 19 } else { 0 },
-                    false,
+                    if orig_rel == 1251 { 2 } else { 0 },
                     0,
                     0,
                 );
@@ -1821,10 +1813,10 @@ impl Core {
                     &mut self.m.sram,
                     &mut self.m.ram,
                     64,
-                    false,
+                    0,
                     8,
                     if orig_rel == 1252 { 42 } else { 20 },
-                    false,
+                    if orig_rel == 1252 { 2 } else { 0 },
                     0,
                     0,
                 );
@@ -1837,10 +1829,10 @@ impl Core {
                     &mut self.m.sram,
                     &mut self.m.ram,
                     64,
-                    false,
+                    0,
                     8,
                     if orig_rel == 1253 { 64 } else { 43 },
-                    false,
+                    0,
                     0,
                     0,
                 );
@@ -1853,10 +1845,10 @@ impl Core {
                     &mut self.m.sram,
                     &mut self.m.ram,
                     64,
-                    false,
+                    0,
                     8,
                     64,
-                    false,
+                    0,
                     0,
                     1,
                 );
@@ -1917,10 +1909,10 @@ impl Core {
                         &mut self.m.sram,
                         &mut self.m.ram,
                         64,
-                        false,
+                        0,
                         8,
                         64,
-                        false,
+                        0,
                         8,
                         2,
                     );
@@ -1944,10 +1936,10 @@ impl Core {
                         &mut self.m.sram,
                         &mut self.m.ram,
                         64,
-                        false,
+                        0,
                         8,
                         64,
-                        false,
+                        0,
                         8,
                         3,
                     );
