@@ -1867,6 +1867,10 @@ impl Core {
             // $072A=1 and frac accumulators zeroed ($03D6 overlaps
             // the strip-stream page, left as stream data by load).
             self.m.ram[0x72A] = 1;
+            // $99D4 tail follows the $072A write in hardware (load
+            // tail): $072B=$072A+carry, $072D=$072C-1 (ref f626/f1350:
+            // $072B=01, $072D=FF).
+            staging::scroll_tail_99d4(&mut self.m.ram);
             self.m.ram[0x3D6] = 0;
             self.m.ram[0x3E6] = 0;
             // $C8/$C9 pair at walk entry (probe: $C8 $F0->00, $C9

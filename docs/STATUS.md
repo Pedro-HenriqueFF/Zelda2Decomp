@@ -616,6 +616,20 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   they entered $B6==3 death-spin before f1400 (trajectory check pending)
   or via $DE20 transform. Porting $EA32/$F27D/$DDEC/$DD34 cluster is the
   next unit; it also gates $EF11 builder $C8-bit sprite culling.
+  Update 2026-12-11: $EA32/$E1BE/$EAE8/$850C probes + $F27D + $DDEC/
+  $DE20/$DD34 + $DE6C clamp ported in staging (scout block005). Two
+  latent bugs fixed en route: `$99D4` tail `$072B` added zp `$00`
+  (asm `adc #$00` is immediate) in both `scroll_accumulate_hi` and
+  `scroll_tail_99d4`, and the rel166/890 stage-11 entry now runs the
+  `$99D4` tail after `$072A=1` (ref f626/f1350 `$072B=01 $072D=FF`).
+  SRAM spawn marks now match ref at f1350/f1351/f1400/f1752 and
+  `next_screen` golden is green. Remaining: bulk release of slots3-5
+  at stage11 entry f1351 (ref `$B6` 1->0 all three same frame with
+  $1A=1 and NO spawn-mark unmark — not $DE6C/$DD3D/$DD34 by the math;
+  mechanism unidentified — trace B6-clearing PC hits f1350-1352 next;
+  port keeps slots3-5, so reload spawn picks wrong slots at f1752),
+  child-spawn slot choice ($9B31), $E48B/$E677/$E4D9 trio (unported;
+  overlap damage currently via e563_step), LFSR re-seed timing.
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing

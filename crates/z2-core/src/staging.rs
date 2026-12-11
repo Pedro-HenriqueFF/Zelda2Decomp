@@ -1098,24 +1098,22 @@ fn scroll_accumulate_hi(ram: &mut [u8], delta: u8, hi_delta: u8) {
     ram_set(ram, 0x746, hi & 1);
     let (lo2, carry2) = lo.overflowing_add(0xFF);
     ram_set(ram, 0x72D, lo2);
-    ram_set(
-        ram,
-        0x72B,
-        hi.wrapping_add(hi_delta).wrapping_add(u8::from(carry2)),
-    );
+    // `$99D4` tail: `lda $072A; adc #$00` — immediate zero (carry
+    // only), NOT zp $00 (the sign-extension byte already folded
+    // into $072A above).
+    ram_set(ram, 0x72B, hi.wrapping_add(u8::from(carry2)));
 }
 
 pub fn scroll_accumulate(ram: &mut [u8], delta: u8) {
     scroll_accumulate_hi(ram, delta, 0);
 }
 
-/// `$99D4` tail: `$072D = $072C-1`, `$072B = $072A + $00 + carry`.
-fn scroll_tail_99d4(ram: &mut [u8]) {
+/// `$99D4` tail: `$072D = $072C-1`, `$072B = $072A + carry`
+/// (`adc #$00` is immediate zero, not zp `$00`).
+pub fn scroll_tail_99d4(ram: &mut [u8]) {
     let (lo2, carry2) = ram_get(ram, 0x72C).overflowing_add(0xFF);
     ram_set(ram, 0x72D, lo2);
-    let hi = ram_get(ram, 0x72A)
-        .wrapping_add(ram_get(ram, 0x00))
-        .wrapping_add(u8::from(carry2));
+    let hi = ram_get(ram, 0x72A).wrapping_add(u8::from(carry2));
     ram_set(ram, 0x72B, hi);
 }
 
@@ -1904,14 +1902,249 @@ fn builder_f027(ram: &mut [u8], slot: u8) {
     }
 }
 
-/// `$DE3D`/`$DE40` step: release the slot when `$1A,x` >= 2
-/// (`$DD3D`); otherwise run the `$EF11` sprite-build dispatch
-/// head (builders pending, see `enemy_sprite_dispatch_ef11`).
+/// `$F27D` off-screen probes (bank7, called from `$DE3D` with
+/// x=slot+1, y=1): clears `$C9`, then for probe offsets
+/// $F274[y] (y=3..0: $18,$10,$08,$00) compares the 16-bit world X
+/// ($3C[slot]:$4E[slot] + offset) against scroll16
+/// ($072A:$072C); each mismatch ORs $F270[y] into $C9. Then the
+/// Y-side check ($2A[slot]+$10 with hi $1A[slot] != $01) ORs $F0.
+/// Finally $CD = $4E[slot] - $072C (relx lo scratch).
+fn f27d_offscreen(ram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    const F270: [u8; 4] = [0x08, 0x04, 0x02, 0x01];
+    const F274: [u8; 4] = [0x00, 0x08, 0x10, 0x18];
+    ram_set(ram, 0xC9, 0);
+    for y in (0..=3usize).rev() {
+        let (lo, c1) = ram_get(ram, 0x4E + x).overflowing_add(F274[y]);
+        let hi = ram_get(ram, 0x3C + x).wrapping_add(u8::from(c1));
+        if lo != ram_get(ram, 0x72C) || hi != ram_get(ram, 0x72A) {
+            let bits = ram_get(ram, 0xC9) | F270[y];
+            ram_set(ram, 0xC9, bits);
+        }
+    }
+    let (lo, c1) = ram_get(ram, 0x2A + x).overflowing_add(0x10);
+    let hi = ram_get(ram, 0x1A + x).wrapping_add(u8::from(c1));
+    if hi != 1 {
+        let bits = ram_get(ram, 0xC9) | 0xF0;
+        ram_set(ram, 0xC9, bits);
+        let _ = lo;
+    }
+    let relx = ram_get(ram, 0x4E + x).wrapping_sub(ram_get(ram, 0x72C));
+    ram_set(ram, 0xCD, relx);
+}
+
+/// `$DE20` spawn-child transform (bank7, from `$DDEC`): release
+/// via $DD34, then respawn same slot as type 1 with $AF=$048E,x.
+fn de20_transform(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    dd34_release(ram, sram, slot);
+    ram_set(ram, 0xEF, 2);
+    let af = ram_get(ram, 0x048E + x);
+    ram_set(ram, 0xAF + x, af);
+    ram_set(ram, 0xBC + x, 0xFF);
+    ram_set(ram, 0xB6 + x, 1);
+    ram_set(ram, 0xA1 + x, 1);
+    ram_set(ram, 0x057E + x, 0);
+    ram_set(ram, 0xC2 + x, 0);
+}
+
+/// `$DDEC` death-spin completion (bank7, from $DD6C on $0504,x==0):
+/// $0414 sign set -> transform; else $0755/$0756 16-bit add from
+/// $DDC0/$DDDC tables indexed by $0414, then $6E1D[type]==$FF ->
+/// transform (+$AF=8), else $DD34 release. Tables are ROM bytes at
+/// bank7 $DDC0 (28 lo + 14 hi; indices beyond read code-stream bytes
+/// in hardware — approximated 0 here, unreachable in traces).
+fn ddec(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    let idx = ram_get(ram, 0x0414 + x);
+    if idx & 0x80 != 0 {
+        de20_transform(ram, sram, slot);
+        return;
+    }
+    const DDC0: [u8; 28] = [
+        0x00, 0x02, 0x03, 0x05, 0x0A, 0x14, 0x1E, 0x32, 0x46, 0x64, 0x96, 0xC8, 0x2D, 0xF4, 0xBC,
+        0xE8, 0x00, 0x01, 0x02, 0x05, 0x0A, 0x14, 0x32, 0x64, 0xC8, 0xF4, 0xE8, 0xD0,
+    ];
+    const DDDC: [u8; 14] = [
+        0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x01, 0x02, 0x03,
+    ];
+    let y = usize::from(idx);
+    let lo_t = DDC0.get(y).copied().unwrap_or(0);
+    let hi_t = DDDC.get(y).copied().unwrap_or(0);
+    let (v, c) = ram_get(ram, 0x756).overflowing_add(lo_t);
+    ram_set(ram, 0x756, v);
+    ram_set(
+        ram,
+        0x755,
+        ram_get(ram, 0x755)
+            .wrapping_add(hi_t)
+            .wrapping_add(u8::from(c)),
+    );
+    let ty = usize::from(ram_get(ram, 0xA1 + x));
+    if sram.get(0xE1D + ty).copied().unwrap_or(0) != 0xFF {
+        dd34_release(ram, sram, slot);
+        return;
+    }
+    ram_set(ram, 0x4E + x, 0x80);
+    ram_set(ram, 0x2A + x, 0x40);
+    de20_transform(ram, sram, slot);
+    ram_set(ram, 0xAF + x, 8);
+}
+
+/// `$850C` solidity test (bank1): carry-set iff tile byte >= the
+/// $93A9 threshold indexed by the tile's top two bits (rol-chain
+/// index decode: top00->$BD, 01->$52, 10->$8F, 11->$C9).
+fn solid_850c(tile: u8) -> bool {
+    let thr = [0xBDu8, 0x52, 0x8F, 0xC9][usize::from(tile >> 6)];
+    tile >= thr
+}
+
+/// `$EAE8` staged-tile probe (bank7): worldX16 ($3B[$x]:$4D[$x] with
+/// x=work index) + $EAA0[y] offset -> staged buffer ptr in $0E-$0F;
+/// $02 = ($29,x + $EAC0[y]) & $F0; $03 = staged tile at ($0E)+$02,
+/// or $40 when the page is out of range ($0F>=4 or $02>=$D0).
+/// Returns ($0E, $0F, $02, $03).
+fn eae8_probe(ram: &[u8], sram: &[u8], xw: u16, idx: u8) -> (u8, u8, u8, u8) {
+    const EAA0: [u8; 32] = [
+        0x17, 0x09, 0x17, 0x09, 0x14, 0x0C, 0x14, 0x0C, 0x15, 0x0B, 0x15, 0x0B, 0x12, 0x0E, 0x12,
+        0x0E, 0x0E, 0x02, 0x0E, 0x02, 0x08, 0x08, 0x0E, 0x02, 0x0E, 0x02, 0x08, 0x08, 0x00, 0x0F,
+        0x04, 0x04,
+    ];
+    const EAC0: [u8; 32] = [
+        0xE6, 0xE6, 0xFA, 0xFA, 0x00, 0x00, 0xE0, 0xE0, 0xEC, 0xEC, 0xF0, 0xF0, 0xFA, 0xFA, 0xE8,
+        0xE8, 0xE7, 0xE7, 0xF8, 0xF8, 0x00, 0xEA, 0xE5, 0xE5, 0xEB, 0xEB, 0xF0, 0xE1, 0xE0, 0x00,
+        0xF0, 0xE8,
+    ];
+    const EAE0: [u8; 4] = [0x00, 0xD0, 0xA0, 0x70];
+    const EAE4: [u8; 4] = [0x60, 0x60, 0x61, 0x62];
+    let yi = usize::from(idx);
+    let (lo, c) = ram_get(ram, 0x4D + xw).overflowing_add(EAA0.get(yi).copied().unwrap_or(0));
+    let hi = ram_get(ram, 0x3B + xw).wrapping_add(u8::from(c));
+    if hi >= 4 {
+        return (lo, hi, 0, 0x40);
+    }
+    let e = (lo >> 4).wrapping_add(EAE0[usize::from(hi)]);
+    let f = EAE4[usize::from(hi)];
+    let z = ram_get(ram, 0x29 + xw).wrapping_add(EAC0.get(yi).copied().unwrap_or(0)) & 0xF0;
+    if z >= 0xD0 {
+        return (e, f, z, 0x40);
+    }
+    let ptr = usize::from(u16::from(e) | (u16::from(f) << 8)).wrapping_sub(0x6000);
+    let tile = sram.get(ptr + usize::from(z)).copied().unwrap_or(0);
+    (e, f, z, tile)
+}
+
+/// `$E1BE` probe loop (bank7): probe at $00, on solid OR $E04E bit
+/// into $A7,x and stop; on miss decrement $00/$01 and repeat while
+/// $01>=0. Returns last probe outputs ($0E,$0F,$02,$03).
+fn e1be_probe(
+    ram: &mut [u8],
+    sram: &[u8],
+    xw: u16,
+    mut idx: u8,
+    mut extra: u8,
+) -> (u8, u8, u8, u8) {
+    const E04E: [u8; 34] = [
+        0x01, 0x02, 0x01, 0x02, 0x04, 0x04, 0x08, 0x08, 0x01, 0x02, 0x01, 0x02, 0x04, 0x04, 0x08,
+        0x08, 0x01, 0x02, 0x01, 0x02, 0x04, 0x08, 0x01, 0x02, 0x01, 0x02, 0x04, 0x08, 0x01, 0x02,
+        0x01, 0x02, 0x04, 0x08,
+    ];
+    loop {
+        let out = eae8_probe(ram, sram, xw, idx);
+        if solid_850c(out.3) {
+            let bit = E04E.get(usize::from(idx)).copied().unwrap_or(0);
+            let a7 = ram_get(ram, 0xA7 + xw) | bit;
+            ram_set(ram, 0xA7 + xw, a7);
+            return out;
+        }
+        idx = idx.wrapping_sub(1);
+        extra = extra.wrapping_sub(1);
+        if extra & 0x80 != 0 {
+            return out;
+        }
+    }
+}
+
+/// `$EA32` box probes (bank7): $09=$6E41[type]&$0F; clear $A7 bits
+/// (x=slot+1); probes at $15+$09 (discard), $14+$09 (capture
+/// $044B=$02-$10, $DA/$DB), then sign-selected pair
+/// ($10+sign+$09, +2) capturing $DC/$DD/$D9. No direct readers of
+/// $DA-$DD found in asm (scout block005); $D9 feeds $E3B9 dispatch
+/// (via e371 path in updates).
+fn ea32_probes(ram: &mut [u8], sram: &[u8], slot: u8) {
+    let x = u16::from(slot);
+    let ty = usize::from(ram_get(ram, 0xA1 + x));
+    let sz = sram.get(0xE41 + ty).copied().unwrap_or(0) & 0x0F;
+    let xw = x + 1;
+    let a7 = ram_get(ram, 0xA7 + xw) & 0xF0;
+    ram_set(ram, 0xA7 + xw, a7);
+    let _ = e1be_probe(ram, sram, xw, 0x15u8.wrapping_add(sz), 0);
+    let out = e1be_probe(ram, sram, xw, 0x14u8.wrapping_add(sz), 0);
+    ram_set(ram, 0x044B, out.2.wrapping_sub(0x10));
+    ram_set(ram, 0xDA, out.0);
+    ram_set(ram, 0xDB, out.1);
+    let sign: u8 = if ram_get(ram, 0x70 + xw) & 0x80 != 0 {
+        1
+    } else {
+        0
+    };
+    let base = 0x10u8.wrapping_add(sign).wrapping_add(sz);
+    let _ = e1be_probe(ram, sram, xw, base, 0);
+    let out = e1be_probe(ram, sram, xw, base.wrapping_add(2), 0);
+    ram_set(ram, 0xDC, out.0);
+    ram_set(ram, 0xDD, out.1);
+    ram_set(ram, 0xD9, out.3);
+}
+
+/// `$DE6C` scroll-window clamp (bank7): release via $DD3D when the
+/// enemy world X ($3C:$4E at x+1 indexing) falls outside
+/// [scroll16-$60+page, scrollNext16+$60+page]; types 0-2/$13 skip.
+fn de6c_clamp(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    let x = u16::from(slot);
+    let ty = ram_get(ram, 0xA1 + x);
+    if ty == 0x13 || ty < 3 {
+        return;
+    }
+    let (lo1, c1) = ram_get(ram, 0x72C).overflowing_sub(0x60);
+    // sbc $0F (value 1) then inc: hi0 = $072A - borrow(lo1 sub)
+    let hi0 = ram_get(ram, 0x72A).wrapping_sub(u8::from(c1));
+    let (lo2, c2) = ram_get(ram, 0x72D).overflowing_add(0x60);
+    let hi2 = ram_get(ram, 0x72B)
+        .wrapping_add(1)
+        .wrapping_add(u8::from(c2))
+        .wrapping_add(1);
+    let a2 = ram_get(ram, 0x3C + x).wrapping_add(1);
+    let (_, carry1) = ram_get(ram, 0x4E + x).overflowing_sub(lo1);
+    let r1 = a2.wrapping_sub(hi0).wrapping_sub(u8::from(carry1));
+    if r1 & 0x80 != 0 {
+        dd3d_release(ram, sram, slot);
+        return;
+    }
+    let (_, carry2) = ram_get(ram, 0x4E + x).overflowing_sub(lo2);
+    let r2 = a2.wrapping_sub(hi2).wrapping_sub(u8::from(carry2));
+    if r2 & 0x80 == 0 {
+        dd3d_release(ram, sram, slot);
+    }
+}
+
+/// `$DE3D`/`$DE40` tail (bank7): $EA32 probes, $F27D off-screen
+/// bits ($C9/$CD), $1A>=2 -> $DD3D release (clear-only entry);
+/// else $EF11 sprite dispatch, then $C9&$FC branch: nonzero ->
+/// $A8&=$0F + $DE6C clamp; zero -> $E48B/$E677/$E4D9 trio (not yet
+/// ported; overlap damage runs via e563_step in type updates).
 fn de40_tail(ram: &mut [u8], sram: &mut [u8], slot: u8) {
+    ea32_probes(ram, sram, slot);
+    f27d_offscreen(ram, slot);
     if ram_get(ram, 0x1A + u16::from(slot)) >= 2 {
         dd3d_release(ram, sram, slot);
-    } else {
-        let _ = enemy_sprite_dispatch_ef11(ram, sram, slot);
+        return;
+    }
+    let _ = enemy_sprite_dispatch_ef11(ram, sram, slot);
+    if ram_get(ram, 0xC9) & 0xFC != 0 {
+        let x = u16::from(slot);
+        let a8 = ram_get(ram, 0xA8 + x) & 0x0F;
+        ram_set(ram, 0xA8 + x, a8);
+        de6c_clamp(ram, sram, slot);
     }
 }
 
@@ -2468,7 +2701,8 @@ const TDD5C: [u8; 16] = [
 fn upd_b6_3_dd6c(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     let x = u16::from(slot);
     if ram_get(ram, 0x0504 + x) == 0 {
-        let _ = enemy_sprite_dispatch_ef11(ram, sram, slot);
+        // $DD6B beq $DDEC: death-spin complete -> transform/release.
+        ddec(ram, sram, slot);
         return;
     }
     let y = usize::from(ram_get(ram, 0x91 + x));
@@ -3829,6 +4063,12 @@ mod tests {
         let mut sram = [0u8; 0x2000];
         sram[0xD8D + 34 * 2] = 0x4F;
         sram[0xD8E + 34 * 2] = 0x99;
+        // Solid staged tile at probe2's address (staged $6000+$50,
+        // row from $2A+2=$53): EA32 clears
+        // the $A7 contact bits (port $A8[slot], same byte as hw
+        // $A7[slot+1]) then probe2 (idx $14+$09, $E04E=$04) re-sets
+        // bit2, so the $DAC1 snap fires.
+        sram[0x50] = 0xFF;
         ram[0xB6 + 2] = 1;
         ram[0xA1 + 2] = 34;
         ram[0x1A + 2] = 1;
