@@ -5291,5 +5291,8 @@ jbac0:
         .byte $D9, $F4
 ; --- Hand asm: bank5 $BDA1 FF padding ($BDA1-$BF5F).
         .res $1BF, $FF
-.incbin "build/rom.nes", $17F70, $A0
+; --- Hand asm: bank5 $BF60 data records ($BF60-$BF6F).
+; Records ; next $BF70.
+        .byte $0F, $30, $12, $16, $0F, $08, $28, $38, $0F, $08, $16, $30, $0F, $3C, $1C, $0C
+.incbin "build/rom.nes", $17F80, $90
 
