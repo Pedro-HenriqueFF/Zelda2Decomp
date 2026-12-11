@@ -256,5 +256,35 @@ j82b9:
         .byte $7D, $F3
 ; --- Hand asm: bank5 $84C2 FF padding ($84C2-$84CF).
         .res $E, $FF
-.incbin "build/rom.nes", $144E0, $3B30
+; --- Hand asm: bank5 $84D0 record + $8500 pointers/routine + $851A table ($84D0-$85A0).
+; $84D0 record chunk; $8500 ptr words ($82C7/$830B/$832F); $850C tail routine (cmp $834B,y at $8516).
+        .byte $02, $30, $12, $16, $02, $0F, $28, $38, $02, $27, $17, $0F, $02, $30, $10, $00
+; $84E0-$84F0 FF padding:
+        .res $11, $FF
+        .byte $00, $10, $30
+; $84F4-$84FF FF padding:
+        .res $C, $FF
+        .byte $C7, $82, $C7, $82, $0B, $83, $2F, $83, $FF, $FF, $FF, $FF, $48
+; $850D (fallthrough from $850C pha overlap entry):
+        and #$C0
+        clc
+        rol a
+        rol a
+        rol a
+        tay
+        dey
+        pla
+        cmp $834B,y
+        rts
+; $851A table ($851A-$85A0):
+        .byte $00, $00, $00, $00, $4E, $50, $83, $00, $00, $1F, $86, $81, $86, $A8, $83, $A9
+        .byte $86, $06, $84, $81, $86, $A8, $83, $A9, $86, $FB, $8A, $0A, $8A, $4E, $83, $30
+        .byte $84, $0A, $8A, $72, $84, $81, $86, $DB, $86, $9A, $84, $9A, $84, $9A, $84, $15
+        .byte $8B, $FB, $8A, $81, $86, $A8, $83, $FB, $8A, $9A, $84, $0A, $8A, $D8, $89, $0A
+        .byte $8A, $D8, $89, $15, $8B, $D8, $89, $15, $8B, $72, $84, $9A, $84, $9A, $84, $0A
+        .byte $8A, $B6, $84, $A9, $86, $A9, $86, $D8, $89, $15, $8B, $94, $8A, $17, $88, $0A
+        .byte $8A, $D8, $83, $7E, $8A, $A8, $83, $06, $84, $6F, $88, $DF, $8A, $A9, $86, $06
+        .byte $84, $6F, $88, $65, $86, $8E, $83, $1F, $86, $1F, $86, $1F, $86, $1F, $86, $1F
+        .byte $86, $1F, $86, $5C, $8A, $78, $8A
+.incbin "build/rom.nes", $145B1, $3A5F
 
