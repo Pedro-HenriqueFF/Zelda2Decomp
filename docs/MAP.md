@@ -178,6 +178,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$A000` stream blob | Record-stream data run to $A3A3 (HAND ASM, $A000-$A3A3). Gate A PASS. |
 | bank3 `$A3A4` records | 14 $FF-terminated stream records (HAND ASM, $A3A4-$A552). Gate A PASS. |
 | bank3 `$A553` records cont. | 12 more $FF-terminated stream records (HAND ASM, $A553-$A6D0). Gate A PASS. |
+| bank3 `$A6D1` records cont. | 11 more $FF-terminated stream records (HAND ASM, $A6D1-$A84C). Gate A PASS. |
 | bank4 `$8000` opening | Data + $80EE/$812F $D385 dispatchers + $816A routine (HAND ASM, $8000-$817A). Gate A PASS. |
 | bank4 `$817B` selector | $817B table + $8199 entries + $81F0 selector + $820E routine (HAND ASM, $817B-$823D). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
