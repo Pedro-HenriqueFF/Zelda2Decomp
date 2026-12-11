@@ -3190,5 +3190,7 @@ ja541:
         sta $4E,x
 ja54e:
         rts
-.incbin "build/rom.nes", $1655F, $1AB1
+; --- Hand asm: bank5 $A54F FF padding ($A54F-$A5FF).
+        .res $B1, $FF
+.incbin "build/rom.nes", $16610, $1A00
 
