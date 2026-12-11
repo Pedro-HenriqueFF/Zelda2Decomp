@@ -271,6 +271,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank6 `$A57C` mode-3/4 head | Stream rest + mode-3/4 head (HAND ASM, $A57C-$A6BD). Gate A PASS. |
 | bank6 `$A6BE` streams S1 | Mode-3/4 streams to $A845 pointer (HAND ASM, $A6BE-$A844). Gate A PASS. |
 | bank6 `$A845` stream rest/index | Blob rest + mode-4 index stream (HAND ASM, $A845-$A95F). Gate A PASS. |
+| bank6 `$AB06` stream rest + transplant | Final streams + FF run + bank1-identical reset tail; **bank6 COMPLETE** (HAND ASM, $AB06-$BFFF). Gate A PASS. |
 | bank6 `$A57C` mode-3/4 head | Stream rest + mode-3/4 index/records (HAND ASM, $A57C-$A6BD). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |

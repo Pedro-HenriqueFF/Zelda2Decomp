@@ -2338,5 +2338,88 @@ k9da7:
         .byte $00, $DE, $06, $06, $06, $06, $C6, $E8, $10, $10, $10, $10, $D0, $AC, $A4, $9A
         .byte $AE, $A4, $9E, $33, $43, $00, $A4, $9A, $94, $A4, $9E, $96, $2D, $43, $B2, $AC
         .byte $A4, $B6, $AE, $A4, $3B, $43
-.incbin "build/rom.nes", $1AB16, $14FA
+; --- Hand asm: bank6 $AB06 stream records ($AB06-$AC08).
+; Records ; next $AC09.
+        .byte $1B, $21, $1F, $1D, $5B, $21, $27, $25, $23, $61, $00, $11, $17, $15, $13, $51
+        .byte $17, $1D, $1B, $19, $57, $DA, $A8, $DA, $A8, $9A, $A8, $DA, $A8, $DA, $A8, $9A
+        .byte $A8, $E0, $AE, $E0, $AE, $A0, $AE, $E0, $AE, $E0, $AE, $A0, $AE, $1F, $2B, $2B
+        .byte $2B, $6B, $00, $15, $1F, $1F, $1F, $5F, $DE, $AA, $DE, $AA, $9E, $AA, $DE, $AA
+        .byte $DE, $AA, $9E, $AA, $EC, $F0, $F6, $F2, $71, $43, $EC, $F0, $F6, $F2, $71, $43
+        .byte $00, $DA, $E2, $E8, $DA, $E2, $E8, $DA, $E2, $D8, $DE, $E6, $D8, $DE, $E6, $D8
+        .byte $DE, $5B, $C2, $5B, $C2, $5B, $59, $C2, $59, $C2, $59, $63, $C2, $E2, $64, $24
+        .byte $65, $A8, $A4, $00, $51, $C2, $D0, $52, $12, $53, $92, $92, $DA, $9B, $9B, $DB
+        .byte $DA, $DA, $DA, $9B, $9B, $DB, $DA, $DA, $C8, $89, $89, $C9, $C8, $C8, $00, $5F
+        .byte $E0, $E4, $E0, $DE, $DA, $D6, $00, $4D, $CC, $CC, $CE, $CE, $CE, $CE, $D6, $97
+        .byte $97, $D7, $D6, $D6, $D6, $97, $97, $D7, $D6, $D6, $C8, $89, $89, $C9, $C8, $C8
+        .byte $00, $5B, $D8, $DA, $58, $1E, $69, $A4, $A8, $00, $49, $C8, $C8, $46, $18, $5F
+        .byte $9A, $9E, $92, $A0, $92, $A0, $92, $A0, $92, $A0, $90, $9E, $90, $9E, $90, $9E
+        .byte $90, $9E, $80, $88, $00, $EA, $E8, $E4, $E0, $9E, $10, $10, $90, $90, $90, $90
+        .byte $90, $90, $00, $DA, $DA, $DA, $DA, $90, $06, $06, $86, $86, $86, $86, $86, $86
+        .byte $92, $A0, $92, $A0, $92, $A0, $92, $A0, $90, $9E, $90, $9E, $90, $9E, $90, $9E
+        .byte $80, $88, $00
+; --- Hand asm: bank6 $AC09 FF padding ($AC09-$BF32).
+        .res $132A, $FF
+; --- Hand asm: bank6 $BF33 FF remainder + $BF70 reset tail ($BF33-$BFFF) [mirror of bank1 tail].
+        .res $3D, $FF
+; $BF70 reset entry (RESET vector):
+        sei
+        cld
+        ldx #$00
+        stx $2000
+        inx
+kbf77:
+        lda $2002
+        bpl kbf77
+        dex
+        beq kbf77
+        txs
+        stx $8000
+        stx $A000
+        stx $C000
+        stx $E000
+        lda #$0F
+        jsr $BF9D
+        jsr $BFB1
+        lda #$07
+        jsr $BFCC
+        jmp $C000
+; $BF9D:
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        lsr a
+        sta $8000
+        rts
+; $BFB1:
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        lsr a
+        sta $A000
+        rts
+; $BFC5:
+        lda #$00
+        beq kbfcc
+        lda $0769
+kbfcc:
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        lsr a
+        sta $E000
+        rts
+        .res $1A, $FF
+        .word $C07B, $BF70, $FFF0
 
