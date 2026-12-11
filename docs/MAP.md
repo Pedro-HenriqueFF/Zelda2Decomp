@@ -184,6 +184,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$823E` clusters | $823E stubs + $8259/$8297/$82CF clusters (HAND ASM, $823E-$82E4). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
+| bank5 `$82C7` tables/records | $82C7 sub-tables + pointed records (HAND ASM, $82C7-$838F). Gate A PASS. |
 | bank6 `$8000` opening | APU-init routine + $8017 tables + $810F helpers (HAND ASM, $8000-$8159). Gate A PASS. |
 | bank6 `$815A` sound | $815A-$821B sound entries/dispatcher (HAND ASM, $815A-$8269). Gate A PASS. |
 | bank6 `$826A` song load | $826A update + $8289 song select + $82EF header load (HAND ASM, $826A-$8346). Gate A PASS. |
