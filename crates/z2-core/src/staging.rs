@@ -2236,7 +2236,7 @@ pub fn probe_83cf(sram: &[u8], col: u8, row: u8) -> u8 {
 
 /// Bank7 `$DF01` scroll-pack for ($75=col', $76=row'): sets
 /// $77/$79/$7A, seeds $7D=16, clears $7E (bank7:3926-3964).
-fn df01_pack(ram: &mut [u8]) {
+pub fn df01_pack(ram: &mut [u8]) {
     let col = ram_get(ram, 0x75);
     let q = col / 15;
     let r = col % 15;
@@ -2255,7 +2255,8 @@ fn df01_pack(ram: &mut [u8]) {
     }
     ram_set(ram, 0x01, a);
     let y = ram_get(ram, 0x76) & 0x0F;
-    ram_set(ram, 0x7A, (y << 1).wrapping_add(a).wrapping_add(y >> 3));
+    // asl carry = bit7 of ($76&$0F) is always 0; adc $01 plain.
+    ram_set(ram, 0x7A, (y << 1).wrapping_add(a));
     ram_set(ram, 0x79, ((a0a & 0x10) >> 4) | z);
     ram_set(ram, 0x7E, 0);
 }
@@ -2841,6 +2842,349 @@ pub fn link_sprite_ebf0(ram: &mut [u8], bank7: &[u8]) {
     ram_set(ram, 0x90, 8);
     f27d_link(ram);
     ec02_object(ram, bank7);
+}
+
+/// Bank0 `$87A3` descriptor table (80B, ROM-verified; scout
+/// block009 §0). Last 16 bytes ($87E3) double as the 2-bit pack
+/// table for $8A79.
+pub const T87A3: [u8; 80] = [
+    0x5C, 0x5D, 0x5E, 0x5F, 0xF4, 0xF4, 0xF4, 0xF4, 0x60, 0x61, 0x62, 0x63, 0x5A, 0x5A, 0x5B, 0x5B,
+    0x6C, 0x6C, 0x6C, 0x6C, 0x6D, 0x6D, 0x6D, 0x6D, 0x68, 0x69, 0x6A, 0x6B, 0x6F, 0x6F, 0x6F, 0x6F,
+    0x70, 0x71, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0xFE, 0x6E, 0x6E, 0x6E, 0x6E, 0x64, 0x65, 0x66, 0x67,
+    0x6E, 0x6E, 0x6E, 0x6E, 0x6E, 0x6E, 0x6E, 0x6E, 0x56, 0x57, 0x58, 0x59, 0x40, 0x41, 0x42, 0x43,
+    0x02, 0x01, 0x02, 0x01, 0x03, 0x00, 0x00, 0x00, 0x01, 0x01, 0x01, 0x01, 0x03, 0x03, 0x01, 0x01,
+];
+
+/// `$E001` single-step: tile class from stream byte at ($0E)+y,
+/// cum $03 += (byte>>4)+1. Returns new cum.
+fn e001_step(ram: &mut [u8], sram: &[u8], y: u8) -> u8 {
+    let ptr = u16::from(ram_get(ram, 0x0E)) | (u16::from(ram_get(ram, 0x0F)) << 8);
+    let off = usize::from(ptr.wrapping_sub(0x6000)) + usize::from(y);
+    let b = sram.get(off).copied().unwrap_or(0);
+    ram_set(ram, 0x02, b & 0x0F);
+    let cum = ram_get(ram, 0x03).wrapping_add(b >> 4).wrapping_add(1);
+    ram_set(ram, 0x03, cum);
+    cum
+}
+
+/// `$8C30` column walk: fills $0480 tile classes until cum >= $41
+/// (trigger byte = next column's first byte, not consumed);
+/// inc $7E on exit; returns y (bytes consumed by this column).
+fn walk_8c30(ram: &mut [u8], sram: &[u8]) -> u8 {
+    let mut y: u8 = 0;
+    let mut x: u8 = 0;
+    loop {
+        let cum = e001_step(ram, sram, y);
+        if cum >= 0x41 {
+            ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+            return y;
+        }
+        let tile = ram_get(ram, 0x02);
+        while x != cum {
+            ram_set(ram, 0x0480 + u16::from(x), tile);
+            x = x.wrapping_add(1);
+        }
+        y = y.wrapping_add(1);
+    }
+}
+
+/// `$8C48` pointer fetch: $0E/$0F = $6000 word[2*col], y=0.
+fn fetch_col_ptr(ram: &mut [u8], sram: &[u8], col: u8) {
+    let p = 2 * usize::from(col);
+    ram_set(ram, 0x0E, sram.get(p).copied().unwrap_or(0));
+    ram_set(ram, 0x0F, sram.get(p + 1).copied().unwrap_or(0));
+}
+
+/// `$87F3` resumable pointer-table build: walks columns until
+/// cumulative stored count reaches `target_cols` (state in ram
+/// $00 byte-index, $0E/$0F cursor; init via `stage3_begin`).
+/// Returns true when all 75 columns are stored.
+pub fn stage3_ptr_table_cols(ram: &mut [u8], sram: &mut [u8], target_cols: usize) -> bool {
+    if ram_get(ram, 0x00) == 0 {
+        ram_set(ram, 0x0E, 0x00);
+        ram_set(ram, 0x0F, 0x7C);
+        if sram.len() > 1 {
+            sram[0] = 0x00;
+            sram[1] = 0x7C;
+        }
+        ram_set(ram, 0x00, 2);
+    }
+    while usize::from(ram_get(ram, 0x00)) / 2 < target_cols {
+        ram_set(ram, 0x03, 0);
+        let y = walk_8c30(ram, sram);
+        let cur = u16::from(ram_get(ram, 0x0E)) | (u16::from(ram_get(ram, 0x0F)) << 8);
+        let next = cur.wrapping_add(u16::from(y));
+        ram_set(ram, 0x0E, next as u8);
+        ram_set(ram, 0x0F, (next >> 8) as u8);
+        let idx = usize::from(ram_get(ram, 0x00));
+        if idx < 0x96 && idx + 1 < sram.len() {
+            sram[idx] = next as u8;
+            sram[idx + 1] = (next >> 8) as u8;
+        }
+        let nidx = ram_get(ram, 0x00).wrapping_add(2);
+        ram_set(ram, 0x00, nidx);
+        if nidx >= 0x96 {
+            ram_set(ram, 0x7E, 0);
+            return true;
+        }
+    }
+    ram_get(ram, 0x00) >= 0x96
+}
+
+/// `$8BFE` idx0 fill: $048B/$0477 fills, $00+=$10, col walk into
+/// $0480 (inc $7E via walk exit or OOB path).
+fn fill_8bfe(ram: &mut [u8], sram: &[u8]) {
+    for x in (0..=0x3Eu16).rev() {
+        ram_set(ram, 0x048B + x, 0x0C);
+    }
+    let fill = if ram_get(ram, 0x706) >= 2 { 0x0C } else { 0x0B };
+    for x in (0..=0x14u16).rev() {
+        ram_set(ram, 0x0477 + x, fill);
+    }
+    ram_set(ram, 0x03, 0);
+    let v0 = ram_get(ram, 0x00).wrapping_add(0x10);
+    ram_set(ram, 0x00, v0);
+    let col = ram_get(ram, 0x01).wrapping_sub(0x1E);
+    if col >= 0x4B {
+        ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+        return;
+    }
+    fetch_col_ptr(ram, sram, col);
+    let _ = walk_8c30(ram, sram);
+}
+
+/// `$8A4B` copy: $0470[0..96] -> $0410.
+fn copy_8a4b(ram: &mut [u8]) {
+    for y in (0..=0x5Fu16).rev() {
+        let v = ram_get(ram, 0x470 + y);
+        ram_set(ram, 0x410 + y, v);
+    }
+}
+
+/// `$8A57` segment copy: $0420->$0410 and $0480->$0470 for
+/// ($76&$F) bytes starting at ($76+$10)&$F0 (skipped when count
+/// 0); inc $7E either way. Sequential byte order (overlapping
+/// pages handled naturally).
+fn copy_8a57(ram: &mut [u8]) {
+    let count = ram_get(ram, 0x76) & 0x0F;
+    if count != 0 {
+        let mut y = ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0;
+        let mut left = count;
+        loop {
+            let a = ram_get(ram, 0x420 + u16::from(y));
+            ram_set(ram, 0x410 + u16::from(y), a);
+            let b = ram_get(ram, 0x480 + u16::from(y));
+            ram_set(ram, 0x470 + u16::from(y), b);
+            y = y.wrapping_add(1);
+            left -= 1;
+            if left == 0 {
+                break;
+            }
+        }
+    }
+    ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+}
+
+/// `$8C57` stream build (idx1/idx2): header from $79/$7A, segment
+/// copy via $8A57 (inc $7E), then 16 rows × 2 descriptors from
+/// $0470 via $87A3 quads (even/odd by $7E parity after copy).
+fn stream_8c57(ram: &mut [u8]) {
+    ram_set(ram, 0x302, ram_get(ram, 0x79));
+    ram_set(ram, 0x303, ram_get(ram, 0x7A) & 0xE0);
+    ram_set(ram, 0x304, 0x20);
+    ram_set(ram, 0x06, 0);
+    let v0 = ram_get(ram, 0x00).wrapping_add(0x10) & 0xF0;
+    ram_set(ram, 0x00, v0);
+    copy_8a57(ram);
+    loop {
+        let yv = ram_get(ram, 0x00);
+        let tile = if yv >= 0x60 {
+            0x0C
+        } else {
+            ram_get(ram, 0x470 + u16::from(yv))
+        };
+        let mut x = tile.wrapping_mul(4);
+        if ram_get(ram, 0x7E) != 2 {
+            x = x.wrapping_add(1);
+        }
+        let mut cnt: i32 = 1;
+        loop {
+            let dst = 0x305 + u16::from(ram_get(ram, 0x06));
+            ram_set(ram, dst, T87A3.get(usize::from(x)).copied().unwrap_or(0));
+            ram_set(ram, 0x06, ram_get(ram, 0x06).wrapping_add(1));
+            x = x.wrapping_add(2);
+            cnt -= 1;
+            if cnt < 0 {
+                break;
+            }
+        }
+        let nv = yv.wrapping_add(1);
+        ram_set(ram, 0x00, nv);
+        if nv & 0x0F == 0 {
+            break;
+        }
+    }
+    ram_set(ram, 0x325, 0xFF);
+    let (a, c) = ram_get(ram, 0x7A).overflowing_add(0x20);
+    ram_set(ram, 0x7A, a);
+    let n79 = ram_get(ram, 0x79).wrapping_add(u8::from(c));
+    ram_set(ram, 0x79, n79);
+    if n79 & 3 == 3 && a & 0xF0 >= 0xC0 {
+        ram_set(ram, 0x7A, a & 0x1F);
+        ram_set(ram, 0x79, (n79 ^ 0x08) & 0xF8);
+    }
+}
+
+/// `$8A79` stream build (idx5): 8 packed bytes from $0410/$0470
+/// via $87E3 2-bit packs, optional nibble swap.
+fn stream_8a79(ram: &mut [u8]) {
+    let t77 = ram_get(ram, 0x77);
+    ram_set(ram, 0x302, ((t77 & 0x10) >> 1) | 0x23);
+    ram_set(ram, 0x303, ((t77 & 0x0E) << 2) | 0xC0);
+    ram_set(ram, 0x304, 0x08);
+    let mut y = ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0;
+    ram_set(ram, 0x0E, 0);
+    loop {
+        let cnt = ram_get(ram, 0x0E);
+        let pack87 = |v: u8| T87A3.get(0x40 + usize::from(v)).copied().unwrap_or(0);
+        let mut pack: u8 = 0;
+        pack |= pack87(ram_get(ram, 0x410 + u16::from(y)));
+        pack |= pack87(ram_get(ram, 0x411 + u16::from(y))) << 2;
+        pack |= pack87(ram_get(ram, 0x470 + u16::from(y))) << 4;
+        pack |= pack87(ram_get(ram, 0x471 + u16::from(y))) << 6;
+        if ram_get(ram, 0x562) & 4 != 0 && t77 & 0x0F != 0x0E {
+            // 4x (asl a; rol $00): nibble swap via $00 accumulator.
+            let mut acc: u8 = 0;
+            let mut a = pack;
+            for _ in 0..4 {
+                let c = a >> 7;
+                a <<= 1;
+                acc = (acc << 1) | c;
+            }
+            pack = acc;
+        }
+        ram_set(ram, 0x305 + u16::from(cnt), pack);
+        y = y.wrapping_add(2);
+        let nc = cnt.wrapping_add(1);
+        ram_set(ram, 0x0E, nc);
+        if nc >= 8 {
+            break;
+        }
+    }
+    ram_set(ram, 0x30D, 0xFF);
+    ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+}
+
+/// `$8A1A` gate (idx3): proceed copy+refill (inc $7E via fill) or
+/// early-exit $7E=6.
+fn gate_8a1a(ram: &mut [u8], sram: &[u8]) {
+    let t77 = ram_get(ram, 0x77);
+    let proceed = if ram_get(ram, 0x562) & 4 != 0 && t77 & 0x0F != 0x0E {
+        t77 & 1 != 0
+    } else {
+        t77 & 1 == 0
+    };
+    if !proceed {
+        ram_set(ram, 0x7E, 6);
+        return;
+    }
+    copy_8a4b(ram);
+    let y = usize::from((ram_get(ram, 0x562) & 4) >> 2);
+    let off: u8 = [0x01, 0xFF][y];
+    let col = ram_get(ram, 0x75).wrapping_add(off);
+    ram_set(ram, 0x01, col);
+
+    fill_8bfe(ram, sram);
+}
+
+/// `$88B3` dispatch by $7E (stage-3 substep; upload is caller's).
+pub fn builder_88b3(ram: &mut [u8], sram: &[u8]) {
+    match ram_get(ram, 0x7E) {
+        0 => fill_8bfe(ram, sram),
+        1 | 2 => stream_8c57(ram),
+        3 => gate_8a1a(ram, sram),
+        4 => copy_8a57(ram),
+        5 => stream_8a79(ram),
+        _ => {}
+    }
+}
+
+/// `$87F3` iteration advance after $7E==6 upload: $75++,
+/// repack $77, $07AB += $D8, $7E=0, $71--.
+pub fn stage3_iter_advance(ram: &mut [u8]) {
+    let v75 = ram_get(ram, 0x75).wrapping_add(1);
+    ram_set(ram, 0x75, v75);
+    let (r, q) = (v75 % 15, v75 / 15);
+    ram_set(ram, 0x77, (q << 4) | r);
+    ram_set(ram, 0x07AB, ram_get(ram, 0x07AB).wrapping_add(0xD8));
+    ram_set(ram, 0x7E, 0);
+    ram_set(ram, 0x71, ram_get(ram, 0x71).wrapping_sub(1));
+}
+
+/// `$87F3` cleanup (bank0:956-990): zero $82-$89, $26=1,
+/// $0516=8, $8A07 probe -> $0563, $EB/$EA/$EE by $07AA/$07AD,
+/// $0736 = 4 (or $18 with $07AA/$0726 clear).
+pub fn stage3_cleanup(ram: &mut [u8], sram: &[u8]) {
+    for y in 0..8u16 {
+        ram_set(ram, 0x82 + y, 0);
+    }
+    ram_set(ram, 0x26, 1);
+    ram_set(ram, 0x516, 8);
+    let tile = probe_83cf(sram, ram_get(ram, 0x73), ram_get(ram, 0x74));
+    ram_set(ram, 0x563, tile);
+    if ram_get(ram, 0x7AA) | ram_get(ram, 0x7AD) == 0 {
+        if ram_get(ram, 0x706) | ram_get(ram, 0x748) != 0 {
+            ram_set(ram, 0xEB, 2);
+        }
+        ram_set(ram, 0xEA, 0);
+        let ee = ram_get(ram, 0x5E9);
+        ram_set(ram, 0xEE, ee);
+    }
+    if ram_get(ram, 0x7AA) == 0 {
+        ram_set(ram, 0x736, 4);
+    } else {
+        ram_set(ram, 0x7AA, 0);
+        ram_set(ram, 0x726, 0);
+        ram_set(ram, 0x736, 0x18);
+    }
+}
+
+/// Bank0 `$8149` stage-2 entry regs: $0562=4, $76=$74-8,
+/// $75=$73-$0B, DF01 pack, $FC=((($73-7)%15)<<4), $FD=$76<<4,
+/// $0747=quotient bit, zeroes $7D/$7E/$074C/$70/$80/$0768,
+/// $71=$17, $0725=$0A, $726+=1, $736+=1, $81=$FC. ($E01B/$879B
+/// preamble omitted — no observable effect at traced entries.)
+pub fn stage2_entry(ram: &mut [u8]) {
+    ram_set(ram, 0x81, 0xFC);
+    ram_set(ram, 0x562, 4);
+    let y76 = ram_get(ram, 0x74).wrapping_sub(8);
+    ram_set(ram, 0x76, y76);
+    let y75 = ram_get(ram, 0x73).wrapping_sub(0x0B);
+    ram_set(ram, 0x75, y75);
+    df01_pack(ram);
+    let d = ram_get(ram, 0x73).wrapping_sub(7);
+    ram_set(ram, 0xFC, (d % 15) << 4);
+    ram_set(ram, 0xFD, y76 << 4);
+    ram_set(ram, 0x747, ((d / 15) << 1) & 2);
+    ram_set(ram, 0x7D, 0);
+    ram_set(ram, 0x7E, 0);
+    ram_set(ram, 0x74C, 0);
+    ram_set(ram, 0x70, 0);
+    ram_set(ram, 0x80, 0);
+    ram_set(ram, 0x768, 0);
+    ram_set(ram, 0x71, 0x17);
+    ram_set(ram, 0x725, 0x0A);
+    ram_set(ram, 0x726, ram_get(ram, 0x726).wrapping_add(1));
+    ram_set(ram, 0x736, ram_get(ram, 0x736).wrapping_add(1));
+}
+
+/// `$87F3` head init: cursor $7C00, index $00=0 (col0 stored by
+/// first `stage3_ptr_table_cols` call).
+pub fn stage3_begin(ram: &mut [u8]) {
+    ram_set(ram, 0x0E, 0);
+    ram_set(ram, 0x0F, 0x7C);
+    ram_set(ram, 0x00, 0);
+    ram_set(ram, 0x03, 0);
 }
 
 /// Bank0 `$8CE1` stage-10 entry (rel1292, traced): OAM0 shadow :=

@@ -1490,6 +1490,8 @@ impl Core {
                 );
             }
             128 => {
+                // Stage-1 $CCAF spawn-Y seed (before buffer chunk).
+                staging::ccaf_seed(&mut self.m.ram, &self.m.sram);
                 let _ = staging::build_screen_buffers_partial(
                     spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD),
                     0,
@@ -1605,13 +1607,13 @@ impl Core {
                 // battle cycle; block007 §2).
                 staging::ccaf_seed(&mut self.m.ram, &self.m.sram);
             }
-            991 => {
-                // Stage-2 regs (bank0 $8149 head values that the
-                // stage-5 step reads).
-                self.m.ram[0x562] = 4;
-                self.m.ram[0x70] = 0;
-                self.m.ram[0x7D] = 0;
-                self.m.ram[0x7E] = 0;
+            510 | 991 | 1579 => {
+                // Stage-2 entry regs (bank0 $8149; block009 §1.3).
+                staging::stage2_entry(&mut self.m.ram);
+            }
+            1578 => {
+                // Cycle-3 stage-1 $CCAF seed.
+                staging::ccaf_seed(&mut self.m.ram, &self.m.sram);
             }
             1011..=1245 => {
                 // Stage-5 $8558->$8601 subset (block007 §3d):
@@ -2073,6 +2075,18 @@ impl Core {
 
     /// One stage-9 frame: `$03A3` stream-length reset (NMI handler
     /// writes it after each upload), driver frame, `$03A4` upload.
+    /// `$D2EC` upload of the $0302 stream + reset ($0301=0,
+    /// $0302=$FF), per $87F3 tail interleaving.
+    fn upload_0302(&mut self) {
+        let mut page = [0u8; 256];
+        page.copy_from_slice(&self.m.ram[0x300..0x400]);
+        self.m.upload_stream(0x0302, &|a: u16| {
+            page[usize::from(a.wrapping_sub(0x300) & 0xFF)]
+        });
+        self.m.ram[0x301] = 0;
+        self.m.ram[0x302] = 0xFF;
+    }
+
     fn stage9_upload_frame(&mut self) {
         use crate::staging;
         // $D250 NMI shadow hide (entries 1..63 Y := $F8) before the
