@@ -1830,5 +1830,138 @@ i9edf:
         .byte $2F, $F5, $09, $0B, $0D, $0F, $F5, $19, $11, $13, $15, $17, $1B, $F5, $31, $33
         .byte $45, $47, $31, $33, $49, $4B, $35, $37, $52, $F5, $A5, $C9, $D0, $4C, $A5, $10
         .byte $48, $A5, $12
-.incbin "build/rom.nes", $12BB1, $145F
+; --- Hand asm: bank4 $ABA1 init bodies ($ABA1-$ACA1).
+; $ABA1 (entry via word at $A043):
+        and #$0F
+        bne iabe4
+        ldx #$05
+iaba7:
+        lda $B6,x
+        beq iabb0
+iabab:
+        dex
+        bpl iaba7
+        bmi iabe4
+iabb0:
+        lda $051B,x
+        and #$F0
+        cmp #$60
+        bcc iabab
+        sta $4E,x
+        inc $B6,x
+        lda #$09
+        sta $A1,x
+        lda #$FF
+        sta $BC,x
+        sta $C2,x
+        lda #$1F
+        sta $2A,x
+        lda #$01
+        sta $1A,x
+        sta $3C,x
+        jsr $DAC7
+        sta $AF,x
+        stx $10
+        jsr $EA32
+        lda $A8,x
+        and #$04
+        beq iabe4
+        jsr $DD3D
+iabe4:
+        pla
+        sta $10
+        tax
+        rts
+; $ABE9 (entry via word at $949F):
+        lda #$00
+        sta $040E,x
+        lda $AF,x
+        beq iac00
+        inc $2A,x
+        inc $AF,x
+        cmp #$10
+        bne iabfd
+        jmp $DD47
+iabfd:
+        jmp $EF11
+iac00:
+        jsr $DEBE
+        jsr $EA32
+        jsr $E677
+        jsr $E4D9
+        lda $A8,x
+        and #$30
+        beq iac1f
+        and #$10
+        beq iac19
+        jsr $E2EF
+iac19:
+        inc $AF,x
+        lda #$04
+        sta $ED
+iac1f:
+        lda $A8,x
+        and #$04
+        beq iabfd
+        lda #$02
+        sta $ED
+        jsr $DD47
+        ldy $044B
+        lda $851E
+        sta ($DA),y
+        lda $2A,x
+        and #$F8
+        sta $02
+        lda $4E,x
+        sta $03
+        lda #$08
+        sta $00
+        lda $02
+        asl a
+        rol $00
+        asl a
+        rol $00
+        and #$E0
+        sta $01
+        lda $03
+        lsr a
+        lsr a
+        lsr a
+        ora $01
+        sta $01
+        ldx $10
+        lda $3C,x
+        and #$01
+        asl a
+        asl a
+        ora $00
+        ldx $0301
+        sta $0302,x
+        pha
+        lda $01
+        sta $0303,x
+        adc #$20
+        sta $0308,x
+        pla
+        adc #$00
+        sta $0307,x
+        lda #$02
+        sta $0304,x
+        sta $0309,x
+        lda #$BA
+        sta $0305,x
+        lda #$BC
+        sta $0306,x
+        lda #$BB
+        sta $030A,x
+        lda #$BD
+        sta $030B,x
+        lda #$FF
+        sta $030C,x
+        txa
+        adc #$0A
+        sta $0301
+        ldx $10
+        rts
+.incbin "build/rom.nes", $12CB2, $135E
 
