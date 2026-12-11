@@ -430,6 +430,51 @@ impl Core {
         }
     }
 
+    /// Load-file entry setup (bank5 `$B911` + jb2cc/jb2d9 tail, entered
+    /// from `$B262` jb2b4 on Start over an existing slot): copy the
+    /// file header (50B, $BAC5 dst) to RAM `$0777`, the file stream
+    /// (224B, $BACB dst) to RAM `$0600` (the $C2A6 spawn-gate flag
+    /// page — was never filled in the port, so $C9A5 spawns always
+    /// gated off), template overwrite `$BAE3`[0x0C..0x2A]→`$0777`,
+    /// pristine `$BB15` stream to `$0600`, `$0796&=$14`, `$07A0=2`,
+    /// zero `$E0` page + `$07DA-$07FF`, inc `$076C`.
+    fn gameplay_load_entry_setup(&mut self) {
+        let slot = usize::from(self.fs_slot);
+        let (_, hd, sd, _, _) = self.fs_slot_ptrs(slot);
+        self.m.ram[0x772] = self.fs_slot;
+        let copy_to_ram = |this: &mut Self, src: &[u8], dst_ram: usize| {
+            for (k, &v) in src.iter().enumerate() {
+                if let Some(o) = this.m.ram.get_mut(dst_ram + k) {
+                    *o = v;
+                }
+            }
+        };
+        let hdr_src: Vec<u8> = (0..50)
+            .map(|k| self.m.sram.get(usize::from(hd - 0x6000) + k).copied().unwrap_or(0))
+            .collect();
+        copy_to_ram(self, &hdr_src, 0x777);
+        let str_src: Vec<u8> = (0..224)
+            .map(|k| self.m.sram.get(usize::from(sd - 0x6000) + k).copied().unwrap_or(0))
+            .collect();
+        copy_to_ram(self, &str_src, 0x600);
+        let tmpl = self.prg_slice(
+            BANK5_PRG_OFFSET + usize::from(0xBAE3u16 - 0x8000) + 0x0C,
+            0x1E,
+        );
+        copy_to_ram(self, &tmpl, 0x777 + 0x0C);
+        let pristine = self.prg_slice(BANK5_PRG_OFFSET + usize::from(0xBB15u16 - 0x8000), 224);
+        copy_to_ram(self, &pristine, 0x600);
+        self.m.ram[0x796] &= 0x14;
+        self.m.ram[0x7A0] = 2;
+        for a in 0xE0..0xF0u16 {
+            self.m.ram[usize::from(a)] = 0;
+        }
+        for a in 0x7DA..0x800u16 {
+            self.m.ram[usize::from(a)] = 0;
+        }
+        self.m.ram[0x76C] = self.m.ram[0x76C].wrapping_add(1);
+    }
+
     fn fs_marker(&mut self, slot: usize, val: u8) {
         let (marker, _, _, _, _) = self.fs_slot_ptrs(slot);
         let i = usize::from(marker.wrapping_sub(0x6000));
@@ -1231,6 +1276,7 @@ impl Core {
                 }
                 if rel >= 11 && input.pressed(BUTTON_START) && !self.prev_start && self.fs_slot == 0
                 {
+                    self.gameplay_load_entry_setup();
                     self.screen = Screen::Gameplay;
                     self.press3_frame = self.frame;
                     self.diff_cursor = 0;
@@ -1387,6 +1433,7 @@ impl Core {
                     self.m.ram[0xD6] = sel.data_ptr as u8;
                     self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
                 }
+                self.m.ram[0x561] = 0;
                 let slot = self.fs_slot;
                 let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
                 // $C690 scroll params (x=4) computed with pre-setup
@@ -1477,6 +1524,7 @@ impl Core {
                     self.m.ram[0xD6] = sel.data_ptr as u8;
                     self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
                 }
+                self.m.ram[0x561] = 39;
                 let slot = self.fs_slot;
                 let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
                 self.m.ram[0x72A] = 1;

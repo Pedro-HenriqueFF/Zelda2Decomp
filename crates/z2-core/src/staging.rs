@@ -2544,10 +2544,12 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
         if (y as u8) >= count {
             return None;
         }
-        // $D625 scan: pairs of (entry, type); entry byte checked for
-        // buf bits [7:6]==$0732 and low nibble==$0734; stride 2.
+        // $D625 scan: pairs of (entry, type); buf bits [7:6] are in
+        // the TYPE byte, col is entry low nibble; stride 2. (Verified
+        // against ROM $D633 loop + probe activations f1322/f1326:
+        // e2 = entry $13 / type $4D -> buf1 col3 type13.)
         let entry = tbl(sram, y);
-        if (entry >> 6) & 3 == buf {
+        if (tbl(sram, y + 1) >> 6) & 3 == buf {
             let e = y;
             if entry & 0x0F == col {
                 if entry & 0x80 != 0 {

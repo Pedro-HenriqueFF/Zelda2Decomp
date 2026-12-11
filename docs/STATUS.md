@@ -574,6 +574,14 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   walk_chain/render windows to rel1291-1530 alone diverges at frame 1752
   (second-walk entry) — reload builders/scroll-init/enemy-RAM reset for the
   rel989+ death→reload cycle must be wired first (mirrors rel846 load).
+  Update: reload builders wired (rel1247-1291, diffs retained — partial-
+  build pacing at init frames blocks deletion, first divergence f1707
+  without them) and spawn activation root-caused+fixed ($D4-$D7 never
+  set + $D625 scan buf-bits are in the TYPE byte, stride 2 — verified by
+  spawn_probe activation logs; slots/types now match reference at
+  f1326/f1350). Remaining: type13 locomotion parity ($2A integrates
+  toward Link in port, stationary $50 in ref through f1400; $D6DF hop
+  gating) — blocks second-walk extension (scroll drift after contact).
   Spawn-activation root cause then found+fixed (2026-12-11): port never
   set `$D4-$D7` ($C4CB pointers) so spawn-check scanned $0000, and its
   scan checked buf bits in the type byte with stride 1 (asm $D625: entry
