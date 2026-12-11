@@ -2124,5 +2124,146 @@ iadd4:
         sta $87,x
 iadd6:
         rts
-.incbin "build/rom.nes", $12DE7, $1229
+; --- Hand asm: bank4 $ADD7 stub + variants/builder ($ADD7-$AED2).
+; $ADD7 (entry via prior slice beq $ADD7):
+        jsr $996A
+        jsr $E48A
+        jmp $E3B9
+; $ADE0 (entry via word at $A916):
+        dec $77,x
+        bne iade7
+        jmp $ADD2
+iade7:
+        ldy $97,x
+        lda $30,x
+        sta $00
+        lda #$02
+        sta $02
+        lsr a
+        sta $03
+        lsr a
+        sta $C9
+        lda $54,x
+        sbc $072C
+        sta $01
+        lda $77,x
+        ldx #$00
+        cmp #$08
+        bcs iae08
+        ldx #$02
+iae08:
+        jsr $F0C6
+        lda #$41
+        sta $01FE,y
+        rts
+; $AE11 (entry via words at $AAC4/$AACA/$AAD2):
+        lda $12
+        and #$03
+        ldy $77,x
+        bmi iae1b
+        ora #$40
+iae1b:
+        .byte $BC, $97, $00 ; ldy $0097,x
+        bne iae43
+        lda $12
+        asl a
+        asl a
+        asl a
+        sec
+        rol a
+        asl a
+        and #$83
+        bne iae43
+; $AE2C-$AE2F data (lda $AE2C,y table in $AE11 routine):
+        .byte $03, $83, $C3, $43
+        lda $12
+        lsr a
+        lsr a
+        and #$03
+        ldy $66,x
+        dey
+        bne iae3d
+        eor #$03
+iae3d:
+        tay
+        lda $AE2C,y
+        ldy $97,x
+iae43:
+        sta $0202,y
+iae46:
+        rts
+; $AE47-$AE50 data (jsr $A9E0 bytes + $00; code entry unproven):
+        .byte $0D, $FA, $1A, $FD, $00, $FF, $20, $E0, $A9, $00
+; $AE51:
+        sta $81,x
+        jsr $DC91
+        dec $AF,x
+        lda $AF,x
+        cmp #$C0
+        bcc iae64
+        lsr a
+        bcc iae46
+        jmp $EF11
+iae64:
+        cmp #$B0
+        bne iae6d
+        lda #$00
+        jsr $AED3
+iae6d:
+        lda $AF,x
+        cmp #$40
+        bcc iaebd
+        cmp #$80
+        bcs iaeb2
+        lsr a
+        bcc iaeba
+        rts
+        jsr $B20D
+        jsr $B1E9
+        lda #$02
+        jsr $9C45
+        lda #$00
+        sta $81,x
+        jsr $DC91
+        dec $AF,x
+        lda $AF,x
+        cmp #$F0
+        bcc iae9b
+        lsr a
+        bcc iae46
+        jmp $EF11
+iae9b:
+        cmp #$E8
+        bne iaea4
+        lda #$02
+        jsr $AED3
+iaea4:
+        lda $AF,x
+        cmp #$D0
+        bcc iaebd
+        cmp #$E0
+        bcs iaeb2
+        lsr a
+        bcc iaeba
+        rts
+iaeb2:
+        inc $81,x
+        jsr $E4D9
+        jsr $D6C1
+iaeba:
+        jmp $EF11
+iaebd:
+        lda #$00
+        sta $040E,x
+        sta $AF,x
+        lda $051B,x
+        cmp #$E0
+        bcc iaecc
+        lsr a
+iaecc:
+        sta $4E,x
+        lda #$01
+        sta $3C,x
+        rts
+.incbin "build/rom.nes", $12EE3, $112D
 
