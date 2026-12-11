@@ -577,5 +577,98 @@ i96e0:
         lda $9657,y
         sta $71,x
         rts
-.incbin "build/rom.nes", $11711, $28FF
+; --- Hand asm: bank4 $9701 init/update bodies ($9701-$97A2).
+; $9701:
+        jmp $9E2C
+; $9704 (entry via prior slice bcc $9704):
+        lda $057E,x
+        ora $0504,x
+        ora $81,x
+        .byte $D0, $F2 ; bne $9700 (prev slice shared rts)
+        lda $051B,x
+        and #$03
+        bne i9723
+        ldy $A1,x
+        cpy #$23
+        bne i9723
+        lda #$CD
+        sta $057E,x
+        jmp $96F9
+i9723:
+        cmp #$03
+        bne i972b
+        lda #$FF
+        sta $81,x
+i972b:
+        jmp $BC23
+; $972E:
+        ldy #$04
+        lda $12
+        and #$10
+        beq i9738
+        ldy #$FC
+i9738:
+        sty $77,x
+        jmp $9943
+; $973D (dispatch entry via $9400 head words):
+        ldy #$02
+        lda $77,x
+        bmi i9744
+        dey
+i9744:
+        tya
+        cmp $66,x
+        bne i9761
+        beq i975c
+; $974B (dispatch entry via $9400 head words):
+        jsr $BEF6
+; $974E (dispatch entry via $9400 head words):
+        lda $30,x
+        cmp #$C5
+        bcc i9759
+        lda #$F4
+        sta $87,x
+        rts
+i9759:
+        jmp $9943
+i975c:
+        lda #$FE
+        sta $0584,x
+i9761:
+        inc $0584,x
+        jmp $9940
+; $9767:
+        dec $77,x
+        bne i976e
+        jmp $995A
+i976e:
+        ldy $97,x
+        lda $30,x
+        sta $00
+        lda #$02
+        sta $02
+        lsr a
+        sta $03
+        lsr a
+        sta $C9
+        lda $54,x
+        sbc $072C
+        sta $01
+        lda $77,x
+        ldx #$00
+        cmp #$08
+        bcs i978f
+        ldx #$02
+i978f:
+        jsr $F0C6
+        lda #$41
+        sta $01FE,y
+        rts
+; $9798 (dispatch entry via $95C2 words):
+        lda $12
+        and #$03
+        ora $0202,y
+        sta $0202,y
+        rts
+.incbin "build/rom.nes", $117B3, $285D
 
