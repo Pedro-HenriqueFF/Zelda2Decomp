@@ -73,5 +73,158 @@ k8143:
         tay
         lda $8084,y
         rts
-.incbin "build/rom.nes", $1816A, $3EA6
+; --- Hand asm: bank6 $815A sound routines + $821B dispatcher ($815A-$8269).
+; $821B dispatcher (called from $800A) bcs-tails to $8215/$8218/$81C9/$81FE/$81D6/$823C/$8249;
+; $8249 jmp $8204. Mid-routine jsr entries $815E/$8167/$816B/$8120/$8147 literal.
+; $815A:
+        lda $E6
+        bne k8160
+; $815E:
+        lda $ED
+k8160:
+        ldx #$00
+        ldy $07F4
+        bne k8172
+; $8167:
+        lda $E6
+        bne k816d
+; $816B:
+        lda $EC
+k816d:
+        ldx #$04
+        ldy $07F3
+k8172:
+        sty $07F2
+        lsr a
+        lsr a
+        lsr a
+        bcs k8182
+        lda #$FE
+        clc
+        adc $07F2
+        bne k8188
+k8182:
+        lda #$02
+        clc
+        adc $07F2
+k8188:
+        sta $4002,x
+        rts
+; $818C:
+        sty $E9
+        sta $E6
+        lda #$00
+        sta $07FB
+        sta $07FA
+        sta $07F9
+        rts
+; $819C:
+        lda #$0C
+        jsr $818C
+        ldx #$88
+        ldy #$7F
+        jsr $810F
+        jsr $8116
+        lda #$56
+        bne k81bf
+; $81AF:
+        lda $E6
+        cmp #$08
+        bne k81b9
+        lda #$5E
+        bne k81bf
+k81b9:
+        cmp #$04
+        bne k81c6
+        lda #$64
+k81bf:
+        jsr $8120
+        tya
+        jsr $8147
+k81c6:
+        jmp $81FE
+k81c9:
+        lda #$06
+        jsr $818C
+        ldx #$9F
+        ldy #$7F
+        lda #$71
+        bne k81e1
+k81d6:
+        lda #$06
+        jsr $818C
+        ldx #$9F
+        ldy #$7F
+        lda #$A9
+k81e1:
+        jsr $810F
+        jsr $8116
+        sta $4002
+        sta $07F4
+        sec
+        sbc #$02
+        sta $4006
+        sta $07F3
+        lda #$08
+        sta $4003
+        sta $4007
+k81fe:
+        jsr $815A
+        jsr $8167
+; $8204:
+        dec $E6
+        bne k8214
+        lda #$00
+        sta $E9
+        lda #$10
+        sta $4000
+        sta $4004
+k8214:
+        rts
+k8215:
+        jmp $819C
+k8218:
+        jmp $81AF
+; $821B:
+        ldy $EB
+        lda $E9
+        lsr $EB
+        bcs k8215
+        lsr a
+        bcs k8218
+        lsr $EB
+        bcs k81c9
+        lsr a
+        bcs k81fe
+        lsr $EB
+        bcs k81d6
+        lsr a
+        bcs k81fe
+        lsr $EB
+        bcs k823c
+        lsr a
+        bcs k8249
+        rts
+k823c:
+        lda #$1F
+        jsr $818C
+        lda #$8A
+        sta $4001
+        sta $4005
+k8249:
+        lda $E6
+        lsr a
+        tay
+        lda $8074,y
+        sta $4000
+        sta $4004
+        sta $4002
+        sec
+        sbc #$04
+        sta $4006
+        lda #$08
+        sta $4003
+        sta $4007
+        jmp $8204
+.incbin "build/rom.nes", $1827A, $3D96
 
