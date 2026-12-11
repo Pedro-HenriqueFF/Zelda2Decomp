@@ -3397,5 +3397,77 @@ ja7c0:  rts
         .byte $4F, $E8, $23, $E0, $AF, $E8, $01, $40, $B4, $E8, $02, $20, $9F, $E8, $03, $58
         .byte $AD, $E8, $00, $48, $92, $E8, $01, $70, $95, $E8, $02, $88, $8F, $E8, $03, $90
         .byte $95, $E8, $00, $B0, $98, $E8, $01, $8A, $78, $E8, $02, $95, $93, $E8, $03, $8E
-.incbin "build/rom.nes", $168D1, $173F
+; --- Hand asm: bank5 $A8C1 routines + $A932 data ($A8C1-$A9A5).
+; $A8C1 entry (jsr $A8C1 from $A72E in queued S1 draft + $AE41); $A8CF/$A918 jsr
+; targets from $A6F7/$A6FA in queued S1 draft; $A932-$A9A5 data (FD-terminated
+; records, $1D stride; read via lda $A7C1,y backwards-copy at $A8C3 for $A7C1 table,
+; $A932 span consumed by following code - no literal reader found in bank5/bank7).
+; $A8C1:
+        ldy #$FF
+ja8c3:  lda $A7C1,y
+        sta $0200,y
+        dey
+        cpy #$FF
+        bne ja8c3
+        rts
+; $A8CF:
+        ldx #$6B
+        lda $12
+        and #$0F
+        bne ja8e8
+ja8d7:  inc $0267,x
+        lda $0267,x
+        and #$23
+        sta $0267,x
+        dex
+        dex
+        dex
+        dex
+        bpl ja8d7
+ja8e8:  lda $12
+        bne ja8ee
+        inc $26
+ja8ee:  lda $026C
+        cmp #$37
+        bcc ja8fe
+        lda #$00
+        sta $26
+        lda #$F8
+        sta $026C
+ja8fe:  lda $26
+        beq ja917
+        lda $12
+        and #$03
+        bne ja917
+        inc $026C
+        inc $026C
+        inc $026F
+        inc $026F
+        inc $026F
+ja917:  rts
+; $A918:
+        ldx #$2B
+ja91a:  lda $12
+        and #$07
+        bne ja931
+ja920:  inc $02D3,x
+        lda $02D3,x
+        and #$03
+        sta $02D3,x
+        dex
+        dex
+        dex
+        dex
+        bpl ja920
+ja931:  rts
+; $A932-$A9A5 data:
+        .byte $DA, $DF, $ED, $DE, $EB, $F4, $E0, $DA, $E7, $E8, $E7, $F4, $F0, $DA, $EC, $F4
+        .byte $DD, $DE, $EC, $ED, $EB, $E8, $F2, $DE, $DD, $9C, $F4, $F4, $FD, $E2, $E6, $E9
+        .byte $DA, $F4, $ED, $E8, $E5, $DD, $F4, $E5, $E2, $E7, $E4, $F4, $DA, $F4, $EC, $E5
+        .byte $DE, $DE, $E9, $E2, $E7, $E0, $F4, $F4, $F4, $FD, $EC, $E9, $DE, $E5, $E5, $F4
+        .byte $F0, $DA, $EC, $F4, $DC, $DA, $EC, $ED, $F4, $E8, $E7, $F4, $E9, $EB, $E2, $E7
+        .byte $DC, $DE, $EC, $EC, $F4, $F4, $FD, $F3, $DE, $E5, $DD, $DA, $CF, $F4, $EC, $E1
+        .byte $DE, $F4, $F0, $E2, $E5, $E5, $F4, $F0, $DA, $E4, $DE, $F4, $E8, $E7, $E5, $F2
+        .byte $F4, $F4, $F4, $FD
+.incbin "build/rom.nes", $169B6, $165A
 
