@@ -407,6 +407,7 @@ impl Stager<'_> {
                     0x81F3 => {
                         let (take, second) = self.setup8247(idx);
                         self.loop_dee7(param, cmd, frame, take)?;
+                        // $DF4C bumps $0730 by $10 before $8204 loop.
                         let cmd2 = cmd.wrapping_add(0x10);
                         self.loop_dee7(param, cmd2, frame, second)?;
                     }
