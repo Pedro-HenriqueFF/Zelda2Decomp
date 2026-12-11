@@ -1814,5 +1814,184 @@ k9af5:
         sta $400F
         dec $07F2
         jmp $98E9
-.incbin "build/rom.nes", $19B28, $24E8
+; --- Hand asm: bank6 $9B18 loader/reset + $9B80 song loaders ($9B18-$9C86).
+; $9B18 jsr $901F; $9B3B jsr $90C6/$985D (prior slices) + beq targets; $9B80 jmp $9C3D;
+; $9C74 jmp x3 from loaders. Song tables read at $9FFF/$A3C9/$A62E/$A935 (later slices).
+; $9B18:
+        lda $EB
+        bne k9b61
+        lda $07FB
+        beq k9b4e
+        jmp $9C87
+k9b24:
+        lda $0707
+        cmp #$05
+        bne k9b34
+        lda $07FB
+        and #$5F
+        bne k9b4f
+        beq k9b3b
+k9b34:
+        lda $07FB
+        and #$1F
+        bne k9b4f
+k9b3b:
+        lda #$00
+        sta $07FB
+        sta $4008
+        lda #$10
+        sta $4000
+        sta $4004
+        sta $400C
+k9b4e:
+        rts
+k9b4f:
+        and #$01
+        beq k9b57
+        lda #$02
+        bne k9b61
+k9b57:
+        lda $07FB
+        and #$4E
+        bne k9b61
+        lda $07DB
+k9b61:
+        tax
+        and #$10
+        beq k9b70
+        lda $07FB
+        and #$0F
+        beq k9b70
+        sta $07DB
+k9b70:
+        txa
+        beq k9b3b
+        sta $07FB
+        ldy #$00
+        sty $E3
+k9b7a:
+        iny
+        lsr a
+        bcc k9b7a
+        sty $E2
+; $9B80:
+        lda $0707
+        bne k9bbc
+        ldy $E2
+        lda $9FFF,y
+        clc
+        adc $E3
+        inc $E3
+        tay
+        lda $A000,y
+        tay
+        beq k9b24
+        lda $A000,y
+        sta $E5
+        lda $A001,y
+        sta $E0
+        lda $A002,y
+        sta $E1
+        lda $A003,y
+        sta $07E9
+        lda $A004,y
+        sta $07EA
+        lda $A005,y
+        sta $07E8
+        sta $E4
+        jmp $9C74
+k9bbc:
+        cmp #$01
+        beq k9bc4
+        cmp #$02
+        bne k9bfb
+k9bc4:
+        ldy $E2
+        lda $A3C9,y
+        clc
+        adc $E3
+        inc $E3
+        tay
+        lda $A3CA,y
+        tay
+        beq k9c3a
+        lda $A3CA,y
+        sta $E5
+        lda $A3CB,y
+        sta $E0
+        lda $A3CC,y
+        sta $E1
+        lda $A3CD,y
+        sta $07E9
+        lda $A3CE,y
+        sta $07EA
+        lda $A3CF,y
+        sta $07E8
+        sta $E4
+        jmp $9C74
+k9bfb:
+        cmp #$03
+        beq k9c03
+        cmp #$04
+        bne k9c40
+k9c03:
+        ldy $E2
+        lda $A62E,y
+        clc
+        adc $E3
+        inc $E3
+        tay
+        lda $A62F,y
+        tay
+        beq k9c3a
+        lda $A62F,y
+        sta $E5
+        lda $A630,y
+        sta $E0
+        lda $A631,y
+        sta $E1
+        lda $A632,y
+        sta $07E9
+        lda $A633,y
+        sta $07EA
+        lda $A634,y
+        sta $07E8
+        sta $E4
+        jmp $9C74
+k9c3a:
+        jmp $9B24
+k9c3d:
+        jmp $9B80
+k9c40:
+        ldy $E2
+        lda $A935,y
+        clc
+        adc $E3
+        inc $E3
+        tay
+        lda $A936,y
+        tay
+        beq k9c3a
+        lda $A936,y
+        sta $E5
+        lda $A937,y
+        sta $E0
+        lda $A938,y
+        sta $E1
+        lda $A939,y
+        sta $07E9
+        lda $A93A,y
+        sta $07EA
+        lda $A93B,y
+        sta $07E8
+        sta $E4
+; $9C74:
+        lda #$00
+        sta $07EB
+        lda #$01
+        sta $07E7
+        sta $07E6
+        sta $07E5
+        sta $07E4
+.incbin "build/rom.nes", $19C97, $2379
 
