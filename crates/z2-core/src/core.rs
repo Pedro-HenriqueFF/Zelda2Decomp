@@ -1887,7 +1887,13 @@ impl Core {
         // 2, scroll advances $072C 0->1->2 from f1758) — verified
         // 2026-12-11 via port/ref RAM diff.
         if rel == 891 {
-            self.m.ram[0xD1] = 0;
+            // Bank0 $912F battle-entry spawn (via $90ED on
+            // $0759!=0; ref f1351: $0759=1 first walk, 0 at reload
+            // entry rel1293 where $90ED no-ops): bulk-clears
+            // $B6/$B8-$BB without unmarking spawn entries, spawns
+            // slot1, clears $D1. Port $0759 is never set, so the
+            // traced rel891 arm stands in for the hardware gate.
+            staging::battle_entry_b912f(&mut self.m.ram);
         }
         // Velocity input lags one frame (joypad store lag, traced:
         // Right at f700 ramps velocity at f701).

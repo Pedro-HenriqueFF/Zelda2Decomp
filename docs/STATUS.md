@@ -623,13 +623,18 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   `scroll_tail_99d4`, and the rel166/890 stage-11 entry now runs the
   `$99D4` tail after `$072A=1` (ref f626/f1350 `$072B=01 $072D=FF`).
   SRAM spawn marks now match ref at f1350/f1351/f1400/f1752 and
-  `next_screen` golden is green. Remaining: bulk release of slots3-5
-  at stage11 entry f1351 (ref `$B6` 1->0 all three same frame with
-  $1A=1 and NO spawn-mark unmark — not $DE6C/$DD3D/$DD34 by the math;
-  mechanism unidentified — trace B6-clearing PC hits f1350-1352 next;
-  port keeps slots3-5, so reload spawn picks wrong slots at f1752),
-  child-spawn slot choice ($9B31), $E48B/$E677/$E4D9 trio (unported;
-  overlap damage currently via e563_step), LFSR re-seed timing.
+  `next_screen` golden is green. Bulk release SOLVED 2026-12-11:
+  bank0 `$90ED` jumps to `$912F` when `$0759!=0` (watch_b6 trace
+  f1351: $9144/$9146/$9148 clear slots3-5, NO spawn unmark); `$912F`
+  + shared `$911E` tail ported as `battle_entry_b912f`, called from
+  the rel891 arm ($912F also spawns slot1: $4F=$80/$2B=$29-$2B/
+  $3D=1/$BD=$C3=$FF/$B7=1, clears $D1). f1351/f1400 B6/A1/$BD/$1B/
+  $2B now match ref exactly. Remaining: reload-entry slot1
+  persistence (port slot1 type0 stays $B6=1 at f1752, ref=0; $0759
+  gate never set in port — rel891 arm stands in traced), $9150/
+  $0758 $90ED sibling branches, child-spawn slot choice ($9B31),
+  $E48B/$E677/$E4D9 trio (unported; overlap damage currently via
+  e563_step), LFSR re-seed timing.
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing

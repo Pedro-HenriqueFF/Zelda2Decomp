@@ -2127,6 +2127,32 @@ fn de6c_clamp(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     }
 }
 
+/// Bank0 `$912F` battle-entry spawn (via `$90ED` when `$0759`
+/// != 0; `$0757`/`$0758` sibling branches unported — traced
+/// entries have them 0 at first walk, all zero at reload walk):
+/// slot1 pos ($4F=$80, $2B=$29-$2A-1 with sbc carry=0 on the
+/// traced entry path, $3D=1), clear $B6/$B8-$BB (NO spawn-entry
+/// unmark — bulk release), $D1=0, then the shared $911E tail
+/// with A=0 (bpl skips `lda #$02`): $A2=0, $BD=$C3=$FF, $B0=0,
+/// $1B=1, $B7=1. Traced ref f1351 (watch_b6: $9144/$9146/$9148
+/// clear, $912C activates slot1).
+pub fn battle_entry_b912f(ram: &mut [u8]) {
+    ram_set(ram, 0x4F, 0x80);
+    ram_set(ram, 0x2B, ram_get(ram, 0x29).wrapping_sub(0x2B));
+    ram_set(ram, 0x3D, 1);
+    ram_set(ram, 0x82, 0);
+    for a in [0xB6u16, 0xB8, 0xB9, 0xBA, 0xBB] {
+        ram_set(ram, a, 0);
+    }
+    ram_set(ram, 0xD1, 0);
+    ram_set(ram, 0xA2, 0);
+    ram_set(ram, 0xBD, 0xFF);
+    ram_set(ram, 0xC3, 0xFF);
+    ram_set(ram, 0xB0, 0);
+    ram_set(ram, 0x1B, 1);
+    ram_set(ram, 0xB7, 1);
+}
+
 /// `$DE3D`/`$DE40` tail (bank7): $EA32 probes, $F27D off-screen
 /// bits ($C9/$CD), $1A>=2 -> $DD3D release (clear-only entry);
 /// else $EF11 sprite dispatch, then $C9&$FC branch: nonzero ->
