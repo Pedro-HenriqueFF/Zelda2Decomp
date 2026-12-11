@@ -93,8 +93,10 @@ Order (each = one routine-port unit, goldens must stay green):
    (fill + patched `$BC19` stream + `$B529` blocks); FS_CREATED SRAM
    markers DONE 2026-12-11 (`$BA18` commit rel2-4 + `$BA40` refresh
    rel7-9, scout block001). FS group complete: 0 statics remain.
-2. NAME group (1,475L/8): `NAME_NT_3/4/5`, `NAME_SRAM_3`, `NAME_OAM_FINAL`,
-   sprite series, via bank5 `$B529`/`$BA40` builders + name routines.
+2. NAME group DONE 2026-12-11 (all 8 statics: `$B24E` recopy + `$D2BE`
+   fill, `$BCBF` split stream, `$B678` interactive OAM build, `$BD75`
+   letter store + `$B529` at `$20CD`; SPR series were dead statics;
+   scout block002).
 3. SRAM boot/transition (1,621L/3): `SRAM_BOOT_F1/F2`, `SRAM_TRANSITION`
    via the boot-copy/tables routines (`$CD40` chunk family).
 4. GAMEPLAY windows expansion (58,214L/2): extend computed windows beyond

@@ -279,23 +279,72 @@ impl Core {
         buf
     }
 
-    /// `$B529`-built `$0302` stream with `$00/$01 = $21/$07` (the `$B384`
-    /// tail call): three 8-byte blocks at `$2107/$2167/$21C7` copied from
-    /// the `$B23C` SRAM row pointers, `$FF`-terminated.
-    fn fs0302_stream(&self) -> Vec<u8> {
+    /// `$B529`-built `$0302` stream at a caller-set VRAM base (`$2107`
+    /// from the `$B384` tail, `$20CD` from `$B8C4`): three 8-byte blocks
+    /// (base, +$60, +$C0) copied from the `$B23C` SRAM row pointers,
+    /// `$FF`-terminated.
+    fn fs0302_stream(&self, vram_base: u16) -> Vec<u8> {
         let off = BANK5_PRG_OFFSET + usize::from(0xB23Cu16 - 0x8000);
         let ptrs = self.prg_slice(off, 6);
         let mut buf = Vec::new();
         for g in 0..3usize {
             let base = u16::from_le_bytes([ptrs[g * 2], ptrs[g * 2 + 1]]);
             let i = usize::from(base.wrapping_sub(0x6000));
-            buf.extend_from_slice(&[0x21, 0x07 + (g as u8) * 0x60, 0x08]);
+            let addr = vram_base.wrapping_add((g as u16) * 0x60);
+            buf.extend_from_slice(&[(addr >> 8) as u8, (addr & 0xFF) as u8, 0x08]);
             for k in 0..8 {
                 buf.push(self.m.sram.get(i + k).copied().unwrap_or(0));
             }
         }
         buf.push(0xFF);
         buf
+    }
+
+    /// Name-entry rel5 OAM build (`$B678` jb6e4 + `$B831`/`$B85F`/`$B878`):
+    /// `$B574` sprite0 (y=$B421[slot]-4, tile $6A at first name build —
+    /// `$1D` inc'd to 22 from FS-steady calls, &4≠0; x=$4C), `$B596`
+    /// entries 3-5 (A=$2C, Y=$58), sprite1 name-position indicator
+    /// (y=slot_y-1, tile $FF, attr $03, x=$68+8*$1E), entries 9-16
+    /// decorative pattern ($B878), sprite17 cursor ($B85F: x=$23, y=$25-1).
+    /// Former `NAME_OAM_FINAL` static. Steady-state maintenance from
+    /// rel6 on is the existing walk logic (same `$1D`/`$22` phases).
+    fn name_build_oam(&mut self) {
+        let slot_y = [0x30u8, 0x48, 0x60, 0x78][usize::from(self.name_file)];
+        self.m.ram[0x200] = slot_y - 4;
+        self.m.ram[0x201] = 0x6A;
+        self.m.ram[0x202] = 0x01;
+        self.m.ram[0x203] = 0x4C;
+        let mut a = 0x2Cu8;
+        for x in [8usize, 4, 0] {
+            self.m.ram[0x20C + x] = a;
+            self.m.ram[0x20D + x] = 0xD0;
+            self.m.ram[0x20E + x] = 0x00;
+            self.m.ram[0x20F + x] = 0x58;
+            a = a.wrapping_add(0x18);
+        }
+        // Sprite1 (jb711-jb74b): $1E = 0 at first build; REGISTER slot
+        // or $1D&8 hides it (neither at rel5 for slot 0).
+        self.m.ram[0x204] = slot_y - 1;
+        self.m.ram[0x205] = 0xFF;
+        self.m.ram[0x206] = 0x03;
+        self.m.ram[0x207] = 0x68;
+        // $B878 decorative entries 9-16 ($0224+x, x=$1C..0 step -4).
+        let mut x = 0x1Cusize;
+        loop {
+            self.m.ram[0x224 + x] = 0xC7;
+            self.m.ram[0x225 + x] = 0xF5;
+            self.m.ram[0x226 + x] = 0x00;
+            self.m.ram[0x227 + x] = 0x10;
+            if x == 0 {
+                break;
+            }
+            x -= 4;
+        }
+        // Sprite17 cursor ($B85F): x=$23, y=$25-1, tile $FF, attr $03.
+        self.m.ram[0x244] = 0x90u8.wrapping_add(16 * self.cur_row) - 1;
+        self.m.ram[0x245] = 0xFF;
+        self.m.ram[0x246] = 0x03;
+        self.m.ram[0x247] = 0x30u8.wrapping_add(16 * self.cur_col);
     }
 
     /// `$B5B5` bit accumulator: for slots 2,1,0 (x=4,2,0): `$02 <<= 1`,
@@ -795,14 +844,23 @@ impl Core {
             let tap_no = self.pending_tap;
             self.pending_tap = 0;
             self.applied_taps = tap_no;
-            for (tap, region, addr, val) in assets::NAME_LETTER_DIFFS {
-                if *tap == tap_no {
-                    match region {
-                        0 => self.m.sram[*addr as usize] = *val,
-                        _ => self.m.vram_write(0x2000 + addr, *val),
-                    }
-                }
+            // $B8A7 letter store: tile = $BD75[cur_col + 11*cur_row]
+            // into ($B23C[name_file]) + name position ($1E = taps-1,
+            // wrapping 8), then $B8C4 -> $B529 stream at $20CD (NMI
+            // upload; executed here post-render, port tap timing).
+            let idx = usize::from(self.cur_col) + 11 * usize::from(self.cur_row);
+            let table = self.prg_slice(BANK5_PRG_OFFSET + usize::from(0xBD75u16 - 0x8000), 44);
+            let tile = table.get(idx).copied().unwrap_or(0xF4);
+            let ptrs = self.prg_slice(BANK5_PRG_OFFSET + usize::from(0xB23Cu16 - 0x8000), 6);
+            let f = usize::from(self.name_file);
+            let base = u16::from_le_bytes([ptrs[f * 2], ptrs[f * 2 + 1]]);
+            let pos = usize::from((tap_no - 1) % 8);
+            let at = usize::from(base.wrapping_sub(0x6000)) + pos;
+            if let Some(o) = self.m.sram.get_mut(at) {
+                *o = tile;
             }
+            let s = self.fs0302_stream(0x20CD);
+            self.upload_stream_slice(&s);
         }
         // Cursor grid movement (bank5 $B772 logic): move on new press, then
         // repeat after $22 reaches 32 and every 8 frames. Direction from the
@@ -924,23 +982,31 @@ impl Core {
                 self.m.oam_dma(0x02);
             }
             3 => {
-                for (addr, val) in assets::NAME_SRAM_3 {
-                    self.m.sram[*addr as usize] = *val;
+                // $B24E pristine $BC19 recopy to SRAM $7F00 (patch
+                // locations revert to $D0/$00), then $D266/$D2BE fill.
+                let off = BANK5_PRG_OFFSET + usize::from(FS_STREAM_START - 0x8000);
+                let pristine = self.prg_slice(off, usize::from(FS_STREAM_END - FS_STREAM_START));
+                self.m.sram[0x1F00..0x1F00 + pristine.len()].copy_from_slice(&pristine);
+                for addr in 0x2000..0x23C0 {
+                    self.m.vram_write(addr, 0xF4);
                 }
-                for (off, val) in assets::NAME_NT_3 {
-                    self.m.vram_write(0x2000 + off, *val);
+                for addr in 0x23C0..0x2400 {
+                    self.m.vram_write(addr, 0x00);
                 }
             }
             4 => {
-                for (off, val) in assets::NAME_NT_4 {
-                    self.m.vram_write(0x2000 + off, *val);
-                }
+                // $BCBF stream blocks 0-4 ($0725=6 via $B678 stage0).
+                let off = BANK5_PRG_OFFSET + usize::from(0xBCBFu16 - 0x8000);
+                let buf = self.prg_slice(off, usize::from(0xBCE8u16 - 0xBCBF));
+                self.upload_stream_slice(&buf);
             }
             5 => {
-                for (off, val) in assets::NAME_NT_5 {
-                    self.m.vram_write(0x2000 + off, *val);
-                }
-                self.set_shadow(&assets::NAME_OAM_FINAL);
+                // $BCBF blocks 5-end ($FF at $BD54) + OAM build.
+                let off = BANK5_PRG_OFFSET + usize::from(0xBCE8u16 - 0x8000);
+                let buf = self.prg_slice(off, usize::from(0xBD55u16 - 0xBCE8));
+                self.upload_stream_slice(&buf);
+                self.name_build_oam();
+                self.m.oam_dma(0x02);
             }
             _ => {}
         }
@@ -1060,7 +1126,7 @@ impl Core {
                             &patched[usize::from(FS_STREAM_BLK6 - FS_STREAM_START)..],
                         );
                         self.upload_stream_slice(&buf);
-                        let s0302 = self.fs0302_stream();
+                        let s0302 = self.fs0302_stream(0x2107);
                         self.upload_stream_slice(&s0302);
                         self.fs_build_oam_final();
                         self.m.oam_dma(0x02);
