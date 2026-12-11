@@ -4255,5 +4255,173 @@ iBd92:
         sta $0266
 iBdcd:
         rts
-.incbin "build/rom.nes", $13DDE, $232
+; --- Hand asm: bank4 $BDCE-$BEF5 tick blocks ($BDCE-$BEF5).
+; $BDCE entry (fallthrough after $BDCD rts in prior slice is unreachable; entry
+; unproven). Overlaps: $BDDB-$BDDD adc $BD72,x bytes also lda $0185,x entry at $BDDD;
+; $BDEB-$BDEE .byte zone (adc $BDEA,y table at $BE73 reads $BDEA byte of jmp $F0D7).
+; $BDCE:
+        pla
+        .byte $80
+        ldy $81,x
+        lda $BDCE,y
+        tay
+; $BDD6:
+        ldx $02
+        lda $01
+        clc
+        .byte $7D, $72 ; adc $BD72,x overlap (entry $BDDD: lda $0185,x)
+; $BDDD:
+        lda $0185,x
+        ldx $10
+        lda $81,x
+        asl a
+        adc #$74
+        tax
+        jmp $F0D7 ; $BDEA byte is also adc $BDEA,y table byte 0
+        .byte $10, $F0, $98, $48 ; $BDEB-$BDEE overlap zone
+        jsr $DC91
+        pla
+        tay
+        lda $04A0,x
+        sta $0E
+        lda #$00
+        sta $0D
+        lda $057E,x
+        beq iBe18
+        ldx #$34
+        asl a
+        bcs iBe31
+        lda $0E
+        beq iBe13
+        lda $0F
+        adc #$30
+        cmp #$60
+        bcs iBe2f
+iBe13:
+        ldx #$38
+        jmp $BE31
+iBe18:
+        lda $81,x
+        ldx #$3C
+        cmp #$02
+        bcs iBe31
+        lsr a
+        bcc iBe27
+        lda #$16
+        sta $0D
+iBe27:
+        ldx #$2C
+        lda $12
+        and #$08
+        beq iBe31
+iBe2f:
+        ldx #$30
+iBe31:
+        stx $D9
+        txa
+        clc
+        adc $0D
+        tax
+        jsr $F1F4
+        jsr $F0D7
+        lda $D9
+        cmp #$38
+        bne iBe57
+        lda $01F2,y
+        and #$3F
+        sta $01F2,y
+        sta $01FA,y
+        ora #$40
+        sta $01F6,y
+        sta $01FE,y
+iBe57:
+        lda $81,x
+        cmp #$02
+        bne iBe7a
+        lda $C9
+        ora $057E,x
+        bne iBe7a
+        tya
+        pha
+        ldy $60,x
+        lda $01
+        adc $BDEA,y
+        sta $01
+        lda $2A,x
+        sta $00
+        pla
+        tay
+        ldx #$40
+        jmp $F0D7
+iBe7a:
+        rts
+        lda $AF,x
+        ldx #$1A
+        cmp #$D3
+        bcs iBe85
+        ldx #$1E
+iBe85:
+        jsr $F1F4
+        jmp $F0D7
+; $BE8B:
+        lda $0728
+        bne iBe9c
+        lda $072A
+        beq iBef0
+        lda #$08
+        sta $EB
+        inc $0728
+iBe9c:
+        ldy $A1,x
+        lda $6E1D,y
+        bpl iBef5
+        ldy $040E,x
+        bne iBef0
+        inc $B6,x
+        lda #$0A
+        sta $D9
+        lda $10
+        pha
+        ldx #$05
+iBeb3:
+        stx $10
+        lda #$00
+        sta $87,x
+        lda $B6,x
+        beq iBee5
+        cmp #$01
+        bne iBee5
+        inx
+        ldy #$01
+        jsr $F27D
+        ldx $10
+        ldy $D9
+        bne iBee2
+        lda $C9
+        and #$88
+        bne iBee5
+        ldy $A1,x
+        lda $6E41,y
+        ldy #$09
+        and #$A0
+        bmi iBee5
+        beq iBee2
+        ldy #$01
+iBee2:
+        jsr $E726
+iBee5:
+        dex
+        bpl iBeb3
+        pla
+        sta $10
+        tax
+        lda #$80
+        sta $EB
+iBef0:
+        pla
+        pla
+        jmp $EF11
+iBef5:
+        rts
+.incbin "build/rom.nes", $13F06, $10A
 
