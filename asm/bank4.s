@@ -1963,5 +1963,166 @@ iac1f:
         sta $0301
         ldx $10
         rts
-.incbin "build/rom.nes", $12CB2, $135E
+; --- Hand asm: bank4 $ACA2 stub + init/update bodies ($ACA2-$ADD6).
+; $ACA2:
+        ldx #$C0
+        lda $02
+        eor #$03
+        sta $02
+        jmp $F0D7
+; $ACAD:
+        lda $29
+        sbc #$24
+        sta $2A,x
+        ldy $5F
+        lda $072C
+        adc $ACD0,y
+        sta $4E,x
+        lda $072A
+        adc #$00
+        sta $3C,x
+        lda $ACD2,y
+        sta $71,x
+        jsr $DAC7
+        sta $AF,x
+        jmp $DC91
+; $ACD0-$ACD8 data (adc $ACD0,y / lda $ACD2,y / adc $ACD5,y / cmp $ACD7,y tables overlap):
+        .byte $EF, $00, $E8, $18, $02, $FE, $2E, $D2
+iacd9:
+        rts
+; $ACDA:
+        lda $C9
+        and #$0C
+        beq iace8
+        lda $05C9
+        bne iacd9
+        jsr $ACAD
+iace8:
+        jsr $DA02
+        lda $AF,x
+        and #$01
+        tay
+        lda $057E,x
+        clc
+        adc $ACD5,y
+        sta $057E,x
+        cmp $ACD7,y
+        bne iad01
+        inc $AF,x
+iad01:
+        jsr $DEC8
+        jsr $DEB8
+        jsr $DE40
+        jmp $D6C1
+; $AD0E:
+        lda $044C,x
+        beq iad17
+        dec $044C,x
+        bpl iad90
+iad17:
+        txa
+        clc
+        adc #$06
+        tax
+        jsr $E8EB
+        ldx $10
+        lda #$80
+        sta $044C,x
+        jmp $AD90
+; $AD29:
+        lda $044C,x
+        bne iad90
+        lda $045E,x
+        tax
+        stx $11
+        lda $81,x
+        beq iad90
+        lda $B6,x
+        cmp #$01
+        bne iad90
+        lda $4E,x
+        sbc $072C
+        sta $CD
+        jsr $E942
+        ldy #$03
+iad4a:
+        lda $04,y
+        sta $00,y
+        dey
+        bpl iad4a
+        ldx $10
+        jsr $E469
+        jsr $E9F9
+        bcc iad90
+        jsr $ADA4
+        lda $10
+        pha
+        ldx $11
+        stx $10
+        ldy #$01
+        sty $0B
+        jsr $E726
+        pla
+        sta $10
+        ldx $11
+        lda $A1,x
+        cmp #$22
+        bne iad8c
+        lda #$01
+        cmp $B6,x
+        beq iad8c
+        sta $B6,x
+        lda #$FF
+        sta $6E3F
+        sta $0504,x
+        lsr a
+        sta $040E,x
+iad8c:
+        ldx $10
+        rts
+; $AD90:
+iad90:
+        ldx $10
+        bpl iadb4
+        jsr $BEF6
+        jsr $EA1C
+        bcs iada4
+        bcc iadbf
+        lda $30,x
+        cmp #$C5
+        bcc iadbf
+iada4:
+        lda #$F2
+        bne iadd4
+        ldy #$02
+        lda $77,x
+        bmi iad96
+        dey
+iad96:
+        tya
+        cmp $66,x
+        bne iadb9
+iadb4:
+        lda #$FE
+        sta $0584,x
+iadb9:
+        inc $0584,x
+        inc $0584,x
+iadbf:
+        jsr $DED4
+        lda $CA
+        and #$FC
+        .byte $F0, $0F ; beq $ADD7 (next slice)
+        and #$F0
+        bne iadd2
+        lda $87,x
+        cmp #$08
+        beq iadd6
+iadd2:
+        lda #$00
+iadd4:
+        sta $87,x
+iadd6:
+        rts
+.incbin "build/rom.nes", $12DE7, $1229
 

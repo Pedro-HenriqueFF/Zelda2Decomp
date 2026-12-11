@@ -229,6 +229,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$A9B4` dispatch/data tables | Table continuation + $AAAD shared rts (HAND ASM, $A9B4-$AAAD). Gate A PASS. |
 | bank4 `$AAAE` tables cont. | Table continuation to $ABA1 head (HAND ASM, $AAAE-$ABA0). Gate A PASS. |
 | bank4 `$ABA1` init bodies | $ABA1 scan body + $ABE9 stubs + $AC00 main body (HAND ASM, $ABA1-$ACA1). Gate A PASS. |
+| bank4 `$ACA2` stub/bodies | $ACA2 stub + $ACAD/$ACDA/$AD0E/$AD90 bodies (HAND ASM, $ACA2-$ADD6). Gate A PASS. |
 | bank4 `$9AAA` data/routines | Triplet data + $9AD4/$D385 bodies (HAND ASM, $9AAA-$9B88). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
