@@ -4400,5 +4400,113 @@ jb4d5:
         sta $01
         jsr $B529
         rts
-.incbin "build/rom.nes", $1750D, $B03
+; --- Hand asm: bank5 $B4FD table + $B502 routines ($B4FD-$B5B4).
+; $B4FD table (lda $B4FD,x at $B51E):
+        .byte $01, $01, $02, $02, $04
+; $B502:
+        lda #$00
+        sta $1A
+        ldx #$04
+jb508:
+        lda $B23C,x
+        sta $00
+        lda $B23D,x
+        sta $01
+        ldy #$07
+jb514:
+        lda ($00),y
+        cmp #$F4
+        bne jb524
+        dey
+        bpl jb514
+        lda $B4FD,x
+        ora $1A
+        sta $1A
+jb524:
+        dex
+        dex
+        bpl jb508
+        rts
+; $B529:
+        lda #$00
+        ldx #$00
+jb52d:
+        pha
+        asl a
+        tay
+        lda $B23C,y
+        sta $02
+        lda $B23D,y
+        sta $03
+        lda $00
+        sta $0302,x
+        lda $01
+        sta $0303,x
+        lda #$08
+        sta $0304,x
+        ldy #$00
+jb54b:
+        lda ($02),y
+        sta $0305,x
+        inx
+        iny
+        cpy #$08
+        bne jb54b
+        lda $01
+        clc
+        adc #$60
+        sta $01
+        lda $00
+        adc #$00
+        sta $00
+        pla
+        clc
+        adc #$01
+        inx
+        inx
+        inx
+        cpx #$21
+        bne jb52d
+        lda #$FF
+        sta $0302,x
+        rts
+; $B574:
+        inc $1D
+        ldx #$68
+        lda $1D
+        and #$04
+        beq jb580
+        inx
+        inx
+jb580:
+        stx $1C
+        sty $0200
+        lda #$01
+        sta $0202
+        .byte $AD, $4D, $00
+        sta $0203
+        lda $1C
+        sta $0201
+        rts
+; $B596:
+        ldx #$08
+jb598:
+        pha
+        sta $020C,x
+        tya
+        sta $020F,x
+        lda #$D0
+        sta $020D,x
+        lda #$00
+        sta $020E,x
+        pla
+        clc
+        adc #$18
+        dex
+        dex
+        dex
+        dex
+        bpl jb598
+        rts
+.incbin "build/rom.nes", $175C5, $A4B
 
