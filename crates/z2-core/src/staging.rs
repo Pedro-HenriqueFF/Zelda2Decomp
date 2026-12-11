@@ -676,19 +676,24 @@ pub struct PaletteOutcome {
 /// are replaced by the first palette byte (hardware loads
 /// `$0305` into A on the `$FF` path) and reported via
 /// `ff_replacement` (`$0751`).
-pub fn build_palette_stream(sram: &[u8], stream: &mut [u8], rot: u8) -> Result<PaletteOutcome> {
+pub fn build_palette_stream(
+    sram: &[u8],
+    stream: &mut [u8],
+    first_off: u8,
+    second_off: u8,
+) -> Result<PaletteOutcome> {
     if sram.len() < 0x19A9 + 256 || stream.len() < 37 {
         return Err(StagingError::SramOutOfRange);
     }
     stream[2] = 0x3F;
     stream[3] = 0x00;
     for i in 0..16 {
-        stream[5 + i] = sram[0x1919 + usize::from(rot) + i];
+        stream[5 + i] = sram[0x1919 + usize::from(first_off) + i];
     }
     let first = stream[5];
     let mut ff_replacement = None;
     for i in 0..16 {
-        let b = sram[0x19A9 + i];
+        let b = sram[0x19A9 + usize::from(second_off) + i];
         if b == 0xFF {
             ff_replacement = Some(first);
             stream[5 + 16 + i] = first;

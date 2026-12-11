@@ -1572,7 +1572,8 @@ impl Core {
                 }
             }
             132 => {
-                self.palette_upload_frame(0);
+                let rec3 = spawn_main.as_deref().unwrap_or(&staging::SPAWN_RECORD)[3];
+                self.palette_upload_frame(rec3);
             }
             133 => {
                 self.initial_upload_frame();
@@ -1780,6 +1781,7 @@ impl Core {
                 } else {
                     (39, true)
                 };
+                let extra_pairs = if orig_rel == 1250 { 3 } else { 0 };
                 let _ = staging::build_screen_buffers_two_pass(
                     Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
                     s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
@@ -1788,7 +1790,7 @@ impl Core {
                     &mut self.m.ram,
                     chunk_limit,
                     chunk_partial,
-                    0,
+                    extra_pairs,
                     0,
                     false,
                     0,
@@ -1952,8 +1954,9 @@ impl Core {
                 }
             }
             856 => {
-                // Palette (first-half rotated by caller X=64).
-                self.palette_upload_frame(64);
+                // Palette ($D05B offsets from main rec[3]).
+                let rec3 = s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN)[3];
+                self.palette_upload_frame(rec3);
             }
             857 => {
                 self.initial_upload_frame();
@@ -1970,9 +1973,17 @@ impl Core {
     }
 
     /// `$D082` palette stream build + `$0302` upload.
-    fn palette_upload_frame(&mut self, rot: u8) {
+    fn palette_upload_frame(&mut self, rec3: u8) {
         use crate::staging;
-        if let Ok(out) = staging::build_palette_stream(&self.m.sram, &mut self.m.ram[0x300..], rot)
+        // $D05B offsets from rec[3] ($0707/$0785 special case).
+        let mut second = (rec3 >> 2) & 0x30;
+        let mut first = (rec3 << 1) & 0x70;
+        if first == 0x10 && self.m.ram[0x707] == 0 && self.m.ram[0x785] == 0 {
+            second = 0x40;
+            first = 0x80;
+        }
+        if let Ok(out) =
+            staging::build_palette_stream(&self.m.sram, &mut self.m.ram[0x300..], first, second)
         {
             if let Some(v) = out.ff_replacement {
                 self.m.ram[0x751] = v;
