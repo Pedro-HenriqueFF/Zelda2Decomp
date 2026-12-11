@@ -1628,5 +1628,238 @@ h9cae:  lda $0730
         .byte $72, $AD, $9A, $AD, $BF, $AD, $DF, $AD, $F6, $AD, $19, $AE, $1F, $AE, $38, $AE
         .byte $5F, $AE, $85, $AE, $A9, $AE, $CC, $AE, $EC, $AE, $0F, $AF, $28, $AF, $4B, $AF
         .byte $71, $AF, $95, $AF
-.incbin "build/rom.nes", $F092, $F7E
+; --- Hand asm: bank3 $B082 routines + $D385 table ($B082-$B24A).
+; $B082 entry (jmp $B082 from $C24C router after jsr $FFC9; $0524 cmp #$0C beq -> jsr $D385,
+; else delay/PPU-wait loops, lda $0524, fallthrough to same jsr); $B0B1-$B0CA $D385 inline
+; table (13 words), resume $B0CB (lda #$08 sta $EE jmp $B621); $B0D2 routine (word4;
+; $B107 inc $0524 entry word0) rts $B10A; $B10B routine (jsr $B2F2, $B10E loop jsr $B15F)
+; rts $B15E via $B151; $B15F routine rts $B182, $B183 dec entry (word11) -> bpl $B18B /
+; jmp $B107; $B18B routine loops $B1AE/$B1CF, $B1F5 jsr $B2F2 then $B1F8 loop, tail
+; jmp $B151 at $B248. Next $B24B.
+        lda $0524
+        cmp #$0C
+        beq hb0ae
+        ldy #$F0
+hb08b:  nop
+        dey
+        bne hb08b
+hb08f:  bit $2002
+        bvc hb08f
+        lda $FF
+        ora $0746
+        sta $FF
+        ldx $FD
+        ldy #$10
+hb09f:  dey
+        bne hb09f
+        sta $2000
+        stx $2005
+        sty $2005
+        lda $0524
+hb0ae:  jsr $D385
+; $B0B1-$B0CA $D385 table:
+        .byte $07, $B1, $CB, $B0, $21, $B6, $50, $B3, $D2, $B0, $80, $B4, $21, $B6, $A2, $B6
+        .byte $5B, $B7, $A6, $B7, $50, $B3, $83, $B1, $B2, $B7
+; $B0CB:
+        lda #$08
+        sta $EE
+        jmp $B621
+; $B0D2:
+        lda $0525
+        asl a
+        tay
+        lda $B3F3,y
+        sta $02
+        lda $B3F4,y
+        sta $03
+        lda $B3FD,y
+        sta $04
+        lda $B3FE,y
+        sta $05
+        ldy #$0D
+hb0ed:  lda ($02),y
+        sta $053E,y
+        lda ($04),y
+        sta $054C,y
+        dey
+        bpl hb0ed
+        jsr $B10B
+        inc $0525
+        lda $0525
+        cmp #$05
+        bcc hb10a
+hb107:  inc $0524
+hb10a:  rts
+; $B10B:
+        jsr $B2F2
+hb10e:  jsr $B15F
+        and #$FE
+        asl a
+        asl a
+        adc #$C8
+        jsr $B304
+        lda #$0F
+        sta $05
+        jsr $B317
+        beq hb12f
+        lda $04
+        bne hb13d
+        lda #$3F
+        sta $05
+        lda #$F3
+        bne hb13b
+hb12f:  lda $04
+        cmp #$03
+        bne hb13d
+        lda #$CF
+        sta $05
+        lda #$FC
+hb13b:  sta $06
+hb13d:  lda $02
+        lsr a
+        lda $05
+        bcs hb146
+        lda $06
+hb146:  and $0526,x
+        sta $0526,x
+        jsr $B335
+        bcc hb10e
+        lda #$FF
+        sta $0363,y
+        sty $0362
+        lda #$01
+        sta $0725
+        rts
+; $B15F:
+        lda $01
+        clc
+        adc #$78
+        php
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $03
+        plp
+        lda $00
+        adc #$00
+        and #$01
+        asl a
+        asl a
+        adc #$23
+        sta $0363,y
+        lda $0525
+        clc
+        adc #$01
+        sta $02
+        rts
+; $B183:
+        dec $0525
+        bpl hb18b
+        jmp $B107
+hb18b:  lda $072C
+        clc
+        adc #$78
+        tax
+        lda $072A
+        adc #$00
+        jsr $B3E5
+        txa
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tay
+        lda $0525
+        asl a
+        asl a
+        asl a
+        asl a
+        adc #$10
+        jsr $B32A
+        ldx #$00
+hb1ae:  lda ($0E),y
+        sta $055A,x
+        iny
+        tya
+        and #$0F
+        bne hb1c4
+        lda #$D0
+        clc
+        jsr $B32A
+        tya
+        sec
+        sbc #$10
+        tay
+hb1c4:  inx
+        cpx #$07
+        bcc hb1ae
+        lda #$00
+        sta $00
+        sta $01
+hb1cf:  ldx $00
+        lda $055A,x
+        and #$C0
+        asl a
+        rol a
+        rol a
+        asl a
+        tay
+        jsr $DFE4
+        lda $055A,x
+        asl a
+        asl a
+        tay
+        ldx $01
+        jsr $C258
+        iny
+        jsr $C258
+        stx $01
+        inc $00
+        cpx #$0E
+        bcc hb1cf
+        jsr $B2F2
+        jsr $B15F
+        lsr a
+        clc
+        adc #$01
+        asl a
+        asl a
+        asl a
+        adc #$C0
+        jsr $B304
+        jsr $B317
+        lda #$F0
+        sta $06
+        lda $072C
+        clc
+        adc #$78
+        and #$F0
+        sta $07
+        and #$E0
+        cmp $07
+        beq hb226
+        lda $04
+        bne hb230
+        lda #$F3
+        bne hb22e
+hb226:  lda $04
+        cmp #$03
+        bne hb230
+        lda #$FC
+hb22e:  sta $06
+hb230:  cpx #$04
+        bcc hb23b
+        lda $02
+        lsr a
+        lda $06
+        bcs hb23d
+hb23b:  lda #$FF
+hb23d:  and $0526,x
+        jsr $B335
+        bcs hb248
+        jmp $B1F8
+hb248:  jmp $B151
+.incbin "build/rom.nes", $F25B, $DB5
 
