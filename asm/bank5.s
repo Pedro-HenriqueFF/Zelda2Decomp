@@ -2713,5 +2713,107 @@ ja188:
         dey
         bne ja188
         rts
-.incbin "build/rom.nes", $161DA, $1E36
+; --- Hand asm: bank5 $A1CA routines + $A210 table ($A1CA-$A2A6).
+; $A1CA (entry unproven: no jsr/jmp xref):
+        lda $81,x
+        bne ja1df
+        lda $C9
+        .byte $D0, $F7
+        jsr $DC91
+        lda $0F
+        adc #$30
+        cmp #$60
+        .byte $B0, $EC
+        inc $81,x
+ja1df:
+        lda $A8,x
+        and #$04
+        beq ja1eb
+        jsr $DAC1
+ja1e8:
+        sta $057E,x
+ja1eb:
+        jsr $DEBE
+        jsr $DE3D
+        lda $A8,x
+        and #$04
+        beq ja20a
+        lda $051B,x
+        and #$07
+        bne ja20d
+        jsr $DC91
+        lda $962A,y
+        sta $71,x
+        lda #$E8
+        bne ja1e8
+ja20a:
+        jsr $DEB8
+ja20d:
+        jmp $D6C1
+; $A210 table (lda $A210,x at $A290):
+        .byte $3F, $08, $04, $0F, $17, $16, $22, $FF, $3F, $08, $04, $0F, $17, $0F, $0F, $FF
+        .byte $3F, $08, $04, $0F, $17, $22, $16, $FF, $3F, $08, $04, $0F, $17, $0F, $0F, $FF
+        .byte $04, $05, $06, $04
+; $A234 (entry unproven: no jsr/jmp xref):
+        lda $AF,x
+        .byte $D0, $6F
+        lda $0794
+        ora $C9
+        bne ja25f
+        lda $3B
+        bne ja25f
+        lda $4D
+        cmp #$C0
+        bcc ja25f
+        rol $DE
+        lda #$00
+        sta $71,x
+        sta $3F
+        sta $51
+        sta $84
+        lda #$40
+        sta $EC
+        lda #$03
+        sta $AF,x
+        sta $80
+ja25f:
+        lda $C9
+        ora $0494
+        bne ja27c
+        sta $0518
+        jsr $E4D9
+        jsr $D6C1
+        lda $A8,x
+        and #$10
+        beq ja27c
+        lda $13
+        beq ja27c
+        inc $0494
+ja27c:
+        lda #$00
+        ldy $AF,x
+        bne ja28d
+        lda $12
+        and #$03
+        bne ja2a6
+        lda $12
+        and #$0C
+        asl a
+ja28d:
+        tax
+        ldy #$00
+ja290:
+        lda $A210,x
+        sta $0363,y
+        inx
+        iny
+        cpy #$08
+        bne ja290
+        lda #$07
+        sta $0362
+        lda #$01
+        sta $0725
+ja2a6:
+        rts
+.incbin "build/rom.nes", $162B7, $1D59
 
