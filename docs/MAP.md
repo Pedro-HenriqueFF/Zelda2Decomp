@@ -228,6 +228,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank6 `$93AE` tick block | $93AE block + $9408/$9515 dispatchers (HAND ASM, $93AE-$954B). Gate A PASS. |
 | bank6 `$954C` tick block | $954C block + $95B2 dispatcher (HAND ASM, $954C-$9639). Gate A PASS. |
 | bank6 `$963A` tables | Table region (19 verified bases) (HAND ASM, $963A-$9793). Gate A PASS. |
+| bank6 `$9794` tick blocks | $9794 routines + tick blocks (HAND ASM, $9794-$990A). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |

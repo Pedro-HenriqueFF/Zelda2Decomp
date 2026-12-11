@@ -1360,5 +1360,184 @@ k9625:
         .byte $DE, $DF, $50, $51, $52, $53, $54, $55, $56, $57, $58, $59, $5A, $5B, $5C, $5D
         .byte $5E, $5F, $08, $09, $08, $09, $06, $38, $56, $78, $96, $A8, $B7, $C6, $D5, $E4
         .byte $DE, $FC, $DE, $FC, $1B, $2B, $3B, $4B, $5B, $6B
-.incbin "build/rom.nes", $197A4, $286C
+; --- Hand asm: bank6 $9794/$97BA routines + $97E0/$9817/$9834/$9860 tick blocks ($9794-$990A).
+; $9794 jsr $981B/$9AD5; $97BA jsr x8; $97E0/$9817/$9834/$9860/$98C8 jmp-trampolines
+; in $990B dispatcher; $9881 jsr $81C0 (mid-block entry at tay). Tables $963A+ read.
+; $9794:
+        sty $07FC
+        sty $07E1
+        sta $07F3
+        stx $07F2
+        lda #$C0
+        sta $07DD
+        lda $07DF
+        beq k97af
+        lda #$10
+        sta $4000
+k97af:
+        lda #$01
+        sta $07E0
+        lda #$00
+        sta $07DF
+        rts
+; $97BA:
+        sty $07FC
+        sty $07E1
+        sta $07F3
+        stx $07F2
+        lda #$C0
+        sta $07DD
+        lda $07E0
+        beq k97d5
+        lda #$10
+        sta $400C
+k97d5:
+        lda #$01
+        sta $07DF
+        lda #$00
+        sta $07E0
+        rts
+; $97E0:
+        lda #$7F
+        ldx #$04
+        jsr $97BA
+        lda #$7F
+        sta $4001
+; $97EC:
+        lda $07F3
+        ldy $07F2
+        cmp $963A,y
+        bne k9805
+        lda $963F,y
+        jsr $9042
+        lda $07F2
+        beq k9805
+        dec $07F2
+k9805:
+        lda $07F3
+        lsr a
+        lsr a
+        tay
+        lda $9670,y
+        sta $4000
+        jsr $907F
+        jmp $98E9
+; $9817:
+        lda #$06
+        ldx #$00
+        jsr $9794
+        lda #$05
+        sta $400E
+        lda #$08
+        sta $400F
+; $9828:
+        ldy $07F3
+        lda $969F,y
+        sta $400C
+        jmp $98E9
+; $9834:
+        lda #$C0
+        ldx #$30
+        jsr $97BA
+        lda #$0F
+        sta $07F1
+        lda #$00
+        sta $07F0
+        lda #$04
+        sta $07EF
+        lda #$00
+        sta $07FF
+        sta $07FE
+        sta $07FD
+        sta $07FA
+        lda #$0F
+        sta $4015
+        jsr $9B3B
+; $9860:
+        ldy $07F1
+        lda $07F0
+        beq k986d
+        lda $9726,y
+        bne k9870
+k986d:
+        lda $9736,y
+k9870:
+        sta $4000
+        lda $07F3
+        ldy $07F2
+        cmp $96DD,y
+        bne k98bd
+        iny
+        tya
+        lsr a
+; $9881:
+        tay
+        lda $970D,y
+        sta $07F1
+        lda $07F2
+        lsr a
+        bcs k9894
+        lda #$CA
+        ldx #$00
+        beq k9898
+k9894:
+        lda #$CA
+        ldx #$01
+k9898:
+        stx $07F0
+        sta $4001
+        lda $07F2
+        beq k98a6
+        dec $07F2
+k98a6:
+        ldy $07EF
+        lda $96D5,y
+        sta $4002
+        lda $96D9,y
+        sta $4003
+        dey
+        bne k98ba
+        ldy #$04
+k98ba:
+        sty $07EF
+k98bd:
+        lda $07F1
+        beq k98c5
+        dec $07F1
+k98c5:
+        jmp $98E9
+; $98C8:
+        lda #$1F
+        ldx #$00
+        jsr $97BA
+        lda #$8A
+        sta $4001
+        lda $07F3
+        lsr a
+        tay
+        lda $96A6,y
+        sta $4000
+        lda $07F3
+        tay
+        lda $96B6,y
+        jsr $9042
+; $98E9:
+        dec $07F3
+        bne k990a
+        lda $07DF
+        beq k98fa
+        lda #$10
+        sta $4000
+        bne k98ff
+k98fa:
+        lda #$10
+        sta $400C
+k98ff:
+        lda #$00
+        sta $07E1
+        sta $07DF
+        sta $07E0
+k990a:
+        rts
+.incbin "build/rom.nes", $1991B, $26F5
 
