@@ -1342,5 +1342,154 @@ j9795:
         lda $BC,x
         sta $BC
         rts
-.incbin "build/rom.nes", $157D4, $283C
+; --- Hand asm: bank5 $97C4 $D385 dispatch + $97DE routines ($97C4-$98E6).
+; $97C4-$97C5 head bytes (entry $97C6 unproven; $97C7 cpy parse also lands on jsr $D385):
+        .byte $03, $FD
+; $97C6:
+        jsr $A4C4
+        lda $63
+        jsr $D385
+; $97CE-$97DD $D385 table (words: $97DE/$980D/$983E/$987B/$9B3A/$9B53/$9B91/$9BA8):
+        .byte $DE, $97, $0D, $98, $3E, $98, $7B, $98, $3A, $9B, $53, $9B, $91, $9B, $A8, $9B
+; $97DE (dispatch idx0; bytes E6 AF also table word 8):
+        inc $AF
+        jsr $EF11
+        lda $072A
+        beq j980c
+        inc $0728
+        lda #$00
+        sta $70
+        lda $A7
+        and #$04
+        beq j980c
+        lda #$A0
+        sta $29
+        lda #$03
+        sta $80
+        lsr a
+        sta $9F
+        asl a
+        sta $A0
+        lda #$FF
+        inc $DE
+j9807:
+        sta $0504
+        inc $63
+j980c:
+        rts
+; $980D (dispatch idx1):
+        lda $0504
+        bne j982c
+        lda #$C0
+        sta $074B
+        lda #$04
+        sta $EC
+        lda #$14
+        sta $0751
+        lda $4D
+        sta $4E
+        lda $29
+        sta $2A
+        lda #$FF
+        bne j9807
+j982c:
+        cmp #$50
+        bcc j980c
+        cmp #$C0
+        bcs j9839
+        lsr a
+        bcc j980c
+        bcs j983b
+j9839:
+        inc $AF,x
+j983b:
+        jmp $EF11
+; $983E (dispatch idx2):
+        lda $074B
+        cmp #$81
+        bne j9852
+        lda #$0D
+        sta $0725
+        lda #$80
+        sta $EB
+        lda #$04
+        sta $EC
+j9852:
+        lda $0504
+        cmp #$80
+        bcc j9864
+        bne j980c
+        lda #$FC
+        sta $057E
+        lda #$13
+        sta $71
+j9864:
+        jsr $9A0F
+        lda $2A
+        cmp #$A0
+        bcc j9874
+        inc $63
+        lda #$70
+        sta $0505
+j9874:
+        lda #$0A
+        sta $81
+        jmp $9A77
+; $987B (dispatch idx3):
+        ldy $0505
+        beq j988e
+        dey
+        bne j9887
+        lda #$40
+        sta $EB
+j9887:
+        lda #$06
+        sta $81
+        jmp $9A77
+j988e:
+        lda $07FB
+        bne j9897
+        lda #$40
+        sta $EB
+j9897:
+        sty $DE
+        lda #$01
+        jsr $A4E9
+        lda $050D
+        beq j98d3
+        bpl j98ad
+        and #$0F
+        bne j98ad
+        lda #$01
+        sta $E9
+j98ad:
+        lda #$0A
+        sta $81
+        jsr $9A0F
+        lda $2A
+        cmp #$F0
+        bcc j98d0
+        lda #$B0
+        sta $074B
+        lda #$04
+        sta $EC
+        lda #$0F
+        sta $0751
+        lda #$80
+        sta $EB
+        lsr a
+        jsr $9807
+j98d0:
+        jmp $9A77
+; $98D3:
+j98d3:
+        jsr $98EB
+        jsr $99A4
+        jsr $99B8
+        jsr $9A50
+        jsr $9A77
+        jsr $9A8D
+        jsr $E4D9
+        jmp $D6C1
+.incbin "build/rom.nes", $158FB, $2715
 
