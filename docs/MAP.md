@@ -32,6 +32,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | Address (bank) | Fact |
 |---|---|
 | bank7 `$C000` boot head | Boot entry + $C032 select + $C03D table + save/restore tails (HAND ASM, $C000-$C07A). Gate A PASS. |
+| bank7 `$FFE0` tail | "LEGEND OF ZELDA2" string + data + vectors; **bank7 COMPLETE** (HAND ASM, $FFE0-$FFFF). Gate A PASS. |
 | bank7 `$CE77` | Generic-copy tail (HAND ASM, $CE77-$CF20): $9400/$A900 -> $6D00 x673 copy loop, $9624-table -> $6DE2 fill, stage tails ($0736/$075F). Completes boot_copy_chunk. Gate A PASS. |
 | bank7 `$DC45`/`$DC91`/`$DCAE` | Tables + facing (HAND ASM, $DC45-$DCC1): $DC45/$DC47 offset tables, $DC4F $DBFB-probe writer, $DC91 facing helper, $DCAE arm head. Gate A PASS. |
 | bank7 `$DA54`/`$DACD`/`$DB4F`/`$DBCE` | Type-16/17 tails + helpers (HAND ASM, $DA54-$DC44): $DA54 pattern/snap logic, $DACD bounce via $70+$DACD table, $DB4F $20E0 dispatch + altitude writer, $DBCE/$DBFD slot search helpers, $DC15 counter. Gate A PASS. |

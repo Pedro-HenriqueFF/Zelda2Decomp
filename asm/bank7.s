@@ -6844,5 +6844,9 @@ serial_e000:
         lsr a
         sta $E000
         rts
-.incbin "build/rom.nes", $1C010 + $3FE0, $20
+; --- Hand asm: $FFE0 string/data + vectors ($FFE0-$FFFF).
+; $FFE0-$FFEF "LEGEND OF ZELDA2" string, $FFF0-$FFF9 data, $FFFA vectors:
+        .byte $4C, $45, $47, $45, $4E, $44, $20, $4F, $46, $20, $5A, $45, $4C, $44, $41, $32
+        .byte $98, $F2, $DD, $DB, $33, $04, $01, $0F, $01, $00
+        .word $C07B, $FF70, $FFF0
 
