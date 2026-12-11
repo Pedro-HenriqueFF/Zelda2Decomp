@@ -4027,5 +4027,233 @@ iBbf8:
         sta $AF,x
 iBc10:
         rts
-.incbin "build/rom.nes", $13C21, $3EF
+; --- Hand asm: bank4 $BC11-$BDCD tick blocks ($BC11-$BDCD).
+; $BC11 jsr $BB68 (prior slice); $BC23 jsr $9689/$972B/$BA6A/$BBF5. Overlaps:
+; $BC76-$BC80 .byte table (lda $BC76,y at $BC89; code $BC81), $BCE4-$BCEB .byte table
+; (cmp $BCE4,y/adc $BCE6,y/lda $BCE8,y/lda $BCEC,y; code $BCEC), $BD73-$BD74 .byte.
+; $BC11:
+        lda $81,x
+        beq iBc2a
+        ldy $0504,x
+        bne iBc2a
+        lda $81,x
+        cmp #$02
+        bne iBc23
+        dey
+        sty $81,x
+iBc23:
+        inc $81,x
+        lda #$0F
+        sta $0504,x
+iBc2a:
+        rts
+        jsr $DC91
+        lda $0F
+        adc #$25
+        cmp #$4A
+        bcc iBc3d
+        lda #$40
+        sta $05DE
+        bcs iBc48
+iBc3d:
+        inc $05DE
+        lda $05DE
+        and #$40
+        bne iBc48
+        iny
+iBc48:
+        lda $BA54,y
+        sta $71,x
+        rts
+        jsr $EF11
+        jsr $9E17
+        jsr $E617
+        jsr $DE3D
+        jsr $D6C1
+        lda #$01
+        cmp $B6,x
+        beq iBc75
+        sta $B6,x
+        lda #$FF
+        ldy $A1,x
+        sta $6E1D,y
+        sta $0504,x
+        lsr a
+        sta $040E,x
+        pla
+        pla
+iBc75:
+        rts
+; --- Hand asm: bank4 $BC76 data records ($BC76-$BC80).
+; Records ; next $BC81.
+        .byte $30, $90, $CB, $CD, $32, $35, $07, $11, $20, $A1, $BC
+; $BC81:
+        ldy #$00
+        lda $0706
+        beq iBc89
+        iny
+iBc89:
+        lda $BC76,y
+        sta $C2,x
+        lda $BC78,y
+        sta $6DF6
+        lda $BC7A,y
+        sta $6E1A
+        lda $BC7C,y
+        sta $6E3E
+        rts
+        ldx #$01
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        bne iBcaf
+        sta $B6,x
+        rts
+; $BCAF:
+iBcaf:
+        lda #$02
+        sta $0444,x
+        lda #$07
+        ldy $A1,x
+        sta $6E1D,y
+        rts
+        jsr $DA02
+        jsr $DE3D
+        jsr $D6C1
+        lda $A8,x
+        and #$04
+        beq iBcd5
+        jsr $DAC1
+        lda #$F0
+        sta $057E,x
+        inc $AF,x
+; $BCD5:
+iBcd5:
+        jsr $DEBE
+        lda $A8,x
+        and #$03
+        beq iBce1
+        jsr $E8EB
+iBce1:
+        jmp $DEB8
+; --- Hand asm: bank4 $BCE4 data records ($BCE4-$BCEB).
+; Records ; next $BCEC.
+        .byte $18, $E8, $01, $FF, $06, $FA, $00, $FF
+; $BCEC:
+        cpx #$F0
+        sed
+        jsr $EF11
+        jsr $E4D9
+        jsr $D6C1
+        jsr $DEB8
+        lda $2A,x
+        ldy $AF,x
+        cpy #$03
+        bcs iBd24
+        cmp #$C4
+        bcc iBd21
+        lda #$30
+        sta $0504,x
+        inc $AF,x
+        lda $BCEC,y
+        sta $057E,x
+        lda #$10
+        sta $EE
+        lda #$C3
+        sta $2A,x
+        lda $71,x
+        asl a
+        ror $71,x
+iBd21:
+        jmp $DEBE
+iBd24:
+        ldy $0444,x
+        bne iBd3e
+        cmp #$70
+        bcc iBd3e
+        lda #$00
+        sta $71,x
+        sta $057E,x
+        ldy $0504,x
+        bne iBd3d
+        dec $2A,x
+        dec $2A,x
+iBd3d:
+        rts
+iBd3e:
+        sta $0444,x
+        jsr $DEC8
+        lda $AF,x
+        and #$01
+        tay
+        lda $057E,x
+        clc
+        adc $BCE6,y
+        sta $057E,x
+        cmp $BCE4,y
+        bne iBd5a
+        inc $AF,x
+iBd5a:
+        lda $12
+        bne iBd66
+        jsr $DC91
+        lda $BCE8,y
+        sta $71,x
+iBd66:
+        inc $0401,x
+        lda $0401,x
+        asl a
+        bne iBd72
+        jsr $9BE5
+iBd72:
+        rts
+        .byte $FC
+        .byte $04
+; $BD75:
+        lda $0706
+        beq iBd7d
+        jmp $B5AE
+iBd7d:
+        ldy #$50
+        lda $AF,x
+        ldx #$6C
+        and #$7F
+        beq iBd92
+        and #$07
+        sec
+        sbc #$03
+        cmp #$03
+        bcs iBd92
+        ldx #$70
+iBd92:
+        jsr $F1F4
+        jsr $F0D7
+        lda $C9
+        and #$0C
+        bne iBd72
+        lda $01F0,y
+        sec
+        sbc #$0C
+        adc $05DE
+        sta $00
+        ldy #$60
+        jsr $BDD6
+        lda $6E3E
+        bmi iBdcd
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        beq iBdcd
+        lda $0262
+        eor #$40
+        sta $0262
+        sta $0266
+iBdcd:
+        rts
+.incbin "build/rom.nes", $13DDE, $232
 
