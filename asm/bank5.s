@@ -1625,5 +1625,108 @@ j99cc:
 j99d9:
         sta $81
         rts
-.incbin "build/rom.nes", $159EC, $2624
+; --- Hand asm: bank5 $99DC table + $99E2 routines ($99DC-$9A84).
+; $99DC table (lda $99DC,y at $99FF):
+        .byte $00, $01, $02, $02, $01, $00
+; $99E2 (entry via bne $99E2 at $99CA in prior slice):
+        lda $71
+        beq j9a05
+        ldy $64
+        lda $12
+        and #$03
+        bne j99f6
+        inc $64
+        cpy #$02
+        bne j99f6
+        sta $64
+j99f6:
+        lda $60
+        cmp $A0
+        beq j99ff
+        iny
+        iny
+        iny
+j99ff:
+        lda $99DC,y
+        sta $81
+        rts
+j9a05:
+        lda #$03
+        ldy $18
+        bne j9a0c
+        asl a
+j9a0c:
+        sta $81
+        rts
+; $9A0F:
+        jsr $DC91
+        lda $60
+        sta $A0
+        ldy #$01
+        lda $71
+        bpl j9a1d
+        iny
+j9a1d:
+        sty $60
+        lda $C9
+        and #$09
+        beq j9a3c
+        ldy $62
+        bne j9a33
+        pha
+        lda #$03
+        sta $051C
+        jsr $992C
+        pla
+j9a33:
+        lsr a
+        lsr a
+        lsr a
+        tay
+        iny
+        cpy $60
+        beq j9a3f
+j9a3c:
+        jsr $DEB8
+j9a3f:
+        lda #$3C
+        sta $00
+        lda #$04
+        sta $02
+        jmp $DECE
+; $9A4A table (lda $9A49,y at $9A71; $9A49 byte is jmp operand):
+        .byte $04, $05, $04, $06, $07, $06
+; $9A50:
+        ldy $0401
+        beq j9a76
+        lda $0504
+        bne j9a6a
+        inc $0401
+        cpy #$03
+        bne j9a65
+        sta $0401
+        rts
+j9a65:
+        lda #$08
+        sta $0504
+j9a6a:
+        lda $18
+        bne j9a71
+        iny
+        iny
+        iny
+j9a71:
+        lda $9A49,y
+        sta $81
+j9a76:
+        rts
+; $9A77:
+        ldy #$01
+        sty $11
+        lda #$50
+        sta $91
+        jsr $EC02
+        ldx $10
+        rts
+.incbin "build/rom.nes", $15A95, $257B
 

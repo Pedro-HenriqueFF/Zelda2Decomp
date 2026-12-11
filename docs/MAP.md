@@ -241,6 +241,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank5 `$9695` routines | $9695 stubs + $969F builder + $9764/$9796 routines (HAND ASM, $9695-$97C3). Gate A PASS. |
 | bank5 `$97C4` D385 dispatch | $97C6 dispatch head + 8-word table + idx bodies (HAND ASM, $97C4-$98E6). Gate A PASS. |
 | bank5 `$98EB` D385 dispatch | $98EB index dispatch + 6-word table + bodies (HAND ASM, $98EB-$99DB). Gate A PASS. |
+| bank5 `$99DC` table/routines | $99DC table + $99E2/$9A0F/$9A50/$9A77 routines (HAND ASM, $99DC-$9A84). Gate A PASS. |
 | bank6 `$8000` opening | APU-init routine + $8017 tables + $810F helpers (HAND ASM, $8000-$8159). Gate A PASS. |
 | bank6 `$815A` sound | $815A-$821B sound entries/dispatcher (HAND ASM, $815A-$8269). Gate A PASS. |
 | bank6 `$826A` song load | $826A update + $8289 song select + $82EF header load (HAND ASM, $826A-$8346). Gate A PASS. |
