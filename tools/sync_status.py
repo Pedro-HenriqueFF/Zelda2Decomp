@@ -243,6 +243,18 @@ def main() -> int:
     t2 = re.sub(r"^5\. \*\*Asm replacement\*\*.*$", item5, t, count=1, flags=re.M)
     if t2 != t:
         t = t2
+    # Q7 burn-down prose numbers (tracked total + static line refs).
+    assets_lines = pathlib.Path("crates/z2-core/src/assets.rs").read_text().splitlines()
+    def static_line(name):
+        for i, l in enumerate(assets_lines):
+            if f"pub static {name}" in l:
+                return i + 1
+        return None
+    t = re.sub(r"[\d,]+ lines tracked", f"{a_lines:,} lines tracked", t, count=1)
+    for statik in ("GAMEPLAY_DIFFS", "GAMEPLAY_SCROLL"):
+        ln = static_line(statik)
+        if ln is not None:
+            t = re.sub(rf"({statik} l\.)\d+", rf"\g<1>{ln}", t, count=1)
     status.write_text(t)
     print(f"sync_status: hand={hand_total} code={totals['code']} data={totals['data']} "
           f"padding={totals['padding']} incbin={totals['incbin']}")

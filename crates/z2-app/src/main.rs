@@ -405,6 +405,12 @@ struct App {
     window: Option<Arc<Window>>,
     core: Option<Core>,
     keys: HashSet<KeyCode>,
+    /// Presentation-side fixed-step accumulator (60 Hz sim steps
+    /// per wall-clock second, capped per redraw). Chooses how many
+    /// deterministic core steps to run; the simulation itself has
+    /// no clock and stays golden-provable headless.
+    last_step: std::time::Instant,
+    carry: std::time::Duration,
 }
 
 impl ApplicationHandler for App {
@@ -472,7 +478,26 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 if let (Some(state), Some(core)) = (&mut self.state, &mut self.core) {
                     let input = joypad(&self.keys);
-                    let fb = core.step_frame(input).clone();
+                    let now = std::time::Instant::now();
+                    self.carry += now.duration_since(self.last_step);
+                    self.last_step = now;
+                    const STEP: std::time::Duration =
+                        std::time::Duration::from_micros(1_000_000 / 60);
+                    let mut steps = 0u32;
+                    while self.carry >= STEP && steps < 5 {
+                        self.carry -= STEP;
+                        steps += 1;
+                    }
+                    if steps == 5 {
+                        self.carry = std::time::Duration::ZERO;
+                    }
+                    if steps == 0 {
+                        steps = 1;
+                    }
+                    let mut fb = z2_core::Framebuffer::new(0);
+                    for _ in 0..steps {
+                        fb = core.step_frame(input).clone();
+                    }
                     state.render(&fb);
                 }
                 if let Some(window) = &self.window {
@@ -498,6 +523,8 @@ fn run() -> Result<(), EventLoopError> {
         window: None,
         core: Some(core),
         keys: HashSet::new(),
+        last_step: std::time::Instant::now(),
+        carry: std::time::Duration::ZERO,
     };
     event_loop.run_app(&mut app)
 }

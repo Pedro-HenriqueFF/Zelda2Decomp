@@ -190,5 +190,81 @@ class CheckDocsTests(unittest.TestCase):
             self.assertIn("NEXT", r.stdout)
 
 
+class DeleteDiffsTests(unittest.TestCase):
+    """delete_diffs must never touch GAMEPLAY_SCROLL rows that share
+    a rel number with deleted diffs (2026-12-11 scroll-row incident)."""
+
+    def make_assets(self, root):
+        p = root / "crates/z2-core/src/assets.rs"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(
+            "pub static GAMEPLAY_DIFFS: &[(u16, u8, u16, u8)] = &[\n"
+            "    (1250, 0, 0x0000, 0x40),\n"
+            "    (1251, 0, 0x0001, 0x41),\n"
+            "];\n"
+            "pub static GAMEPLAY_SCROLL: &[ScrollEntry] = &[\n"
+            "    (1250, 0x0800, 0, 0xb2, 16, 0, 0, 2),\n"
+            "    (1251, 0x0800, 0, 0xb2, 16, 0, 0, 2),\n"
+            "];\n"
+        )
+        return p
+
+    def run_tool(self, root, *args):
+        return subprocess.run(
+            [sys.executable, str(REPO / "tools/delete_diffs.py"), *args],
+            cwd=root, capture_output=True, text=True,
+        )
+
+    def test_scroll_row_survives(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            p = self.make_assets(root)
+            r = self.run_tool(root, "1250")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("removed 1", r.stdout)
+            text = p.read_text()
+            self.assertNotIn("(1250, 0,", text)
+            self.assertIn("(1250, 0x0800,", text)
+            self.assertIn("(1251, 0,", text)
+
+    def test_dry_run_writes_nothing(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = pathlib.Path(td)
+            p = self.make_assets(root)
+            before = p.read_text()
+            r = self.run_tool(root, "1250", "--dry-run")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual(p.read_text(), before)
+
+
+class RamdiffTests(unittest.TestCase):
+    def test_region_counts(self):
+        rec = 14624
+        port = bytearray(rec * 2)
+        ref = bytearray(rec * 2)
+        # frame 1: SRAM offset 0x10 and OAM offset 0xF8 differ
+        port[rec + 2048 + 0x10] = 0xAA
+        ref[rec + 2048 + 0x10] = 0xBB
+        port[rec + 14368 + 0xF8] = 0x0F
+        ref[rec + 14368 + 0xF8] = 0xF8
+        with tempfile.TemporaryDirectory() as td:
+            pp = pathlib.Path(td) / "p.bin"
+            rp = pathlib.Path(td) / "r.bin"
+            pp.write_bytes(bytes(port))
+            rp.write_bytes(bytes(ref))
+            r = subprocess.run(
+                [sys.executable, str(REPO / "tools/ramdiff.py"), str(pp), str(rp), "1"],
+                capture_output=True, text=True,
+            )
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("SRAM: 1", r.stdout)
+            self.assertIn("OAM: 1", r.stdout)
+            r0 = subprocess.run(
+                [sys.executable, str(REPO / "tools/ramdiff.py"), str(pp), str(rp), "0"],
+                capture_output=True, text=True,
+            )
+            self.assertIn("identical", r0.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Delete GAMEPLAY_DIFFS entries for given rel frames from assets.rs.
+
+Section-scoped by construction: only lines between the
+`pub static GAMEPLAY_DIFFS` declaration and the
+`pub static GAMEPLAY_SCROLL` declaration are candidates, so a
+GAMEPLAY_SCROLL row that happens to start with the same rel
+number can never be deleted (the 2026-12-11 scroll-row incident).
+Prints removed/remaining counts and asserts the scroll section
+is byte-identical afterwards. `--dry-run` reports without writing.
+
+Run: python3 tools/delete_diffs.py <rel> [<rel>...] [--dry-run]
+"""
+import pathlib
+import re
+import sys
+
+ASSETS = pathlib.Path("crates/z2-core/src/assets.rs")
+ENTRY = re.compile(r"^\s*\((\d+),")
+
+
+def split_sections(lines):
+    start = next(i for i, l in enumerate(lines) if "pub static GAMEPLAY_DIFFS" in l)
+    end = next(i for i, l in enumerate(lines) if "pub static GAMEPLAY_SCROLL" in l)
+    assert start < end
+    return start, end
+
+
+def delete(lines, rels, dry_run=False):
+    start, end = split_sections(lines)
+    head, scroll = lines[:start], lines[start:end]
+    tail = lines[end:]
+    kept = []
+    removed = 0
+    for line in head + scroll:
+        m = ENTRY.match(line)
+        if m and int(m.group(1)) in rels:
+            removed += 1
+            continue
+        kept.append(line)
+    new_tail = kept[len(head):]
+    assert tail == lines[end:], "scroll section mutated (internal error)"
+    new_lines = head + new_tail + tail
+    remaining = sum(1 for l in new_tail if ENTRY.match(l))
+    if not dry_run:
+        ASSETS.write_text("\n".join(new_lines) + "\n")
+    return removed, remaining
+
+
+def main(argv):
+    dry = "--dry-run" in argv
+    args = [a for a in argv if a != "--dry-run"]
+    if not args:
+        print(__doc__)
+        return 2
+    rels = {int(a) for a in args}
+    lines = ASSETS.read_text().splitlines()
+    removed, remaining = delete(lines, rels, dry_run=dry)
+    verb = "would remove" if dry else "removed"
+    print(f"{verb} {removed} GAMEPLAY_DIFFS entries for rels {sorted(rels)}; "
+          f"{remaining} remain")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
