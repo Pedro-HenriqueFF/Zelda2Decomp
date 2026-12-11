@@ -3727,5 +3727,92 @@ jad40:  lda $2A
         sta $29
 jad5a:  inc $0761
         rts
-.incbin "build/rom.nes", $16D6E, $12A2
+; --- Hand asm: bank5 $AD5E routines + $AD64 data ($AD5E-$AE14).
+; $AD5E entry (jmp $AD5E from $ADDD in-slice + bne $AD5E in prior slice);
+; $AD64-$AD7B data (read by lda $AD64,y copy loop at $ADA4);
+; $AD7C entry (jsr $AD7C from $AF19 beyond); $ADE0 entry (jsr $ADE0 from $A723).
+; Ends rts $AE14, next $AE15.
+; $AD5E:
+        lda #$00
+        sta $0761
+        rts
+; --- Hand asm: bank5 $AD64 data records ($AD64-$AD7B).
+; Records ; next $AD7C.
+        .byte $00, $00, $00, $00, $00, $00, $00, $CC, $00, $00, $00, $00, $00, $00, $00, $CC
+        .byte $00, $00, $00, $00, $00, $00, $00, $CC
+; $AD7C:
+        lda #$14
+        sta $02
+        lda #$B2
+        sta $03
+        ldy #$18
+        lda $2F
+        sta $0302
+        sta $031D
+        lda $30
+        sta $0303
+        eor #$20
+        sta $031E
+        sty $0304
+        sty $031F
+        lda #$FF
+        sta $0320,y
+        dey
+jada4:  lda ($02),y
+        sta $0305,y
+        lda $AD64,y
+        sta $0320,y
+        dey
+        bpl jada4
+        lda $30
+        clc
+        adc #$20
+        sta $30
+        bne jadc5
+        lda $2F
+        eor #$08
+        sta $2F
+        lda #$C0
+        sta $30
+jadc5:  inc $27
+        inc $27
+        lda $27
+        and #$04
+        beq jaddd
+        lda $36
+        eor #$02
+        sta $36
+        lda $27
+        and #$28
+        eor #$08
+        sta $27
+jaddd:  jmp $AD5E
+; $ADE0:
+        lda #$2A
+        sta $27
+        lda #$20
+        sta $29
+        lda #$28
+        sta $2B
+        lda #$2B
+        sta $2D
+        lda #$23
+        sta $2F
+        lda #$00
+        sta $28
+        sta $2A
+        sta $2C
+        sta $31
+        sta $32
+        sta $33
+        sta $0761
+        sta $0747
+        sta $FC
+        lda #$C0
+        sta $2E
+        sta $30
+        lda #$02
+        sta $36
+        rts
+.incbin "build/rom.nes", $16E25, $11EB
 
