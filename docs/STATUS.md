@@ -45,7 +45,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG6 | 3964 | 4661 | 7759 | 0 | complete |
 | PRG7 | 11911 | 3835 | 638 | 0 | complete |
 Overlap-debt regions marked `; DEBT:` in asm: 1
-assets.rs scaffolding: 49554 lines, 2 statics (GAMEPLAY 49542L/2)
+assets.rs scaffolding: 47874 lines, 2 statics (GAMEPLAY 47862L/2)
 <!-- END GENERATED COVERAGE -->
 
 
@@ -694,7 +694,8 @@ assets.rs scaffolding: 49554 lines, 2 statics (GAMEPLAY 49542L/2)
   parked: main $C89D pair1 ($81F3 dee7) writes $8C at $32 in
   port but hardware leaves placement $8D until later pairs;
   $84 tiles at buffer0 $A0+ from pairs/tail interaction —
-  dedicated Stager unit (164 diffs retained). $D5A7 loop landed
+  dedicated Stager unit; landed in 774b097 via tail buf_hi=3
+  mode (rel1253) + full tail/main-pairs at rel1254. $D5A7 loop landed
   2026-12-11 (scout block008): per-slot $91/$97 allocation
   ($0485 rotation, $B5-gated) + fresh $F27D $C9/$CD pre-dispatch
   interleaved in walk_chain; dc91 stores $0F + carry for the
@@ -805,7 +806,7 @@ assets.rs scaffolding: 49554 lines, 2 statics (GAMEPLAY 49542L/2)
    - Q4 [ASM] bank scouts (persistent sessions): DONE - all banks 0-7 hand-written (incbin 0, Gate A PASS); scout sessions repurposed as research / trace-search roles, single-writer integration retained
    - Q5 [DEBT] DONE except $9678 head (stays data, no coherent entry); $962E/$9D7B/$A830 all proven+marker-retired 2026-12-10
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
-   - Q7 [PORT] assets.rs scaffolding burn-down (49,554 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.47613 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
+   - Q7 [PORT] assets.rs scaffolding burn-down (47,874 lines tracked, 2 statics — GAMEPLAY only; GAMEPLAY_DIFFS l.13 + GAMEPLAY_SCROLL l.45933 dominate ~56K lines; TITLE/OAM, FS, FS_CREATED, NAME, SRAM groups all DONE 2026-12-11; remaining: GAMEPLAY windows expansion screen by screen as traces land)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447
    transition phase-lag root-cause, palette mode>=3 *verification trace*
    (variant ported in chunk1, inactive in current goldens), **APU state
