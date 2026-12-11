@@ -2574,5 +2574,87 @@ ib0fb:
         sta $B6,x
 ib114:
         rts
-.incbin "build/rom.nes", $13125, $EEB
+; --- Hand asm: bank4 $B115 overlap + init/update bodies ($B115-$B1BE).
+; $B115-$B11E overlap chunk (bpl $B10F + clc/$6B/clv pad bytes; entry mechanism unproven):
+        .byte $10, $F8, $18, $6B, $B8, $18, $6B, $B8, $18, $B8
+; $B11F:
+        jsr $B20D
+        jsr $B1DE
+        lda #$18
+        jsr $9C45
+        jsr $DC91
+        lda $050D
+        bne ib153
+        lda $0499
+        jsr $D385
+; $B138-$B13F $D385 table (4 words $B140/$B154/$B16A/$B1C8):
+        .byte $40, $B1, $54, $B1, $6A, $B1, $C8, $B1
+; $B140 ($D385 idx0 fallthrough):
+        lda $0504,x
+        bne ib153
+        lda $051B,x
+        and #$07
+        tay
+        lda $B117,y
+        sta $4E,x
+        inc $0499
+ib153:
+        rts
+; $B154 ($D385 idx1):
+        lda $2A,x
+        cmp #$80
+        bcc ib161
+        dec $2A,x
+        dec $2A,x
+        dec $2A,x
+        rts
+ib161:
+        lda #$A0
+        sta $0504,x
+        inc $0499
+        rts
+; $B16A ($D385 idx2):
+        lda $0504,x
+        .byte $F0, $50 ; beq $B1BF (next slice)
+        and #$01
+        bne ib180
+        inc $2A,x
+        lda $0504,x
+        and #$20
+        bne ib180
+        dec $2A,x
+        dec $2A,x
+ib180:
+        lda $0504,x
+        sbc #$30
+        cmp #$30
+        bcs ib1be
+        lda $0504,x
+        and #$30
+        bne ib1be
+        lda $12
+        lsr a
+        bcc ib1be
+        jsr $9BE5
+        bcs ib1be
+        lda #$04
+        sta $87,y
+        tya
+        tax
+        asl $77,x
+        asl $77,x
+        asl $0584,x
+        asl $0584,x
+        dec $30,x
+        dec $30,x
+        dec $30,x
+        ldy $66,x
+        lda $049A
+        clc
+        adc $B114,y
+        sta $54,x
+        ldx $10
+ib1be:
+        rts
+.incbin "build/rom.nes", $131CF, $E41
 
