@@ -4423,5 +4423,22 @@ iBef0:
         jmp $EF11
 iBef5:
         rts
-.incbin "build/rom.nes", $13F06, $10A
+; --- Hand asm: bank4 $BEF6-$BF5F final code + table ($BEF6-$BF5F).
+; $BEF6 jsr $974B/$98B9/$AD94. $BEFD-$BEFF .byte $FF lead-in (3B). $BF00 table:
+; 24x4-byte groups, byte0 always $0F (reader bank7 $CE4C lda $BF00,y loop).
+; $BEF6:
+        lda $ED
+        ora #$40
+        sta $ED
+        rts
+        .byte $FF, $FF, $FF ; $BEFD-$BEFF lead-in
+; --- Hand asm: bank4 $BF00 data records ($BF00-$BF5F).
+; Records ; next $BF60.
+        .byte $0F, $30, $12, $16, $0F, $00, $10, $30, $0F, $00, $16, $30, $0F, $3C, $1C, $0C
+        .byte $0F, $30, $12, $16, $0F, $0C, $1C, $3C, $0F, $0C, $16, $30, $0F, $26, $16, $06
+        .byte $0F, $30, $12, $16, $0F, $0F, $06, $26, $0F, $06, $16, $30, $0F, $34, $24, $04
+        .byte $0F, $30, $12, $16, $0F, $0F, $03, $23, $0F, $03, $16, $30, $0F, $37, $27, $07
+        .byte $0F, $30, $12, $16, $0F, $0F, $0A, $2A, $0F, $0A, $16, $30, $0F, $32, $22, $02
+        .byte $0F, $30, $12, $16, $0F, $0F, $05, $25, $0F, $05, $16, $30, $0F, $30, $10, $00
+.incbin "build/rom.nes", $13F70, $A0
 

@@ -248,6 +248,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$BB55` tick blocks | $BB55/$BB5F/$BB71 tick blocks (HAND ASM, $BB55-$BC10). Gate A PASS. |
 | bank4 `$BC11` tick blocks | $BC11-$BDCD tick blocks + overlap tables (HAND ASM, $BC11-$BDCD). Gate A PASS. |
 | bank4 `$BDCE` tick blocks | $BDCE-$BEF5 tick blocks + overlap zones (HAND ASM, $BDCE-$BEF5). Gate A PASS. |
+| bank4 `$BEF6` final code/table | $BEF6 routine + $BF00 table (HAND ASM, $BEF6-$BF5F). Gate A PASS. |
 | bank4 `$9AAA` data/routines | Triplet data + $9AD4/$D385 bodies (HAND ASM, $9AAA-$9B88). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
