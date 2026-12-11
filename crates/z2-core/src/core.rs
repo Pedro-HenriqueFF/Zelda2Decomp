@@ -1836,37 +1836,66 @@ impl Core {
                     1,
                 );
             }
+            1257 => {
+                // Stage-9 substep1 $D269/$D266 tail (block006 §1):
+                // NT clear hi=$20 ($F4 x960 + $00 x64 at $2000),
+                // then $FC/$FD/$0746 = 0.
+                for a in 0x2000..0x23C0u16 {
+                    self.m.vram_write(a, 0xF4);
+                }
+                for a in 0x23C0..0x2400u16 {
+                    self.m.vram_write(a, 0x00);
+                }
+                self.m.ram[0xFC] = 0;
+                self.m.ram[0xFD] = 0;
+                self.m.ram[0x746] = 0;
+            }
             852 => {
-                let _ = staging::build_screen_buffers_two_pass(
-                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
-                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
-                    0,
-                    &mut self.m.sram,
-                    &mut self.m.ram,
-                    64,
-                    false,
-                    8,
-                    64,
-                    false,
-                    8,
-                    2,
-                );
+                // Reload rel1255 is stage21 (no buffer work,
+                // block006 §4); first-load rel852 keeps its chunk.
+                if orig_rel != 1255 {
+                    let _ = staging::build_screen_buffers_two_pass(
+                        Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                        s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
+                        0,
+                        &mut self.m.sram,
+                        &mut self.m.ram,
+                        64,
+                        false,
+                        8,
+                        64,
+                        false,
+                        8,
+                        2,
+                    );
+                }
             }
             853 => {
-                let _ = staging::build_screen_buffers_two_pass(
-                    Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
-                    s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
-                    0,
-                    &mut self.m.sram,
-                    &mut self.m.ram,
-                    64,
-                    false,
-                    8,
-                    64,
-                    false,
-                    8,
-                    3,
-                );
+                if orig_rel == 1256 {
+                    // Stage-9 substep0 $D25E/$D261 (block006 §1):
+                    // NT clear hi=$24 via $D2BE.
+                    for a in 0x2400..0x27C0u16 {
+                        self.m.vram_write(a, 0xF4);
+                    }
+                    for a in 0x27C0..0x2800u16 {
+                        self.m.vram_write(a, 0x00);
+                    }
+                } else {
+                    let _ = staging::build_screen_buffers_two_pass(
+                        Some(s39_extra.as_deref().unwrap_or(&staging::SCREEN39_EXTRA)),
+                        s39_main.as_deref().unwrap_or(&staging::SCREEN39_MAIN),
+                        0,
+                        &mut self.m.sram,
+                        &mut self.m.ram,
+                        64,
+                        false,
+                        8,
+                        64,
+                        false,
+                        8,
+                        3,
+                    );
+                }
             }
             856 => {
                 // Palette (first-half rotated by caller X=64).
