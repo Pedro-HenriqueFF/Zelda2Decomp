@@ -4986,5 +4986,163 @@ jb906:
         adc #$DA
         dey
         rts
-.incbin "build/rom.nes", $17921, $6EF
+; --- Hand asm: bank5 $B911 routines + $B958 data ($B911-$BA17).
+; $B911:
+        jsr $BA6C
+jb914:
+        lda ($00),y
+        sta $0777,y
+        dey
+        bpl jb914
+        iny
+jb91d:
+        lda ($02),y
+        sta ($04),y
+        jsr $BAB8
+        lda $06
+        cmp #$F5
+        bne jb91d
+        lda $07
+        cmp #$BB
+        bne jb91d
+        rts
+; $B931 (entry unproven: no jsr/jmp xref):
+        jsr $BA6C
+        ldy #$00
+        lda #$5A
+        sta ($0C),y
+        ldy #$31
+jb93c:
+        lda ($00),y
+        sta ($08),y
+        dey
+        bpl jb93c
+        iny
+jb944:
+        lda ($02),y
+        sta ($0A),y
+        jsr $BAB8
+        lda $06
+        cmp #$F5
+        bne jb944
+        lda $07
+        cmp #$BB
+        bne jb944
+        rts
+; $B958 data:
+        .byte $9A, $74, $7A, $75, $5A, $76, $15, $BB
+; $B960:
+        ldx #$02
+jb962:
+        txa
+        jsr $BA6F
+        ldy #$00
+        lda ($0C),y
+        cmp #$A5
+        beq jb9a3
+        cmp #$5A
+        beq jb99d
+        cmp #$69
+        beq jb9a7
+        ldy #$31
+jb978:
+        lda $BAE3,y
+        sta ($00),y
+        dey
+        bpl jb978
+        iny
+jb981:
+        lda ($06),y
+        sta ($02),y
+        inc $06
+        bne jb98b
+        inc $07
+jb98b:
+        inc $02
+        bne jb991
+        inc $03
+jb991:
+        lda $06
+        cmp #$F5
+        bne jb981
+        lda $07
+        cmp #$BB
+        bne jb981
+jb99d:
+        ldy #$00
+        lda #$A5
+        sta ($0C),y
+jb9a3:
+        dex
+        bpl jb962
+        rts
+; $B9A7:
+jb9a7:
+        ldy #$31
+jb9a9:
+        lda ($08),y
+        sta ($00),y
+        dey
+        bpl jb9a9
+        iny
+jb9b1:
+        lda ($0A),y
+        sta ($02),y
+        txa
+        pha
+        jsr $BAB8
+        pla
+        tax
+        lda $06
+        cmp #$F5
+        bne jb9b1
+        lda $07
+        cmp #$BB
+        beq jb99d
+        bne jb9b1
+        jsr $BA6C
+        ldy #$00
+        lda #$5A
+        sta ($0C),y
+        ldy #$31
+jb9d5:
+        lda $0777,y
+        sta ($08),y
+        dey
+        bpl jb9d5
+        iny
+jb9de:
+        lda ($04),y
+        sta ($0A),y
+        jsr $BAB8
+        lda $06
+        cmp #$F5
+        bne jb9de
+        lda $07
+        cmp #$BB
+        bne jb9de
+        lda #$69
+        sta ($0C),y
+        jsr $BA6C
+jb9f8:
+        lda ($08),y
+        sta ($00),y
+        dey
+        bpl jb9f8
+        iny
+jba00:
+        lda ($0A),y
+        sta ($02),y
+        jsr $BAB8
+        lda $06
+        cmp #$F5
+        bne jba00
+        lda $07
+        cmp #$BB
+        bne jba00
+jba13:
+        lda #$A5
+        sta ($0C),y
+        rts
+.incbin "build/rom.nes", $17A28, $5E8
 
