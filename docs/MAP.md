@@ -176,6 +176,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank3 `$9C56` routines | $9C5C/$9C6D/$9C8C column-fill routines (HAND ASM, $9C56-$9CA0). Gate A PASS. |
 | bank3 `$9CA1` routine + blob + FF | $9CA1 routine, $9CC2 record blob, $FF run to $9FFF (HAND ASM, $9CA1-$9FFF). Gate A PASS. |
 | bank3 `$A000` stream blob | Record-stream data run to $A3A3 (HAND ASM, $A000-$A3A3). Gate A PASS. |
+| bank3 `$A3A4` records | 14 $FF-terminated stream records (HAND ASM, $A3A4-$A552). Gate A PASS. |
 | bank4 `$8000` opening | Data + $80EE/$812F $D385 dispatchers + $816A routine (HAND ASM, $8000-$817A). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank6 `$8000` opening | APU-init routine + $8017 tables + $810F helpers (HAND ASM, $8000-$8159). Gate A PASS. |
