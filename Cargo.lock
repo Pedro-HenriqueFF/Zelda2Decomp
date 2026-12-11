@@ -2604,6 +2604,8 @@ dependencies = [
  "pollster",
  "wgpu",
  "winit",
+ "z2-core",
+ "z2-nes",
 ]
 
 [[package]]

@@ -494,6 +494,12 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
 
 ## Limitations / unverified (do not build claims on these)
 
+- **z2-app GUI unverified:** Phase 6 wiring (ROM load + SHA256 assert,
+  Core step per redraw, keyboard→joypad, wgpu blit) compiles and its
+  error paths run headless, but no manual smoke has been done (no
+  display in dev env). Visual correctness is not a gate; headless
+  goldens remain the proof.
+
 - **Split-line fetch timing:** rendering is scanline-snapshot based. On the sprite-0
   split line (title: line 143, `$2006` writes at dots 275/287) hardware fetches straddle
   the scroll change; ours differs on that one line (190px/frame vs FCEUX). All other

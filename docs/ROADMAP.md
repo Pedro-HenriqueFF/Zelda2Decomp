@@ -147,13 +147,18 @@ in Limitations.
 
 ## Phase 6 — playable app (`z2-app`)
 
-Audit item: app is a Phase-0 clear-colour shell; simulation not wired.
+Audit item: app was a Phase-0 clear-colour shell. Steps 1-3 wired
+2026-12-11 (manual smoke still pending — no display in the dev env;
+compile/clippy/headless error-path verified only).
 
 1. Load ROM (path arg/env, SHA256 assert via z2-nes `Rom`), construct
    `z2_core::Core`, fixed-timestep step loop (no wall-clock in sim).
+   — done (one `step_frame` per redraw).
 2. Keyboard → joypad byte (once-per-frame sampling as the original).
+   — done (arrows/WASD, X=A, Z=B, Enter=Start, Shift=Select, Esc quit).
 3. Blit `Framebuffer` 1:1 (wgpu texture upload); sprite/BG rendering is
    already in `z2-core` (`render.rs`), presentation only here.
+   — done (RGBA texture upload, NES palette table, fullscreen triangle).
 4. Optional later: audio sink fed from the Phase-5 APU model, pause/
    reset UI. Never a gate; headless goldens remain the proof.
 
