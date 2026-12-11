@@ -128,6 +128,8 @@ pub struct Core {
     press3_frame: u64,
     diff_cursor: usize,
     stage3_upload: Option<Stage3Upload>,
+    tail_credit: i64,
+    walk_cost_prev: i64,
     a_taps: u8,
     pending_tap: u8,
     applied_taps: u8,
@@ -167,6 +169,8 @@ impl Core {
             press3_frame: 0,
             diff_cursor: 0,
             stage3_upload: None,
+            tail_credit: 600,
+            walk_cost_prev: 0,
             a_taps: 0,
             pending_tap: 0,
             applied_taps: 0,
@@ -512,6 +516,10 @@ impl Core {
         if !run {
             return;
         }
+        // $C2CA head zeroes $0727/$0729 every NMI tail run
+        // (walk_chain re-increments them when $0736==$0B).
+        self.m.ram[0x727] = 0;
+        self.m.ram[0x729] = 0;
         self.m.ram[0x500] = self.m.ram[0x500].wrapping_sub(1);
         let top: usize = if self.m.ram[0x500] & 0x80 != 0 {
             self.m.ram[0x500] = 0x14;
@@ -1364,8 +1372,20 @@ impl Core {
                     (1773, 1779),
                 ];
                 if !TAIL40.iter().any(|&(a, b)| (a..=b).contains(&rel)) {
-                    self.nmi_tail_counters();
+                    // Cycle-credit NMI tail: main-loop overrun
+                    // slips the tail to a later frame (frozen
+                    // singles); credit caps at one tail cost so
+                    // steady frames never double-run.
+                    self.tail_credit += 26780 - self.walk_cost_prev;
+                    if self.tail_credit > 600 {
+                        self.tail_credit = 600;
+                    }
+                    if self.tail_credit >= 600 {
+                        self.nmi_tail_counters();
+                        self.tail_credit -= 600;
+                    }
                 }
+                self.walk_cost_prev = 0;
                 self.render_gameplay(rel, false);
                 self.gameplay_load_builders(rel);
                 if (166..=507).contains(&rel) || (890..=988).contains(&rel) {
@@ -1752,8 +1772,9 @@ impl Core {
             1598 => self.stage3_tail_frame(15500),
             531..=843 => {
                 // Stage-5 $8558 head ($8726 OAM init template;
-                // watch evidence f991 bank0 $873B/$878E).
+                // watch evidence f991 bank0 $873B/$878E) + $0729 inc.
                 staging::oam_init_8726(&mut self.m.ram);
+                self.m.ram[0x729] = self.m.ram[0x729].wrapping_add(1);
             }
             1578 => {
                 // Cycle-3 stage-1 $CCAF seed.
@@ -1766,6 +1787,7 @@ impl Core {
                 // $70!=0 never matches in-window -> falls to $8601).
                 // Frozen-frame slips (17-18f vs 16f base) unmodelled.
                 staging::oam_init_8726(&mut self.m.ram);
+                self.m.ram[0x729] = self.m.ram[0x729].wrapping_add(1);
                 if self.m.ram[0x7D] != 0 {
                     let _ = staging::tail_86af(&mut self.m.ram, &self.m.sram);
                 } else {
@@ -2384,6 +2406,7 @@ impl Core {
     /// generic input-direction setter pending with object engine).
     fn walk_chain(&mut self, input: Input, rel: u64) {
         use crate::staging;
+        let mut cost: i64 = 0;
         // Render uses previous frame-end scroll state (asset lag).
         if rel == 166 || rel == 890 || rel == 1293 || rel == 1817 {
             // place_link $EC02 (bank7:441-455 presets $29=$50,
@@ -2444,6 +2467,16 @@ impl Core {
             self.m.ram[0x485] = 0;
             self.m.ram[0xB5] = 0;
         }
+        if matches!(rel, 166 | 890 | 1293 | 1817) {
+            cost += 800;
+        }
+        // $D477 head: walk counters inc when $0736==$0B (zeroed
+        // each NMI tail by $C2CA; end-of-frame value 1 in walk).
+        if self.m.ram[0x736] == 0x0B && !matches!(rel, 166 | 507 | 890 | 988) {
+            self.m.ram[0x727] = self.m.ram[0x727].wrapping_add(1);
+            self.m.ram[0x729] = self.m.ram[0x729].wrapping_add(1);
+            cost += 30;
+        }
         // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
         // placement $CC=112): walk_scroll early-outs all walk long.
         // First screen39 walk only: $D1 2->0 at entry (traced f1351)
@@ -2487,9 +2520,11 @@ impl Core {
         // f701 frac accumulator uses vel=2 on the ramp frame).
         if rel != 890 && rel != 891 && rel != 1293 && rel != 1817 {
             staging::link_velocity_step(&mut self.m.ram);
+            cost += 250;
         }
         self.link_moving = self.m.ram[0x70] != 0;
         if self.m.ram[0x752] == 0 {
+            cost += 120;
             let d = staging::integrate_x(&mut self.m.ram, 0);
             self.m.ram[0x14] = d;
         }
@@ -2510,8 +2545,10 @@ impl Core {
         self.prev2_a = self.prev_a;
         let ground_contact = i32::from(self.m.ram[0x29]) >= self.y_q;
         staging::link_y_update(&mut self.m.ram, ground_contact, self.prev_a);
+        cost += 300;
         // Walk scroll consumes this frame's integrate delta $14
         // (traced: scroll advances on the same frame $4D/$14 do).
+        cost += if self.m.ram[0xD1] == 0 { 60 } else { 500 };
         staging::walk_scroll_step(&mut self.m.ram, &self.m.sram);
         // $99E6 walk column step (block011): mode1 drain, one
         // $9A04 dispatch, mode2 attr+stream upload when armed.
@@ -2525,7 +2562,19 @@ impl Core {
             self.m.ram[0x362] = 0;
             self.m.ram[0x363] = 0xFF;
         }
-        let _ = staging::walk_column_step(&mut self.m.ram, &self.m.sram, &self.prg[16384..32768]);
+        let stepped =
+            staging::walk_column_step(&mut self.m.ram, &self.m.sram, &self.prg[16384..32768])
+                .unwrap_or(false);
+        cost += if !stepped {
+            40
+        } else {
+            match self.m.ram[0x740] {
+                0 => 60,
+                1 | 5 => 250,
+                4 | 8 => 350,
+                _ => 1600,
+            }
+        };
         // $FD82 attr upload runs on the attr-arm frame itself
         // (probe rel302: $0471 cleared + NT updated same frame;
         // deferring to the next frame head lags NT by one frame).
@@ -2573,11 +2622,13 @@ impl Core {
         }
         // $D3CC score consumption (stage-11 head) before $D477.
         staging::score_consume_d3cc(&mut self.m.ram);
+        cost += 80;
         // $D5A7 side-view loop (bank7:2682ff): gated on $B5;
         // $0485++ once, then per slot descending: reset-if->=6,
         // $91/$97 allocation, $F27D fresh $C9/$CD, then dispatch.
         // $D56D second-object dispatch stubbed (unverified).
         if self.m.ram[0xB5] != 0 {
+            cost += 100;
             self.m.ram[0x0485] = self.m.ram[0x0485].wrapping_add(1);
             for slot in (0..=5u8).rev() {
                 let x = usize::from(slot);
@@ -2588,9 +2639,22 @@ impl Core {
                 self.m.ram[0x91 + x] = staging::TD58F[y];
                 self.m.ram[0x97 + x] = staging::TD59B[y];
                 staging::f27d_offscreen(&mut self.m.ram, slot);
+                cost += 200;
                 if self.m.ram[0xB6 + x] == 0 {
+                    cost += 500;
                     let _ = staging::enemy_spawn_check(&mut self.m.ram, &mut self.m.sram, slot);
                 } else {
+                    cost += match self.m.ram[0xB6 + x] {
+                        1 => 800,
+                        _ => 900,
+                    };
+                    cost += match self.m.ram[0xA1 + x] {
+                        0 => 300,
+                        13 => 700,
+                        33 => 100,
+                        34 => 700,
+                        _ => 400,
+                    };
                     staging::enemy_update_dispatch(&mut self.m.ram, &mut self.m.sram, slot);
                 }
             }
@@ -2598,17 +2662,21 @@ impl Core {
         // $80E5 shadow init (spawn screen; $D477 position after
         // the $D5A7 loop).
         staging::oam_init_80e5(&mut self.m.ram);
+        cost += 200;
         // $D477 tail: $0497 dec -> $80=6, then $EBF0 Link sprite
         // builder (gated by $0518/$12 like hardware).
         if self.m.ram[0x497] != 0 {
             self.m.ram[0x497] -= 1;
             self.m.ram[0x80] = 6;
+            cost += 20;
         }
         if !matches!(rel, 166 | 890 | 1293 | 1817)
             && (self.m.ram[0x518] == 0 || self.m.ram[0x518] >= 3 || self.m.ram[0x12] & 1 == 0)
         {
             staging::link_sprite_ebf0(&mut self.m.ram, &self.prg[7 * 16384..8 * 16384]);
+            cost += 1400;
         }
+        self.walk_cost_prev = cost;
         // Render next frame uses this frame-end scroll state.
         self.render_next_scroll16 =
             (u16::from(self.m.ram[0x72A]) << 8) | u16::from(self.m.ram[0x72C]);
