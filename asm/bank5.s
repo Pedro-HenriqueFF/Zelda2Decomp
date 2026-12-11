@@ -1070,5 +1070,31 @@ j9254:
 ; $9255:
         inc $0736
         rts
-.incbin "build/rom.nes", $15269, $2DA7
+; --- Hand asm: bank5 $9259 stream records ($9259-$93AD).
+; Records ; next $93AE.
+        .byte $7D, $92, $93, $92, $A1, $92, $B7, $92, $C5, $92, $D1, $92, $E6, $92, $F2, $92
+        .byte $07, $93, $19, $93, $25, $93, $37, $93, $25, $93, $7E, $93, $25, $93, $96, $93
+        .byte $4F, $93, $64, $93, $22, $47, $12, $DE, $F1, $DE, $DC, $EE, $ED, $E2, $EF, $DE
+        .byte $F4, $E9, $EB, $E8, $DD, $EE, $DC, $DE, $EB, $FF, $22, $8B, $0A, $E1, $CF, $F2
+        .byte $DA, $E6, $DA, $EE, $DC, $E1, $E2, $FF, $22, $47, $12, $E9, $EB, $E8, $DD, $EE
+        .byte $DC, $DE, $EB, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $FF, $22, $8B
+        .byte $0A, $E6, $E2, $F2, $DA, $E1, $E8, $E7, $F4, $F4, $F4, $FF, $22, $47, $08, $DD
+        .byte $E2, $EB, $DE, $DC, $ED, $E8, $EB, $FF, $22, $8B, $07, $EC, $EE, $E0, $E2, $F2
+        .byte $DA, $E7, $22, $CB, $07, $F2, $DA, $E6, $DA, $E1, $DE, $E7, $FF, $22, $47, $08
+        .byte $DD, $DE, $EC, $E2, $E0, $E7, $DE, $EB, $FF, $22, $8B, $07, $E2, $EC, $EC, $E1
+        .byte $E2, $E7, $F4, $22, $CB, $07, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $FF, $22, $47
+        .byte $0E, $EC, $E8, $EE, $E7, $DD, $F4, $DC, $E8, $E6, $E9, $E8, $EC, $DE, $EB, $FF
+        .byte $22, $8B, $08, $ED, $EC, $EE, $E4, $DA, $EC, $DA, $E7, $FF, $22, $47, $0E, $E9
+        .byte $EB, $E8, $E0, $EB, $DA, $E6, $DE, $EB, $F4, $F4, $F4, $F4, $F4, $FF, $22, $8B
+        .byte $09, $E6, $E8, $EB, $E2, $E4, $DA, $F3, $EE, $F4, $22, $CB, $08, $E6, $DA, $EB
+        .byte $EE, $E6, $DA, $EB, $EE, $FF, $22, $47, $11, $ED, $E1, $DA, $E7, $E4, $EC, $F4
+        .byte $DA, $F4, $E6, $E2, $E5, $E5, $E2, $E8, $E7, $CF, $FF, $22, $8B, $0A, $E9, $EE
+        .byte $EC, $E1, $F4, $EC, $ED, $DA, $EB, $ED, $22, $CB, $09, $ED, $E8, $F4, $EB, $DE
+        .byte $E9, $E5, $DA, $F2, $FF, $22, $8B, $09, $EC, $E1, $E2, $E0, $DE, $DC, $E1, $DA
+        .byte $E7, $22, $CB, $08, $E7, $E2, $EC, $E1, $E2, $F2, $DA, $E7, $FF, $22, $8B, $09
+        .byte $E7, $DA, $E4, $DA, $F3, $E8, $E8, $F4, $F4, $22, $CB, $08, $F4, $F4, $F4, $F4
+        .byte $F4, $F4, $F4, $F4, $FF
+; --- Hand asm: bank5 $93AE FF padding ($93AE-$93FF).
+        .res $52, $FF
+.incbin "build/rom.nes", $15410, $2C00
 
