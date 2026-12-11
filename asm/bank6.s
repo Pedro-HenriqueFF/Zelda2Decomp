@@ -1201,5 +1201,140 @@ k953c:
         sta $4004
 k954b:
         rts
-.incbin "build/rom.nes", $1955C, $2AB4
+; --- Hand asm: bank6 $954C tick block + $95B2 dispatcher ($954C-$9639).
+; $954C entry (byte-encoded bcs $9525 in prior slice); $95A7 jsr $901C; $959D jsr
+; $9584 (mid-entry of $9597). bne k953c below uses label from prior slice.
+; $954C:
+        lda #$03
+        sty $07FE
+        sta $07F7
+        inc $07F6
+        lda $07F6
+        lsr a
+        bcs k9561
+        lda #$04
+        bne k9563
+k9561:
+        lda #$10
+k9563:
+        ldx #$1C
+        ldy #$83
+        jsr $9064
+        bne k953c
+k956c:
+        lda #$06
+        ldx #$18
+        sty $07FD
+        sta $07F5
+        stx $4008
+        lda #$0A
+        jsr $906B
+        ldx #$0C
+        lda #$1A
+        ldy #$08
+        jsr $959D
+k9587:
+        dec $07F5
+        bne k9596
+        lda #$00
+        sta $07FD
+        lda #$10
+        sta $400C
+k9596:
+        rts
+k9597:
+        lda #$1D
+        ldx #$0F
+        ldy #$28
+; $959D:
+        sty $400F
+        stx $400E
+        sta $400C
+        rts
+; $95A7:
+        lda $07E0
+        beq k95b2
+        lda #$00
+        sta $07FD
+        rts
+k95b2:
+        ldy $ED
+        lda $07FD
+        lsr $ED
+        lsr a
+        lsr $ED
+        bcs k956c
+        lsr a
+        bcs k9587
+        lsr $ED
+        bcs k95e6
+        lsr a
+        bcs k95ee
+        lsr $ED
+        lsr a
+        lsr $ED
+        bcs k95e6
+        lsr a
+        bcs k95ee
+        lsr $ED
+        bcs k9604
+        lsr a
+        bcs k960c
+        lsr $ED
+        bcs k9597
+        lsr a
+        lsr a
+        bcs k960c
+        lsr $ED
+        bcs k9604
+        rts
+k95e6:
+        lda #$10
+        sta $07F5
+        sty $07FD
+k95ee:
+        lda $07F5
+        lsr a
+        tay
+        lda $07FD
+        and #$10
+        bne k95ff
+        lda $912C,y
+        bne k9612
+k95ff:
+        lda $9123,y
+        bne k9612
+k9604:
+        sty $07FD
+        lda #$0F
+        sta $07F5
+k960c:
+        ldy $07F5
+        lda $90E8,y
+k9612:
+        tax
+        lda $07FD
+        and #$20
+        beq k9622
+        txa
+        and #$0F
+        sec
+        sbc #$02
+        bne k9625
+k9622:
+        txa
+        and #$0F
+k9625:
+        sta $400E
+        txa
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        ora #$10
+        sta $400C
+        lda #$08
+        sta $400F
+        jmp $9587
+.incbin "build/rom.nes", $1964A, $29C6
 
