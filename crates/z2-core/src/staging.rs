@@ -2544,11 +2544,12 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
         if (y as u8) >= count {
             return None;
         }
-        let b = tbl(sram, y + 1);
-        if (b >> 6) & 3 == buf {
+        // $D625 scan: pairs of (entry, type); entry byte checked for
+        // buf bits [7:6]==$0732 and low nibble==$0734; stride 2.
+        let entry = tbl(sram, y);
+        if (entry >> 6) & 3 == buf {
             let e = y;
-            if tbl(sram, e) & 0x0F == col {
-                let entry = tbl(sram, e);
+            if entry & 0x0F == col {
                 if entry & 0x80 != 0 {
                     return None;
                 }
@@ -2592,7 +2593,7 @@ pub fn enemy_spawn_check(ram: &mut [u8], sram: &mut [u8], slot: u8) -> Option<u8
             }
             y = e + 2;
         } else {
-            y += 1;
+            y += 2;
         }
     }
 }

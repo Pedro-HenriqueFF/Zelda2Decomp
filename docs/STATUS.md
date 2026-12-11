@@ -574,6 +574,15 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   walk_chain/render windows to rel1291-1530 alone diverges at frame 1752
   (second-walk entry) — reload builders/scroll-init/enemy-RAM reset for the
   rel989+ death→reload cycle must be wired first (mirrors rel846 load).
+  Spawn-activation root cause then found+fixed (2026-12-11): port never
+  set `$D4-$D7` ($C4CB pointers) so spawn-check scanned $0000, and its
+  scan checked buf bits in the type byte with stride 1 (asm $D625: entry
+  byte, stride 2). With both fixed, enemies activate — but slot
+  assignment differs (port slot0 only vs ref slots2-5 by f1752; $0734 col
+  progression during stage9/strip builds), so second-walk extension still
+  diverges by f1904 (scroll $FD/$72C drift +2 after enemy contact at
+  f1901: ref $70 knockback 18→0D + $29 bounce, port no contact). Slot
+  assignment/order parity is the remaining blocker.
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing

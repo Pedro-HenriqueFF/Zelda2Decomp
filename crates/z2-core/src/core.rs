@@ -1311,9 +1311,8 @@ impl Core {
             let off = usize::from(ptr.wrapping_sub(0x8000));
             bank1.get(off..off + 80).map(<[u8]>::to_vec)
         };
-        let spawn_main = staging::select_screen_records(bank7, bank1, 0, 0, 0)
-            .ok()
-            .and_then(|s| window(s.main_ptr));
+        let spawn_sel = staging::select_screen_records(bank7, bank1, 0, 0, 0).ok();
+        let spawn_main = spawn_sel.as_ref().and_then(|s| window(s.main_ptr));
         let s39 = staging::select_screen_records(bank7, bank1, 0, 0, 39).ok();
         let s39_main = s39.and_then(|s| window(s.main_ptr));
         let s39_extra = s39.and_then(|s| s.extra_ptr.and_then(window));
@@ -1379,6 +1378,15 @@ impl Core {
                 // build_load_state) for $0770-$0785; $C5F9 tail values
                 // $071B/$0720/$0740/$0722 + $697B-derived $0732-$0735
                 // (traced spawn values; $C690 generic computation pending).
+                // $C4CB pointer setup: $D4/$D5 = main record ptr,
+                // $D6/$D7 = spawn-table ptr (was never wired — enemy
+                // spawn-check scanned $0000; golden passed via diffs).
+                if let Some(sel) = &spawn_sel {
+                    self.m.ram[0xD4] = sel.main_ptr as u8;
+                    self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
+                    self.m.ram[0xD6] = sel.data_ptr as u8;
+                    self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
+                }
                 let slot = self.fs_slot;
                 let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
                 // $C690 scroll params (x=4) computed with pre-setup
@@ -1463,6 +1471,12 @@ impl Core {
             }
             846 => {
                 // Screen39 load init (mirrors spawn rel124).
+                if let Some(sel) = &s39 {
+                    self.m.ram[0xD4] = sel.main_ptr as u8;
+                    self.m.ram[0xD5] = (sel.main_ptr >> 8) as u8;
+                    self.m.ram[0xD6] = sel.data_ptr as u8;
+                    self.m.ram[0xD7] = (sel.data_ptr >> 8) as u8;
+                }
                 let slot = self.fs_slot;
                 let _ = staging::build_load_state(&mut self.m.ram, &self.m.sram, slot);
                 self.m.ram[0x72A] = 1;
