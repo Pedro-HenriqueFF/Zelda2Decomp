@@ -217,6 +217,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$98AA` init bodies | $98AA/$98B9/$98F8 bodies + $996A sprite routine (HAND ASM, $98AA-$99D0). Gate A PASS. |
 | bank4 `$99D1` update bodies | $99D1 main body + $9A28/$9A46/$9A73/$9A8B routines (HAND ASM, $99D1-$9AA9). Gate A PASS. |
 | bank4 `$9B89` writer/routine | $9B89 data + $9B95 writer + $9BDD routine (HAND ASM, $9B89-$9C3E). Gate A PASS. |
+| bank4 `$9C3F` routines/overlap | $9C3F/$9C45 routines + $9C7D overlap + $9CE3 group (HAND ASM, $9C3F-$9DED). Gate A PASS. |
 | bank4 `$9AAA` data/routines | Triplet data + $9AD4/$D385 bodies (HAND ASM, $9AAA-$9B88). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |

@@ -1284,5 +1284,241 @@ i9c21:
         sta $87,y
 i9c3e:
         rts
-.incbin "build/rom.nes", $11C4F, $23C1
+; --- Hand asm: bank4 $9C3F routines + $9C7D overlap ($9C3F-$9DED).
+; $9C3F (entry via prior slice byte-encoded branches):
+        lda #$00
+        sta $87,y
+        rts
+; $9C45:
+        sta $00
+        ldy #$00
+        lda $C2,x
+        clc
+i9c4c:
+        sbc $00
+        iny
+        bcs i9c4c
+        ldx #$1C
+        lda #$70
+        sta $00
+i9c57:
+        lda #$70
+        dey
+        bmi i9c5e
+        lda #$6E
+i9c5e:
+        sta $02C1,x
+        lda #$01
+        sta $02C2,x
+        lda #$10
+        sta $02C3,x
+        lda $00
+        sta $02C0,x
+        adc #$F8
+        sta $00
+        dex
+        dex
+        dex
+        dex
+        bpl i9c57
+        ldx $10
+        rts
+; $9C7D-$9C86 data (lda $9C80,y / lda $9C82,x tables overlap):
+        .byte $01, $03, $03, $08, $F8, $0A, $00, $1C, $1C, $60
+; $9C87:
+        bvc i9cc1
+        sec
+        cpy #$A0
+        jsr $EF11
+        lda $A1,x
+        cmp #$18
+        bcs i9c97
+        lda #$1A
+i9c97:
+        sta $DF
+        lda $81,x
+        beq i9ce3
+        and #$01
+        bne i9cc6
+        lda $DF
+        cmp #$1A
+        bne i9cc3
+        jsr $DBCE
+        bcs i9cc3
+        lda #$05
+        sta $87,y
+        lda $81,x
+        lsr a
+        and #$01
+        tax
+        lda $9C82,x
+        ldx $10
+        adc $2A,x
+        sta $30,y
+i9cc1:
+        bne i9cdf
+i9cc3:
+        jsr $E563
+i9cc6:
+        lda $0504,x
+        bne i9cdc
+        inc $81,x
+        lda $81,x
+        cmp #$03
+        beq i9cdf
+        cmp #$05
+        bcs i9cdf
+        lda #$10
+        sta $0504,x
+i9cdc:
+        jmp $9CE3
+i9cdf:
+        lda #$00
+        sta $81,x
+i9ce3:
+        jsr $E617
+        jsr $EA32
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $1A,x
+        cmp #$02
+        bcc i9cfa
+        jmp $DD3D
+i9cfa:
+        lda $C9
+        and #$FC
+        beq i9d0c
+        lda $A8,x
+        and #$0F
+        sta $A8,x
+        jsr $DE6C
+        jmp $9D15
+i9d0c:
+        jsr $E48B
+        jsr $E677
+        jsr $E4D9
+        jsr $D6C1
+        jsr $DEBE
+        lda $A8,x
+        and #$04
+        beq i9d24
+        jsr $DAC1
+i9d24:
+        jsr $9E17
+        lda $040E,x
+        cmp #$02
+        bne i9d38
+        lda $051B,x
+        and #$03
+        ora #$04
+        sta $0401,x
+i9d38:
+        lda $A1,x
+        cmp #$18
+        bcc i9d44
+        lda $C9
+        and #$0C
+        bne i9d4f
+i9d44:
+        lda $2A,x
+        sec
+        sbc $29
+        bcc i9d4f
+        cmp #$2A
+        bcc i9d52
+i9d4f:
+        jmp $9DEE
+i9d52:
+        lda $F5
+        and #$40
+        beq i9d67
+        ldy $DF
+        lda $051B,x
+        and $9C65,y
+        beq i9d67
+        lda $17
+        sta $0444,x
+i9d67:
+        lda $29
+        cmp $2A,x
+        beq i9d7b
+        ldy #$01
+        clc
+        adc #$0A
+        cmp $2A,x
+        bcc i9d77
+        dey
+i9d77:
+        tya
+        sta $0444,x
+i9d7b:
+        jsr $DC91
+        lda $9C80,y
+        asl a
+        sta $71,x
+        ldy $DF
+        lda $0F
+        adc $9C6C,y
+        cmp $9C70,y
+        bcc i9d91
+        rts
+i9d91:
+        ldy $70
+        bne i9d9f
+        ldy #$08
+        lda $12
+        and #$40
+        bne i9d9f
+        ldy #$F8
+i9d9f:
+        sty $71,x
+        tya
+        ldy $DF
+        cpy #$1A
+        beq i9dad
+        ldy $0479
+        bne i9db0
+i9dad:
+        asl a
+        ror $71,x
+i9db0:
+        lda $81,x
+        bne i9ded
+        lda $0401,x
+        beq i9dbf
+        dec $0401,x
+        jmp $9DD2
+i9dbf:
+        lda #$3F
+        inc $AF,x
+        and $AF,x
+        bne i9ded
+        lda $051B,x
+        and #$0F
+        bne i9dd2
+        lda #$E0
+        sta $AF,x
+i9dd2:
+        ldy #$01
+        lda $051B,x
+        lsr a
+        bcs i9de0
+        and #$02
+        tay
+        iny
+        bne i9de6
+i9de0:
+        lda $17
+        bne i9de6
+        iny
+        iny
+i9de6:
+        sty $81,x
+        lda #$18
+        sta $0504,x
+i9ded:
+        rts
+.incbin "build/rom.nes", $11DFE, $2212
 
