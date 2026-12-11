@@ -745,5 +745,93 @@ j8f65:
         sta $021F
         sta $022F
         rts
-.incbin "build/rom.nes", $14F9F, $3071
+; --- Hand asm: bank5 $8F8F table + $8F9E routines ($8F8F-$9041).
+; $8F8F table (lda $8F8F,y at $8FA4):
+        .byte $23, $18, $07, $ED, $E1, $DE, $F4, $DE, $E7, $DD, $23, $F6, $42, $F0, $FF
+; $8F9E (entry unproven: no jsr/jmp xref):
+        lda $37
+        bne j8fb1
+        ldy #$0E
+j8fa4:
+        lda $8F8F,y
+        sta $0302,y
+        dey
+        bpl j8fa4
+        lda #$01
+        sta $33
+j8fb1:
+        jmp $8F68
+; $8FB4 (entry unproven: no jsr/jmp xref):
+        lda $37
+        bne j8ff2
+        lda $12
+        and #$07
+        bne j8ff5
+        lda #$10
+        sta $00
+        jsr $8FF6
+        inc $3F
+        lda $3F
+        cmp #$04
+        bne j8ff5
+        lda #$00
+        sta $3F
+        lda $28
+        sec
+        sbc #$20
+        sta $28
+        lda $27
+        sbc #$00
+        sta $27
+        cmp #$21
+        bne j8ff5
+        lda $28
+        cmp #$40
+        bne j8ff5
+        lda #$11
+        sta $2B
+        lda #$00
+        sta $2C
+        sta $33
+j8ff2:
+        jmp $8C44
+j8ff5:
+        rts
+; $8FF6:
+        ldx #$00
+        lda $3F
+        asl a
+        asl a
+        ora $00
+        tay
+        lda $27
+        sta $0302
+        lda $28
+        sta $0303
+        clc
+        adc #$20
+        sta $0326
+        lda $27
+        adc #$00
+        sta $0325
+        lda #$20
+        sta $0304
+        sta $0327
+j901e:
+        lda $8EFB,y
+        sta $0305,x
+        lda $8EFC,y
+        sta $0306,x
+        lda $8EFD,y
+        sta $0328,x
+        lda $8EFE,y
+        sta $0329,x
+        inx
+        inx
+        cpx #$20
+        bne j901e
+        lda #$FF
+        sta $0348
+        rts
+.incbin "build/rom.nes", $15052, $2FBE
 
