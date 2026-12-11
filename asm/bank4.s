@@ -1778,5 +1778,19 @@ i9edf:
         .byte $8D, $05, $99, $0F, $05
 ; --- Hand asm: bank4 $A765 FF padding ($A765-$A8FF).
         .res $19B, $FF
-.incbin "build/rom.nes", $12910, $1700
+; --- Hand asm: bank4 $A900 tables records ($A900-$A9B3).
+; Records ; next $A9B4.
+        .byte $9E, $AD, $9E, $AD, $A8, $AD, $94, $AD, $A8, $AD, $0D, $AD, $B9, $98, $F8, $98
+        .byte $29, $AD, $00, $00, $00, $00, $E0, $AD, $00, $03, $41, $85, $53, $93, $A3, $80
+        .byte $C3, $00, $00, $00, $03, $04, $FF, $FA, $10, $00, $00, $08, $02, $02, $02, $FA
+        .byte $38, $08, $0C, $0C, $00, $00, $00, $00, $00, $10, $18, $38, $02, $02, $01, $20
+        .byte $18, $48, $C0, $10, $20, $AD, $AA, $AD, $AA, $AD, $AA, $AD, $AA, $AD, $AA, $AD
+        .byte $AA, $55, $AF, $AD, $AA, $AD, $AA, $AD, $AA, $AD, $AA, $28, $9A, $3C, $B3, $AD
+        .byte $AA, $59, $AF, $AD, $AC, $7D, $B4, $AD, $AA, $AD, $AA, $AD, $AA, $73, $9A, $73
+        .byte $9A, $FC, $B8, $FC, $B8, $AD, $AA, $AD, $AA, $AD, $AA, $28, $9A, $AD, $AA, $AD
+        .byte $AA, $AD, $AA, $AD, $AA, $91, $AF, $FE, $B0, $07, $B1, $AD, $AA, $1E, $D9, $59
+        .byte $D9, $91, $D9, $47, $DA, $0C, $DA, $61, $AF, $D1, $99, $09, $B9, $98, $AB, $E9
+        .byte $AB, $3F, $B2, $43, $B3, $62, $B3, $BF, $B9, $D1, $99, $DA, $AC, $85, $B4, $42
+        .byte $D8, $88, $D8, $C2
+.incbin "build/rom.nes", $129C4, $164C
 
