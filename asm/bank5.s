@@ -524,5 +524,93 @@ j8d69:
         sta $0736
 j8d8c:
         rts
-.incbin "build/rom.nes", $14D9D, $3273
+; --- Hand asm: bank5 $8D8D overlap table + copy routines ($8D8D-$8E6E).
+; $8D8D-$8DB9 copied tables (lda $8D8D,y x32 at $8DD7; lda $8DAD,y x13 at $8DBF);
+; overlap entries in table bytes: $8D8D bcs $8D91, $8D8F rts, $8D90 bvs $8D42,
+; $8D91 bcs $8D77 (both outward targets in prior slice, byte-encoded in table):
+        .byte $B0, $02, $60, $70, $B0, $E4, $20, $78, $B0, $D8, $22, $80, $B0, $DA, $22, $88
+        .byte $C0, $06, $60, $70, $C0, $E6, $20, $78, $C0, $DC, $22, $80, $C0, $DE, $22, $88
+        .byte $23, $D8, $48, $0F, $23, $E0, $50, $00, $23, $F0, $48, $F0, $FF
+; $8DBA (entry unproven: no jsr/jmp xref):
+        ldx $0301
+        ldy #$00
+j8dbf:
+        lda $8DAD,y
+        sta $0302,x
+        inx
+        iny
+        cpy #$0D
+        bne j8dbf
+        dex
+        stx $0301
+        jsr $8DD5
+        jmp $8C44
+; $8DD5:
+        ldy #$1F
+j8dd7:
+        lda $8D8D,y
+        sta $0210,y
+        dey
+        bpl j8dd7
+        rts
+; $8DE1 table (lda $8DE1,x at $8E10/$8E5F):
+        .byte $F2, $E8, $EE, $00, $EC, $DA, $EF, $DE, $DD, $00, $E1, $F2, $EB, $EE, $E5, $DE
+        .byte $00, $DA, $E7, $DD, $F2, $E8, $EE, $00, $DA, $EB, $DE, $00, $DA, $00, $EB, $DE
+        .byte $DA, $E5, $00, $E1, $DE, $EB, $E8, $07, $FF
+; $8E0A:
+        jsr $8DD5
+        ldx $3E
+j8e10:
+        lda $8DE1,x
+        cmp #$FF
+        bne j8e1d
+        lda #$00
+        sta $33
+        jmp $8C44
+j8e1d:
+        cmp #$00
+        bne j8e26
+        inc $3E
+        jmp $8E0A
+j8e26:
+        lda $12
+        and #$0F
+        bne j8e6e
+        lda #$21
+        sta $00
+        lda #$CB
+        sta $01
+        lda $3E
+        cmp #$0A
+        bmi j8e4d
+        sec
+        sbc #$0A
+        pha
+        lda $01
+        clc
+        adc #$40
+        sta $01
+        bcc j8e49
+        inc $00
+j8e49:
+        pla
+        jmp $8E36
+j8e4d:
+        inc $3E
+        clc
+        adc $01
+        sta $0303
+        lda $00
+        sta $0302
+        lda #$01
+        sta $0304
+        lda $8DE1,x
+        sta $0305
+        lda #$FF
+        sta $0306
+        lda #$02
+        sta $EF
+j8e6e:
+        rts
+.incbin "build/rom.nes", $14E7F, $3191
 
