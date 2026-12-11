@@ -2078,5 +2078,103 @@ hb3a4:  txa
         dec $00
         bne hb36d
         jmp $B107
-.incbin "build/rom.nes", $F3C9, $C47
+; --- Hand asm: bank3 $B3B9 routine + $B3DD/$B3F3 tables + $B3E5/$B480 routines ($B3B9-$B4ED).
+; $B3B9 routine (jsr $B375) rts $B3DC; $B3DD-$B3E4 lo/hi byte tables for $B3E5 ptr routine
+; (lda $B3DD,y/$B3E1,y -> $0E/$0F); $B3F3-$B47F tables ($B3F3 word ptrs to $B407/$B415 copy
+; sources, $B427/$B42B/$B42E mask tables, $B44E 25-word dispatcher ptr table); $B480
+; dispatcher (jmp ($02) via $B44E,y by $A1,x-$0A), targets $B4A3/$B4BB tail jmp $B5C7.
+; $B3B9:
+        tya
+        asl a
+        asl a
+        asl a
+        asl a
+        lda ($0E),y
+        and #$C0
+        bcs hb3d0
+        asl a
+        rol a
+        rol a
+        bit $01
+        bpl hb3d9
+        asl a
+        asl a
+        jmp $B3D6
+hb3d0:  bit $01
+        bmi hb3d6
+        lsr a
+        lsr a
+hb3d6:  ora $0526,x
+hb3d9:  sta $0526,x
+        rts
+; $B3DD-$B3E4 table:
+        .byte $00, $D0, $A0, $70, $60, $60, $61, $62
+; $B3E5:
+        and #$03
+        tay
+        lda $B3DD,y
+        sta $0E
+        lda $B3E1,y
+        sta $0F
+        rts
+; $B3F3-$B47F tables:
+        .byte $07, $B4, $15, $B4, $15, $B4, $15, $B4, $15, $B4, $15, $B4, $15, $B4, $15, $B4
+        .byte $15, $B4, $07, $B4, $CA, $CB, $CB, $CB, $CB, $CB, $CB, $CB, $CB, $CB, $CB, $CB
+        .byte $CB, $CA, $CC, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $F4, $CC
+        .byte $BE, $AF, $26, $B0, $80, $40, $20, $10, $08, $04, $02, $00, $40, $00, $00, $00
+        .byte $00, $00, $00, $01, $00, $01, $00, $00, $00, $00, $00, $00, $00, $00, $40, $00
+        .byte $20, $08, $00, $00, $10, $00, $00, $01, $00, $00, $00, $B9, $B5, $B9, $B5, $C7
+        .byte $B5, $A3, $B4, $EE, $B4, $18, $B5, $4E, $B5, $4E, $B5, $4E, $B5, $60, $B5, $60
+        .byte $B5, $60, $B5, $60, $B5, $7D, $B5, $7D, $B5, $C7, $B5, $C7, $B5, $C7, $B5, $C7
+        .byte $B5, $92, $B5, $92, $B5, $92, $B5, $92, $B5, $AE, $B5, $C7, $B5
+; $B480 dispatcher:
+        lda #$00
+        sta $05
+        sta $048C
+        ldx $048B
+        lda $A1,x
+        sec
+        sbc #$0A
+        sta $00
+        asl a
+        tay
+        lda $B44E,y
+        sta $02
+        lda $B44F,y
+        sta $03
+        ldy $056B
+        jmp ($02)
+; $B4A3:
+        cpy #$02
+        bne hb4bb
+        lda $079A
+        and #$08
+        beq hb4b8
+        lda $0796
+        ora #$01
+        sta $0796
+        inc $05
+hb4b8:  jmp $B5C7
+hb4bb:  cpy #$03
+        bne hb4d3
+        lda $0796
+        and #$10
+        beq hb4cb
+        inc $05
+        inc $048C
+hb4cb:  lda $0796
+        ora #$10
+        jmp $B4E8
+hb4d3:  cpy #$00
+        beq hb4eb
+        lda $0796
+        and #$04
+        beq hb4e3
+        inc $05
+        inc $048C
+hb4e3:  lda $0796
+        ora #$04
+        sta $0796
+hb4eb:  jmp $B5C7
+.incbin "build/rom.nes", $F4FE, $B12
 
