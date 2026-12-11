@@ -1,12 +1,12 @@
 # STATUS — work ledger
 
-Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$A84C; bank4 $8000-$823D; bank5 $8000-$82C6; bank6 $8000-$8269; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
+Last updated: hand asm bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$A84C; bank4 $8000-$823D; bank5 $8000-$82C6; bank6 $8000-$8346; bank7 $C07B-$FFDF (auto-synced by `tools/sync_status.py`). ROM: `Zelda II - The Adventure of Link (USA).nes`,
 SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 
 ## Gates
 
 - **Gate A (asm):** `make -C asm check` — ca65 rebuild SHA256 == original. **PASSING**
-  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$A84C; bank4 $8000-$823D; bank5 $8000-$82C6; bank6 $8000-$8269; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
+  (hand ranges: bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$A84C; bank4 $8000-$823D; bank5 $8000-$82C6; bank6 $8000-$8346; bank7 $C07B-$FFDF; untouched regions `.incbin` the local ROM). Companion mechanical checker:
   `tools/check_asm_slice.py` (incbin arithmetic + listing-vs-ROM byte diff) —
   run it before Gate A on every asm slice.
 - **Gate B (port):** per-frame observable/framebuffer digests vs reference traces
@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 77597 / 131072 bytes (59.20%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$A84C; bank4 $8000-$823D; bank5 $8000-$82C6; bank6 $8000-$8269; bank7 $C07B-$FFDF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~29428B, tables/pattern data ~26045B, `$FF` padding ~22124B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 77818 / 131072 bytes (59.37%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$A84C; bank4 $8000-$823D; bank5 $8000-$82C6; bank6 $8000-$8346; bank7 $C07B-$FFDF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~29647B, tables/pattern data ~26047B, `$FF` padding ~22124B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -40,7 +40,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG3 | 1995 | 5328 | 2994 | 6067 | $8000-$A84C |
 | PRG4 | 211 | 343 | 20 | 15810 | $8000-$823D |
 | PRG5 | 317 | 374 | 20 | 15673 | $8000-$82C6 |
-| PRG6 | 370 | 248 | 0 | 15766 | $8000-$8269 |
+| PRG6 | 589 | 250 | 0 | 15545 | $8000-$8346 |
 | PRG7 | 11817 | 3774 | 638 | 155 | $C07B-$FFDF |
 Overlap-debt regions marked `; DEBT:` in asm: 4
 assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3, FS 1555L/11, NAME 1475L/8, TITLE 278L/3, OAM 20L/1)
@@ -255,6 +255,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Asm: bank3 $A6D1 FF-separated records cont. (scout r3) ($A6D1-$A84C) | done | Hand ca65 asm (380 bytes, bank3 scout draft integrated via ROM-generated rows): 11 more $FF-terminated stream records (boundary = $FF at $A84C, no padding run in next 2000B per scout scan). Incbin resumes $E85D/$17B3 at $A84D. Gate A PASS (byte-identical) + checker PASS |
 | Orchestration model: integrator + 4 permanent bank scouts | done | Orchestrator integrates sole-writer (Gate A + ledger + commit per slice); one persistent subagent session per remaining bank (3/4/5/6) drafts slices text-return ahead of integration. Round-2 bank6 draft integrated below |
 | Asm: bank6 $815A sound routines + $821B dispatcher (scout r2) ($815A-$8269) | done | Hand ca65 asm (272 bytes, subagent draft integrated by orchestrator): $815A/$8167/$818C/$819C/$81C9/$81D6 sound entries, $81FE chain, $8204 dec tail, $8215/$8218 trampolines, $821B bit-dispatch, $823C/$8249 fallthrough to jmp $8204. Labels k-prefixed. Incbin resumes $1827A/$3D96 at $826A. Gate A PASS (byte-identical, first try) + checker PASS |
+| Asm: bank6 $826A sound update + song load (scout r3) ($826A-$8346) | done | Hand ca65 asm (221 bytes, subagent draft integrated by orchestrator): $826A update, $8289 cmp-chain song select (1->2,2->4,4->8,8->$10), $82CF count loop, $82EF song-header load ($84D9,y table reads), outward bne $8347 byte-encoded, $8344 trampoline. Labels k-prefixed. Incbin resumes $18357/$3CB9 at $8347. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank4 $817B data + entries + selector (scout r2) ($817B-$823D) | done | Hand ca65 asm (195 bytes, subagent draft integrated by orchestrator): $817B carry-clear table, $8199/$819F/$81C0/$81C6 entries (overlap-flagged $8199 table/code), $81AD/$81DD routines, $81F0 selector, $820E routine rts $823D. Labels i-prefixed. Incbin resumes $1024E/$3DC2 at $823E. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank5 $818F tables + routines (scout r2) ($818F-$82C6) | done | Hand ca65 asm (312 bytes, subagent draft integrated by orchestrator): $818F pair table, $81AD entry cluster, $8201 selector, $821F routine, $824F/$8256/$825D stubs, $826A ldx-chain + $8276 table, $828F/$829E/$82B1 routines rts $82C6. Labels j-prefixed. Incbin resumes $142D7/$3D39 at $82C7. Gate A PASS (byte-identical, first try) + checker PASS |
 | Asm: bank2 $9019 blob + $938F/$93BA routines ($9019-$93FF) | done | Hand ca65 asm (999 bytes): $9019-$938E blob rows (886B), $938F routine (ldx #$0D loop head, jsr $821D, $0730/$0731/$0717 updates), $93BA pointer-fetch twin (jsr target from $83E1), .res $37,$FF. Gate A PASS (byte-identical) + checker PASS |

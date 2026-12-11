@@ -226,5 +226,122 @@ k8249:
         sta $4003
         sta $4007
         jmp $8204
-.incbin "build/rom.nes", $1827A, $3D96
+; --- Hand asm: bank6 $826A sound update + $8289 song load ($826A-$8346).
+; $826A (jsr $800D); $8293 jsr $82D1; $82EF jmp $8344; $8347 tick entry (jmp $8286,
+; byte-encoded bne at $8342). $8344 trampoline targeted by beq $8344 at $8396.
+; $826A:
+        lda $EA
+        and #$01
+        bne k8277
+        lda $EA
+        beq k8282
+        jmp $82CF
+k8277:
+        ldx #$20
+        stx $07EA
+        stx $07E9
+        jmp $82CF
+k8282:
+        lda $E8
+        beq k82ac
+        jmp $8347
+k8289:
+        lda $E8
+        and #$1F
+        bne k82ad
+        ldx #$00
+        stx $E8
+; $8293:
+        ldx #$00
+        stx $07FB
+        stx $07FA
+        stx $07F9
+        stx $4008
+        ldx #$10
+        stx $400C
+        stx $4000
+        stx $4004
+k82ac:
+        rts
+k82ad:
+        cmp #$01
+        bne k82b5
+        lda #$02
+        bne k82cf
+k82b5:
+        cmp #$02
+        bne k82bd
+        lda #$04
+        bne k82cf
+k82bd:
+        cmp #$04
+        bne k82c5
+        lda #$08
+        bne k82cf
+k82c5:
+        cmp #$08
+        bne k82cd
+        lda #$10
+        bne k82cf
+k82cd:
+        lda #$02
+k82cf:
+        sta $E8
+        jsr $8293
+        tax
+        and #$01
+        beq k82dd
+        ldy #$01
+        bne k82df
+k82dd:
+        ldy #$00
+k82df:
+        sty $07EE
+        ldy #$00
+        sty $07F7
+        txa
+k82e8:
+        iny
+        lsr a
+        bcc k82e8
+        sty $07F8
+; $82EF (song-header table $84D9,y-$84E1,y; $84D9 rts byte overlaps table):
+        ldy $07F8
+        lda $84D9,y
+        clc
+        adc $07F7
+        inc $07F7
+        tay
+        lda $84DA,y
+        tay
+        beq k8289
+        lda $84DA,y
+        sta $07F5
+        lda $84DB,y
+        sta $E0
+        lda $84DC,y
+        sta $E1
+        lda $84DD,y
+        sta $E4
+        lda $84DE,y
+        sta $E3
+        lda $84DF,y
+        sta $E5
+        sta $07F6
+        lda $84E0,y
+        sta $07F1
+        lda $84E1,y
+        sta $07F0
+        lda #$00
+        sta $E2
+        sta $07FA
+        lda #$01
+        sta $EC
+        sta $ED
+        sta $EE
+        sta $EF
+        .byte $D0, $03 ; bne $8347 (out of slice)
+k8344:
+        jmp $82EF
+.incbin "build/rom.nes", $18357, $3CB9
 
