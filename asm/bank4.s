@@ -55,5 +55,94 @@ i8103:
         lda ($0C),y
         sta $010D
         rts
-.incbin "build/rom.nes", $1018B, $3E85
+; --- Hand asm: bank4 $817B data + $8199 entries + $81F0 selector + $820E routine ($817B-$823D).
+; $817B-$8198 $81F0 carry-clear table (lda $817B,x/$817C,x; 15 pairs):
+        .byte $40, $40, $4B, $4B, $4C, $4C, $D1, $D1, $4E, $4E, $48, $4D, $4B, $4B, $CF, $D0
+        .byte $4C, $4C, $47, $47, $4C, $4C, $43, $44, $40, $40, $40, $40, $40, $40
+; $8199 (also $81F0 carry-set table base lda $8199,x/$819A,x; overlaps code below):
+        jsr $81F0
+        jmp $81AD
+; $819F:
+        jsr $81F0
+        jsr $81AD
+        lda $00
+        sta $0112
+        jsr $DF4C
+; $81AD:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+i81b6:
+        lda $0112
+        jsr $DEE7
+        dex
+        bpl i81b6
+        rts
+; $81C0:
+        jsr $81F0
+        jmp $81DD
+; $81C6:
+        jsr $81F0
+        jsr $C944
+        lda $0112
+        jsr $DF56
+        sta $0730
+        dec $0731
+        lda $00
+        sta $0112
+; $81DD:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+i81e6:
+        lda $0112
+        jsr $DF56
+        dex
+        bpl i81e6
+        rts
+; $81F0:
+        txa
+        asl a
+        tax
+        ldy #$01
+        lda ($D4),y
+        asl a
+        lda $8199,x
+        bcs i8200
+        lda $817B,x
+i8200:
+        sta $0112
+        lda $819A,x
+        bcs i820b
+        lda $817C,x
+i820b:
+        sta $00
+        rts
+; $820E:
+        lda $0730
+        and #$0F
+        ora #$B0
+        sta $0730
+        lda #$83
+        sta $0112
+i821d:
+        lda $0731
+        and #$0F
+        tax
+        jsr $C944
+i8226:
+        lda $0112
+        jsr $DEE7
+        dex
+        bpl i8226
+        lda #$84
+        sta $0112
+        jsr $DF4C
+        and #$F0
+        cmp #$D0
+        bcc i821d
+        rts
+.incbin "build/rom.nes", $1024E, $3DC2
 
