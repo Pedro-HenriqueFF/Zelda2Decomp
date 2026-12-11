@@ -199,6 +199,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$871B` FC sub-table | FC-marker table + FF run to $889F (HAND ASM, $871B-$889F). Gate A PASS. |
 | bank4 `$88A0` enemy page 1 | First 256B copy page of $88A0 region (HAND ASM, $88A0-$899F). Gate A PASS. |
 | bank4 `$89A0` enemy page 2 | Second 256B copy page -> $7100 (HAND ASM, $89A0-$8A9F). Gate A PASS. |
+| bank4 `$8AA0` enemy page 3 | Third 256B copy page -> $7200 (HAND ASM, $8AA0-$8B9F). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
 | bank5 `$82C7` tables/records | $82C7 sub-tables + pointed records (HAND ASM, $82C7-$838F). Gate A PASS. |
