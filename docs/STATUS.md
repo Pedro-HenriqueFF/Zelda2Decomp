@@ -617,8 +617,11 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   (5f segments, type-weighted kills, from beam5 f4700 snapshot):
   survives indefinitely at $CC=$EF (no death, no kills, no screen
   change through f5600) — evasion mastered, sword never connects.
-  Next: hit-gradient scoring (enemy HP delta) or targeted sword-timing
-  micro-search at the edge snapshot. Town/third screen still blocked.
+  Beam7 (hit-gradient $774-delta scoring, from f5600): best node dmg=0,
+  all-dead by f5896 (stage-09 respawn) — sword never connects in top
+  nodes ($774 pool reloads per target). Next: sword-hitbox analysis
+  ($E975 vs type13/bird boxes) or per-frame micro-BFS at edge snapshot.
+  Town/third screen still blocked.
 - **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
   bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
   are hand-kept as `.byte` rows pending entry analysis: only the `$9678-$968C` head (`$903A` decoded 2026-12-10 via xref: bank7 $D4F3 JSR entry; `$9678` fragment decoded 2026-12-10, head remains data — no coherent decode consistent with proven `$968D` entry). PC-watch evidence 2026-12-10 (`pc_watch` example, 2400f minimal walk): bank0 `$9678-$971E` executes heavily from f593 (entries `$96A8` 853 hits, `$968D` 845 — now hand-decoded, xref-corroborated bank7 `$C215/$D4CE -> $968D`, `$D10A/$D115 -> $96A8`); bank0 `$962E` PROVEN pure data 2026-12-10 (zero jsr/jmp xrefs in bank0/bank7 for all 74 addrs, $9610 ends in rts with no fallthrough, readers lda $962E,x/$9641,x + lda/sbc $9658/$9670 — DEBT marker retired); bank0 `$9D7B-$9D90` PROVEN $D385 inline dispatch table 2026-12-10 (jsr $D385 at $9D78, A=$0524, 11 words; zero entries anywhere — DEBT marker retired); bank0 `$A830-$A859` PROVEN $D385 dispatch table + data 2026-12-10 (lda $073D + jsr $D385 at $A82A, 3 words $D266/$A85A/$A869; zero entries anywhere — DEBT marker retired).
