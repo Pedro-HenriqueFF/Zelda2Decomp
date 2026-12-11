@@ -1297,6 +1297,68 @@ const T93B5: [u8; 16] = [
     0x08, 0xf8, 0x08, 0x07, 0x05, 0x04, 0x03, 0xad, 0x03, 0x05, 0xf0, 0x0c, 0xac, 0x01, 0x07, 0xb9,
 ];
 
+/// Bank0 `$93B7` animation-count table (ROM bytes; overlaps the
+/// `$93BC` entry code at index 5+, exactly as hardware reads).
+const T93B7: [u8; 17] = [
+    8, 7, 5, 4, 3, 173, 3, 5, 240, 12, 172, 1, 7, 185, 181, 147, 10,
+];
+
+/// `$942B` tail `b9468`: `$80 = $AE` (or 3 when `$AE` is negative).
+fn anim80_b9468(ram: &mut [u8]) {
+    let ae = ram_get(ram, 0xAE);
+    ram_set(ram, 0x80, if ae & 0x80 == 0 { ae } else { 3 });
+}
+
+/// `$942B` selector from `b943f`: airborne ($479!=0) keeps the
+/// phase; grounded reloads `$0501` from `$93B7[|a|>>3]` on expiry
+/// and advances `$AE` (reset to old $0501=0 at >=3); $80=$AE/3.
+fn anim80_b943f(ram: &mut [u8], a: u8) {
+    if ram_get(ram, 0x479) != 0 {
+        anim80_b9468(ram);
+        return;
+    }
+    if a == 0 {
+        ram_set(ram, 0x80, 3);
+        return;
+    }
+    let aa = if a & 0x80 != 0 {
+        (!a).wrapping_add(1)
+    } else {
+        a
+    };
+    let y = usize::from(aa >> 3).min(16);
+    if ram_get(ram, 0x501) == 0 {
+        ram_set(ram, 0x501, T93B7[y]);
+        let ae = ram_get(ram, 0xAE).wrapping_add(1);
+        ram_set(ram, 0xAE, if ae >= 3 { 0 } else { ae });
+    }
+    anim80_b9468(ram);
+}
+
+/// `$942B` head: `$A7&3` selects the velocity source (`$9610`'s
+/// integrator side effect is done by `walk_chain`'s integrate;
+/// its `$EE=$20` arm is inactive in walk, `$0752=0`).
+fn anim80_942b(ram: &mut [u8]) {
+    let a7 = ram_get(ram, 0xA7) & 3;
+    let a = if a7 == 0 {
+        ram_get(ram, 0x70)
+    } else if ram_get(ram, 0x742) != 0 {
+        5
+    } else {
+        a7
+    };
+    anim80_b943f(ram, a);
+}
+
+/// `$9419` tail: `$17!=0` jumps straight to the selector; else
+/// selector, then `$A7&4` (ground) forces `$80=6`.
+fn tail_9419(ram: &mut [u8]) {
+    anim80_942b(ram);
+    if ram_get(ram, 0x17) == 0 && ram_get(ram, 0xA7) & 4 != 0 {
+        ram_set(ram, 0x80, 6);
+    }
+}
+
 fn velocity_ramp_up(ram: &mut [u8], mut y: u8) {
     if ram_get(ram, 0x70) == T93B3[usize::from(y)] {
         return;
@@ -1317,11 +1379,16 @@ fn velocity_ramp_up(ram: &mut [u8], mut y: u8) {
 }
 
 /// `$93BC-$9419` Link X-velocity step (bank0): `$0503` select
-/// path, `$17/$0742` ramp-up, else deceleration; writes `$70`.
+/// path, `$17/$0742` ramp-up, else deceleration; writes `$70`,
+/// then the `$9419` animation tail (`$80` selector `$942B`).
 pub fn link_velocity_step(ram: &mut [u8]) {
     if ram_get(ram, 0x503) != 0 {
         let y = usize::from(ram_get(ram, 0x701));
         ram_set(ram, 0x70, T93B5[y.min(15)] << 1);
+        // `jmp $943A`: selector with a=$70 ($9610 integrate is
+        // handled by walk_chain's integrate step).
+        let a = ram_get(ram, 0x70);
+        anim80_b943f(ram, a);
         return;
     }
     if ram_get(ram, 0x502) == 0 && ram_get(ram, 0x400) != 0 && ram_get(ram, 0x479) == 0 {
@@ -1331,22 +1398,21 @@ pub fn link_velocity_step(ram: &mut [u8]) {
         let y = ram_get(ram, 0x742).wrapping_sub(1);
         if y & 0x80 == 0 {
             velocity_ramp_up(ram, y);
+            tail_9419(ram);
             return;
         }
     }
+    // b93e6: airborne decel check goes straight to the selector.
     if ram_get(ram, 0x479) != 0 {
+        anim80_942b(ram);
         return;
     }
     let y = ram_get(ram, 0x5F).wrapping_sub(1);
-    if ram_get(ram, 0x70) == 0 {
-        return;
+    if ram_get(ram, 0x70) != 0 {
+        let v = ram_get(ram, 0x70).wrapping_sub(T93B1[usize::from(y)]);
+        ram_set(ram, 0x70, v);
     }
-    let v = ram_get(ram, 0x70).wrapping_sub(T93B1[usize::from(y)]);
-    ram_set(ram, 0x70, v);
-    if v != 0 {
-        return;
-    }
-    velocity_ramp_up(ram, y);
+    tail_9419(ram);
 }
 
 /// `$D1CE` fixed-point object integrator (bank7): velocity byte
@@ -5281,6 +5347,15 @@ mod tests {
             ram[0x742] = if i == 0 { 0 } else { 1 };
             link_velocity_step(&mut ram);
             assert_eq!(ram[0x70], e, "frame offset {i}");
+            // $9419/$942B anim selector (probe rel240/241):
+            // idle reloads $80=3; first ramp frame reloads
+            // $501=$93B7[0]=8, $AE 0->1, $80=$AE.
+            if i == 0 {
+                assert_eq!(ram[0x80], 3);
+            }
+            if i == 1 {
+                assert_eq!((ram[0x80], ram[0x501], ram[0xAE]), (1, 8, 1));
+            }
             // $938A (runs after $93BC each pass): $5F by velocity sign.
             if ram[0x70] & 0x80 != 0 {
                 ram[0x5F] = 2;

@@ -2138,6 +2138,9 @@ impl Core {
             // tail): $072B=$072A+carry, $072D=$072C-1 (ref f626/f1350:
             // $072B=01, $072D=FF).
             staging::scroll_tail_99d4(&mut self.m.ram);
+            // Anim phase $AE resets during load (ref $AE=0 at every
+            // walk entry f626/f1350/f1753; port carried 2 over).
+            self.m.ram[0xAE] = 0;
             self.m.ram[0x3D6] = 0;
             self.m.ram[0x3E6] = 0;
             // $C8/$C9 pair at walk entry (probe: $C8 $F0->00, $C9
@@ -2174,14 +2177,22 @@ impl Core {
         // Velocity input lags one frame (joypad store lag, traced:
         // Right at f700 ramps velocity at f701).
         let _ = input;
-        self.m.ram[0x742] = if self.prev_input_bits & 1 != 0 { 1 } else { 0 };
-        // $959C: $9F[0] = $F7&3 when nonzero (facing index).
+        // $959C (bank0): $0742=$F7&3, $0743=$F7&$0C, $17=0 iff Down
+        // ($F7&4), $9F=$F7&3 when nonzero (facing index).
+        self.m.ram[0x742] = self.prev_input_bits & 3;
+        self.m.ram[0x743] = self.prev_input_bits & 0x0C;
+        self.m.ram[0x17] = if self.prev_input_bits & 4 != 0 { 0 } else { 1 };
         if self.prev_input_bits & 3 != 0 {
             self.m.ram[0x9F] = self.prev_input_bits & 3;
         }
-        // place_link $80=3 at first full walk frame (traced).
+        // place_link $80=3 at first full walk frame (traced); same
+        // frame $9045 spawn tail sets $5F=$9F=$0701+1 (ref f627/
+        // f1351: $0701=1 established at load, $9F=$5F=02).
         if matches!(rel, 167 | 891) {
             self.m.ram[0x80] = 3;
+            self.m.ram[0x701] = 1;
+            self.m.ram[0x9F] = 2;
+            self.m.ram[0x5F] = 2;
         }
         // Velocity ramp starts two frames after screen39 entry
         // (traced $70 series); spawn entry ramps immediately.
