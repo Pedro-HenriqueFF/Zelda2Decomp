@@ -2364,5 +2364,102 @@ iaf83:
         sta $4E,x
 iaf90:
         rts
-.incbin "build/rom.nes", $12FA1, $106F
+; --- Hand asm: bank4 $AF91 init/update bodies ($AF91-$B04C).
+; $AF91 (entry via word at $A985):
+        ldx #$01
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        bne iaf9f
+        sta $B6,x
+        rts
+iaf9f:
+        lda #$AC
+        sta $2A,x
+        lda $80
+        sta $6E27
+        sta $0504,x
+        lda #$02
+        sta $3C,x
+        lda #$20
+        sta $4E,x
+iafb3:
+        rts
+; $AFB4-$AFB9 data (lda $AFB3,y / adc $AFB8,y / cmp $AFB9,y tables overlap):
+        .byte $10, $F0, $04, $FC, $01, $FF
+; $AFBA:
+        .byte $30, $D0 ; bmi $AF8C (prev slice)
+        lda $0728
+        beq iafc6
+        lda #$09
+        jsr $9C45
+iafc6:
+        lda $050D
+        bne iafb3
+        jsr $EF11
+        lda #$04
+        sta $0444,x
+        jsr $E617
+        lda $12
+        and #$03
+        bne iafec
+        lda $12
+        and #$10
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        tay
+        lda $2A,x
+        adc $AFB8,y
+        sta $2A,x
+iafec:
+        jsr $B20D
+        jsr $DEB8
+        lda $81,x
+        beq ib003
+        lda #$01
+        sta $B6,x
+        lda $C9
+        cmp #$0F
+        bne ib04c
+        jmp $DD3D
+ib003:
+        jsr $B1E3
+        jsr $E579
+        lda $C2,x
+        cmp #$24
+        .byte $B0, $3E ; bcs $B04D (next slice)
+        inc $81,x
+        lda $4E,x
+        adc #$18
+        sta $51
+        lda $3C,x
+        adc #$00
+        sta $3F
+        lda $2A,x
+        sta $2D
+        lda $1A,x
+        sta $1D
+        lda #$0A
+        sta $A4
+        lda #$01
+        sta $B9
+        sta $0447
+        lda #$30
+        sta $C5
+        lda #$FF
+        sta $BF
+        lda #$EA
+        sta $0581
+        ldy $60,x
+        lda $AFB3,y
+        sta $71,x
+        eor #$FF
+        asl a
+        sta $74
+        asl $057D
+ib04c:
+        rts
+.incbin "build/rom.nes", $1305D, $FB3
 
