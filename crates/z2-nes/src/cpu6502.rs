@@ -257,6 +257,7 @@ fn mode_cycles(mode: Mode, op: Op, page_crossed: bool) -> u8 {
     }
 }
 
+#[derive(Clone, Copy, Debug)]
 pub struct Cpu {
     pub a: u8,
     pub x: u8,

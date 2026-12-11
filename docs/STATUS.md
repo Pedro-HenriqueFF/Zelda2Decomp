@@ -596,6 +596,16 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   Remaining hypotheses: stage-9/10 window (entry positioning/speed)
   inputs, pre-encounter state variants. Town/third-screen traces
   stay blocked until one lands. Harness env knobs in its docstring.
+  Update 2026-12-11 (scout block001 + beam): stage-9/10 window inputs
+  FALSIFIED (f1313-1350 variants W0-W7 all die f1632, entry state
+  identical — Link reset at load). New `SEARCH_BEAM` beam search
+  (snapshots at contact f1449, 12f segments, per-frame death =
+  $70 zero-crossing in stage5 after seen-nonzero): found a path that
+  survives the encounter with NO respawn (single stage-01 init) and is
+  walking right on screen39 at f2400 (bird type33 still active, two
+  type34 children spawned, one later cleared) — first survival past the
+  encounter, but no third screen/town ($0561=39, $0706/$0707=0; Right-hold
+  continuation re-dies by ~f4000). Beam continuation from f2400 in flight.
 - **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
   bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
   are hand-kept as `.byte` rows pending entry analysis: only the `$9678-$968C` head (`$903A` decoded 2026-12-10 via xref: bank7 $D4F3 JSR entry; `$9678` fragment decoded 2026-12-10, head remains data — no coherent decode consistent with proven `$968D` entry). PC-watch evidence 2026-12-10 (`pc_watch` example, 2400f minimal walk): bank0 `$9678-$971E` executes heavily from f593 (entries `$96A8` 853 hits, `$968D` 845 — now hand-decoded, xref-corroborated bank7 `$C215/$D4CE -> $968D`, `$D10A/$D115 -> $96A8`); bank0 `$962E` PROVEN pure data 2026-12-10 (zero jsr/jmp xrefs in bank0/bank7 for all 74 addrs, $9610 ends in rts with no fallthrough, readers lda $962E,x/$9641,x + lda/sbc $9658/$9670 — DEBT marker retired); bank0 `$9D7B-$9D90` PROVEN $D385 inline dispatch table 2026-12-10 (jsr $D385 at $9D78, A=$0524, 11 words; zero entries anywhere — DEBT marker retired); bank0 `$A830-$A859` PROVEN $D385 dispatch table + data 2026-12-10 (lda $073D + jsr $D385 at $A82A, 3 words $D266/$A85A/$A869; zero entries anywhere — DEBT marker retired).

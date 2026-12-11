@@ -118,6 +118,7 @@ pub fn compare(expected: &[FrameRecord], actual: &[FrameRecord]) -> Result<(), D
     Ok(())
 }
 
+#[derive(Clone)]
 pub struct Runner {
     pub cpu: Cpu,
     pub bus: NesBus,

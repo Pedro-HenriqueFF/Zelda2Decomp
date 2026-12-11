@@ -52,6 +52,7 @@ impl Joypad {
     }
 }
 
+#[derive(Clone)]
 pub struct NesBus {
     pub rom: Rom,
     pub mapper: Mmc1,

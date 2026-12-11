@@ -93,6 +93,10 @@ fn main() -> Result<(), String> {
     rom.verify_expected_hash().map_err(|e| e.to_string())?;
     let mut r = Runner::new(rom);
 
+    if std::env::var("SEARCH_BEAM").is_ok() {
+        return run_beam(&mut r, &seed, &out_path);
+    }
+
     let mut inputs: Vec<u8> = Vec::new();
     let mut seed_input: u8 = 0;
     let mut seed_idx = 0usize;
@@ -304,5 +308,177 @@ fn main() -> Result<(), String> {
         script.split(',').count(),
         prev_screen
     );
+    Ok(())
+}
+
+/// Beam search over the screen39 bird encounter (Q6, 2026-12-11).
+/// Snapshots the runner at bird contact (default f1449), then expands
+/// 12-frame action segments, keeping the best `SEARCH_BEAM_WIDTH`
+/// nodes scored by (alive, enemy proximity, $CC progress, all-enemies
+/// -clear bonus). Death = $70 zero-crossing in stage 5 after $70 was
+/// seen nonzero (stage-5 entry itself flashes $70=0 for 1f — probed
+/// 2026-12-11; $70 is a stage timer, not HP). Success = town
+/// candidate ($0706==1 or $0707!=0) or survival to SEARCH_BEAM_END.
+/// Writes the best full script to out_path in record_golden format
+/// either way.
+fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), String> {
+    let env_u64 = |k: &str, d: u64| {
+        std::env::var(k).ok().and_then(|s| s.parse().ok()).unwrap_or(d)
+    };
+    let start = env_u64("SEARCH_BEAM_START", 1449);
+    let seg = env_u64("SEARCH_BEAM_SEG", 12) as usize;
+    let width = env_u64("SEARCH_BEAM_WIDTH", 24) as usize;
+    let end = env_u64("SEARCH_BEAM_END", 2400);
+    let actions: [u8; 13] = [
+        0x80, 0x81, 0x82, 0x83, 0x90, 0x91, 0x00, 0x40, 0x41, 0x10, 0x11, 0x20, 0x21,
+    ];
+    // Prefix: seed transitions held until next entry.
+    let mut prefix = vec![0u8; start as usize];
+    {
+        let mut cur = 0u8;
+        let mut idx = 0usize;
+        for (i, slot) in prefix.iter_mut().enumerate() {
+            while idx < seed.len() && seed[idx].0 == i as u64 {
+                cur = seed[idx].1;
+                idx += 1;
+            }
+            *slot = cur;
+        }
+    }
+    r.run_frames(&prefix, 500_000).map_err(|e| e.to_string())?;
+    eprintln!(
+        "beam: snapped at f{start} stage={:02x} $70={:02x} $CC={:02x}",
+        r.bus.ram_byte(0x736),
+        r.bus.ram_byte(0x70),
+        r.bus.ram_byte(0xCC)
+    );
+    #[derive(Clone)]
+    struct Node {
+        runner: Runner,
+        acts: Vec<u8>,
+        /// $70 has been nonzero since snapshot (stage-5 entries reset
+        /// $70=0 for 1f every time; death is a later zero-crossing).
+        seen_hp: bool,
+    }
+    let score = |r: &Runner| -> i64 {
+        let cc = i64::from(r.bus.ram_byte(0xCC));
+        let mut best = 255i64;
+        let mut any_enemy = false;
+        for s in 0..6u16 {
+            if r.bus.ram_byte(0xB6 + s) > 0 {
+                any_enemy = true;
+                let d = (i16::from(r.bus.ram_byte(0x2A + s)) - i16::from(r.bus.ram_byte(0xCC))).abs();
+                best = best.min(i64::from(d));
+            }
+        }
+        // Bonus for clearing all active enemies; proximity to the
+        // nearest enemy (sword range) and rightward progress next.
+        // ($70 is a walk timer, not HP — not scored.)
+        let clear_bonus = if any_enemy { 0 } else { 100_000 };
+        clear_bonus - best * 10 + cc
+    };
+    let town = |r: &Runner| r.bus.ram_byte(0x706) == 1 || r.bus.ram_byte(0x707) != 0;
+    let write_script = |acts: &[u8]| -> Result<(), String> {
+        let mut inputs = prefix.clone();
+        for &a in acts {
+            for _ in 0..seg {
+                if (inputs.len() as u64) < end {
+                    inputs.push(a);
+                }
+            }
+        }
+        let mut script = String::new();
+        let mut prev: Option<u8> = None;
+        for (f, b) in inputs.iter().enumerate() {
+            if prev != Some(*b) {
+                if !script.is_empty() {
+                    script.push(',');
+                }
+                script.push_str(&format!("{f}:{b:02x}"));
+                prev = Some(*b);
+            }
+        }
+        std::fs::write(out_path, &script).map_err(|e| e.to_string())?;
+        eprintln!("beam: wrote {} frames to {out_path}", inputs.len());
+        Ok(())
+    };
+    let mut beam = vec![Node {
+        runner: r.clone(),
+        acts: Vec::new(),
+        seen_hp: r.bus.ram_byte(0x70) != 0,
+    }];
+    let mut frame = start;
+    while frame < end {
+        let this_seg = seg.min((end - frame) as usize);
+        let mut cand: Vec<(i64, Node)> = Vec::new();
+        let mut best_dead: Option<(i64, Node)> = None;
+        for node in std::mem::take(&mut beam) {
+            for &a in &actions {
+                let mut nr = node.runner.clone();
+                // Step frame-by-frame: death ($70==0 in stage 5) is a
+                // 1-2f transient at the death transition, so segment-end
+                // sampling lets nodes "die and respawn" inside a segment
+                // (found 2026-12-11: first beam run gamed the check).
+                // Stage-5 entry also flashes $70=0 for 1f, so death =
+                // zero-crossing after $70 was seen nonzero (node.seen_hp).
+                let mut dead = false;
+                let mut seen_hp = node.seen_hp;
+                for _ in 0..this_seg {
+                    nr.run_frames(&[a], 500_000).map_err(|e| e.to_string())?;
+                    let hp0 = nr.bus.ram_byte(0x70) == 0;
+                    if hp0 && nr.bus.ram_byte(0x736) == 5 && seen_hp {
+                        dead = true;
+                        break;
+                    }
+                    if !hp0 {
+                        seen_hp = true;
+                    }
+                }
+                let mut acts = node.acts.clone();
+                acts.push(a);
+                if town(&nr) {
+                    eprintln!("beam: TOWN CANDIDATE at f{} (score {})", frame + this_seg as u64, score(&nr));
+                    write_script(&acts)?;
+                    return Ok(());
+                }
+                let cand_node = Node {
+                    runner: nr,
+                    acts,
+                    seen_hp,
+                };
+                if dead {
+                    let s = i64::try_from(frame).unwrap_or(0);
+                    if best_dead.as_ref().is_none_or(|(bs, _)| s > *bs) {
+                        best_dead = Some((s, cand_node));
+                    }
+                } else {
+                    let s = score(&cand_node.runner);
+                    cand.push((s, cand_node));
+                }
+            }
+        }
+        if cand.is_empty() {
+            if let Some((df, node)) = best_dead {
+                eprintln!("beam: all nodes dead; best death frame ~f{df}");
+                write_script(&node.acts)?;
+            }
+            return Ok(());
+        }
+        cand.sort_by_key(|x| std::cmp::Reverse(x.0));
+        eprintln!(
+            "beam f{}: best score {} hp={:02x} alive={}",
+            frame + this_seg as u64,
+            cand[0].0,
+            cand[0].1.runner.bus.ram_byte(0x70),
+            cand.len()
+        );
+        cand.truncate(width);
+        beam = cand.into_iter().map(|(_, n)| n).collect();
+        frame += this_seg as u64;
+    }
+    eprintln!("beam: survived to f{end}");
+    if let Some(best) = beam.first() {
+        write_script(&best.acts)?;
+    }
     Ok(())
 }
