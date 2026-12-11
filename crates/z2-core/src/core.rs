@@ -1583,6 +1583,12 @@ impl Core {
             135..=165 => {
                 self.stage9_upload_frame();
             }
+            1248 => {
+                // Death->reload $D280 RAM wipe (traced ref f1708;
+                // the one reload frame outside the +402/+403
+                // normalization).
+                staging::ram_wipe_d280(&mut self.m.ram);
+            }
             846 => {
                 // Screen39 load init (mirrors spawn rel124).
                 if let Some(sel) = &s39 {
@@ -1597,8 +1603,11 @@ impl Core {
                 self.m.ram[0x72A] = 1;
                 self.m.ram[0x72C] = 0;
                 self.m.ram[0xFD] = 0;
-                staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
+                // $071F=1 before $C690 (hardware $C4CB tail sets
+                // $071F before $C690 reads it; matters post-$D280
+                // wipe at reload where $071F starts 0).
                 self.m.ram[0x71F] = 1;
+                staging::compute_scroll_params(&self.m.ram, &mut self.m.sram, 4);
                 self.m.ram[0x732] = self.m.sram[0x97B + 4];
                 self.m.ram[0x733] = self.m.sram[0x97B + 4];
                 self.m.ram[0x734] = self.m.sram[0x982 + 4];

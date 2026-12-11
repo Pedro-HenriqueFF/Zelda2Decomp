@@ -634,16 +634,18 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   gate never set in port — rel891 arm stands in traced), $9150/
   $0758 $90ED sibling branches, child-spawn slot choice ($9B31),
   $E48B/$E677/$E4D9 trio (unported; overlap damage currently via
-  e563_step), LFSR re-seed timing. Reload wipe identified
-  2026-12-11 (watch_b6 f1708): bank7 `$D280` zeroes pages
-  $0300-$07FF + $00-$DF at death->reload (rel1248, the frame
-  outside the +402/+403 normalization), then $0302=$0363=$FF;
-  ref slot1 $B6 clears there (last live slot). Naive port (wipe
-  at rel1248) diverges f1709 SRAM $69BE: hardware $C690 reads
-  $071F=1 post-wipe same-frame, port's normalized 846 arm reads
-  wiped $071F=0 — partial-build pacing, same blocker as
-  rel1247-1291 diff deletion below. Wipe reverted; port it with
-  the pacing unit.
+  e563_step), LFSR re-seed timing. Reload wipe (watch_b6 f1708):
+  bank7 `$D280` zeroes pages $0300-$07FF + $00-$DF at
+  death->reload (rel1248, the frame outside the +402/+403
+  normalization), then $0302=$0363=$FF; ref slot1 $B6 clears
+  there (last live slot). Ported 2026-12-11: `ram_wipe_d280`
+  at rel1248 +
+  $071F=1 moved before `compute_scroll_params` in the 846 arm
+  (hardware $C4CB tail order; post-wipe $071F starts 0): f1752
+  B6 now exact [0,0,0,1,1,1], SRAM 0 diffs, goldens green.
+  RAM-page rebuild pacing still differs (582 RAM diffs at
+  f1752, mostly stream/scratch pages outside the observable
+  digest) — the remaining rel1247-1291 diff-deletion blocker.
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing

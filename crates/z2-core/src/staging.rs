@@ -2127,6 +2127,23 @@ fn de6c_clamp(ram: &mut [u8], sram: &mut [u8], slot: u8) {
     }
 }
 
+/// Bank7 `$D280` RAM wipe (death->reload load, traced ref f1708 =
+/// port rel1248): zero pages $0700/$0600/$0500/$0400/$0300, then
+/// $00-$DF, then $0302=$0363=$FF (x=$FF store after the $00-$DF
+/// loop wraps). Watch evidence: bank7 $D2B0 store in the last loop.
+pub fn ram_wipe_d280(ram: &mut [u8]) {
+    for page in (0x300..0x800).step_by(0x100) {
+        for b in ram.iter_mut().skip(page).take(0x100) {
+            *b = 0;
+        }
+    }
+    for b in ram.iter_mut().take(0xE0) {
+        *b = 0;
+    }
+    ram_set(ram, 0x302, 0xFF);
+    ram_set(ram, 0x363, 0xFF);
+}
+
 /// Bank0 `$912F` battle-entry spawn (via `$90ED` when `$0759`
 /// != 0; `$0757`/`$0758` sibling branches unported — traced
 /// entries have them 0 at first walk, all zero at reload walk):
