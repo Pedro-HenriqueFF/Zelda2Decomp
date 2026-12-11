@@ -197,6 +197,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank5 `$8390` records + FF | 8 record chunks + $FF run to $84CF (HAND ASM, $8390-$84CF). Gate A PASS. |
 | bank5 `$84D0` pointers/routine | $84D0 chunk + $8500 ptr words + $850D tail + $851A table (HAND ASM, $84D0-$85A0). Gate A PASS. |
 | bank5 `$85A1` extra table/records | 63-word $70xx table + $861F records + FF run (HAND ASM, $85A1-$871A). Gate A PASS. |
+| bank5 `$871B` pattern/records | FC-group pattern table + records + FF run (HAND ASM, $871B-$889F). Gate A PASS. |
 | bank6 `$8000` opening | APU-init routine + $8017 tables + $810F helpers (HAND ASM, $8000-$8159). Gate A PASS. |
 | bank6 `$815A` sound | $815A-$821B sound entries/dispatcher (HAND ASM, $815A-$8269). Gate A PASS. |
 | bank6 `$826A` song load | $826A update + $8289 song select + $82EF header load (HAND ASM, $826A-$8346). Gate A PASS. |
