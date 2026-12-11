@@ -2461,5 +2461,118 @@ ib003:
         asl $057D
 ib04c:
         rts
-.incbin "build/rom.nes", $1305D, $FB3
+; --- Hand asm: bank4 $B04D init/update bodies ($B04D-$B114).
+; $B04D (entry via prior slice bcs $B04D):
+        lda $AF,x
+        beq ib05a
+        dec $AF,x
+        cmp #$10
+        bne ib05a
+        jsr $DC91
+ib05a:
+        lda $60,x
+        pha
+        jsr $DC91
+        pla
+        sta $60,x
+        iny
+        tya
+        cmp $60,x
+        beq ib07a
+        lda $71,x
+        clc
+        adc #$08
+        cmp #$11
+        bcs ib07a
+        lda $AF,x
+        bne ib07a
+        lda #$1F
+        sta $AF,x
+ib07a:
+        lda $0504,x
+        beq ib08d
+        lda $12
+        asl a
+        asl a
+        lda #$00
+        rol a
+        tay
+        lda $AFB6,y
+        sta $71,x
+        rts
+; $B08D:
+ib08d:
+        lda $12
+        and #$01
+        bne ib0a9
+        lda $71,x
+        cmp $AFB9,y
+        beq ib0a9
+        lda $71,x
+        clc
+        adc $AFB7,y
+        sta $71,x
+        bne ib0a9
+        lda #$53
+        sta $0504,x
+ib0a9:
+        rts
+; $B0AA (entry via lda $B0AA,y table + word at $AA70):
+        php
+        sed
+        php
+        lda $12
+        bne ib0b6
+        lda #$D0
+        sta $057E,x
+ib0b6:
+        lda $AF,x
+        and #$7F
+        bne ib0c1
+        lda #$10
+        sta $0504,x
+ib0c1:
+        lda $0504,x
+        cmp #$01
+        bne ib0d7
+        jsr $DBCE
+        bcs ib0d7
+        lda #$06
+        sta $87,y
+        lda #$40
+        sta $044C,y
+ib0d7:
+        lda $AF,x
+        asl a
+        asl a
+        lda #$00
+        rol a
+        tay
+        lda $B0AA,y
+        sta $71,x
+        jsr $DEBE
+        jsr $9E17
+        jsr $DE3D
+        jsr $D6C1
+        lda $A8,x
+        and #$04
+        beq ib0fb
+        jsr $DAC1
+        inc $AF,x
+ib0fb:
+        jmp $DC91
+; $B0FE:
+        lda #$00
+        sta $0499
+        lda #$F0
+        sta $2A,x
+        ldx #$01
+        jsr $C2A6
+        ldx $10
+        cmp #$00
+        bne ib114
+        sta $B6,x
+ib114:
+        rts
+.incbin "build/rom.nes", $13125, $EEB
 
