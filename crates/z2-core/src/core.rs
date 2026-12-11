@@ -1679,6 +1679,77 @@ impl Core {
             527 => self.stage3_tail_frame(18200),
             528 => self.stage3_tail_frame(18200),
             529 => self.stage3_tail_frame(18200),
+            // Stage-3 $87F3 cycle2 (rel992-1009).
+            992 => {
+                staging::stage3_begin(&mut self.m.ram);
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 12);
+            }
+            993 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 23);
+            }
+            994 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 33);
+            }
+            995 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 44);
+            }
+            996 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 56);
+            }
+            997 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 67);
+            }
+            998 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 75);
+                self.stage3_tail_frame(5900);
+            }
+            999 => self.stage3_tail_frame(15500),
+            1000 => self.stage3_tail_frame(17960),
+            1001 => self.stage3_tail_frame(15000),
+            1002 => self.stage3_tail_frame(13860),
+            1003 => self.stage3_tail_frame(13860),
+            1004 => self.stage3_tail_frame(16220),
+            1005 => self.stage3_tail_frame(15480),
+            1006 => self.stage3_tail_frame(15500),
+            1007 => self.stage3_tail_frame(16300),
+            1008 => self.stage3_tail_frame(15500),
+            1009 => self.stage3_tail_frame(15500),
+            // Stage-3 $87F3 cycle3 (rel1580-1598).
+            1580 => {
+                staging::stage3_begin(&mut self.m.ram);
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 12);
+            }
+            1581 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 23);
+            }
+            1582 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 33);
+            }
+            1583 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 44);
+            }
+            1584 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 56);
+            }
+            1585 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 67);
+            }
+            1586 => {
+                let _ = staging::stage3_ptr_table_cols(&mut self.m.ram, &mut self.m.sram, 75);
+                self.stage3_tail_frame(5900);
+            }
+            1587 => self.stage3_tail_frame(15500),
+            1588 => self.stage3_tail_frame(15500),
+            1589 => self.stage3_tail_frame(15500),
+            1590 => self.stage3_tail_frame(15500),
+            1591 => self.stage3_tail_frame(15500),
+            1592 => self.stage3_tail_frame(15500),
+            1593 => self.stage3_tail_frame(15500),
+            1594 => self.stage3_tail_frame(15500),
+            1595 => self.stage3_tail_frame(15500),
+            1596 => self.stage3_tail_frame(15500),
+            1597 => self.stage3_tail_frame(15500),
+            1598 => self.stage3_tail_frame(15500),
             531..=843 => {
                 // Stage-5 $8558 head ($8726 OAM init template;
                 // watch evidence f991 bank0 $873B/$878E).
