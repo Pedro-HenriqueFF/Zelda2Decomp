@@ -193,6 +193,8 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$8470` palette/routine | $8470 entry table + $8500 words + $850C routine (HAND ASM, $8470-$851D). Gate A PASS. |
 | bank4 `$851E` pointer tables | $851E prefix + $8523 main (odd-aligned) + $85A1 extra tables (HAND ASM, $851E-$861E). Gate A PASS. |
 | bank4 `$861F` records | $861F records + FF separator (HAND ASM, $861F-$871A). Gate A PASS. |
+| bank4 `$871B` FC sub-table | FC-marker table + FF run to $889F (HAND ASM, $871B-$889F). Gate A PASS. |
+| bank4 `$871B` FC sub-table | FC-marker table + FF run to $889F (HAND ASM, $871B-$889F). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
 | bank5 `$82C7` tables/records | $82C7 sub-tables + pointed records (HAND ASM, $82C7-$838F). Gate A PASS. |
