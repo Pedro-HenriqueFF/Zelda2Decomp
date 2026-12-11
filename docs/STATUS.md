@@ -601,7 +601,12 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   battle-frame parity only). Remaining: child-spawn slot choice
   ($9B31 free-slot scan: port slot2 vs ref slot1 at f1400) and off-screen
   release ($DE3D conditions; port slots3-5 persist at f1400, ref
-  released).
+  released). Root-caused 2026-12-11: port `de40_tail` only releases on
+  `$1A>=2` (death path); the off-screen path (`$EA32` probes + `$F27D`
+  $C8-bit computation feeding `$DE3D`) is unported in staging — slots
+  never release off-screen, so reload $C9A5 spawns pick wrong free slots
+  (port slots1,2 extra at f1752) and no contact knockback at f1901.
+  Next unit: port `$EA32/$F27D` probes + `$DE3D` release path.
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing
