@@ -1187,5 +1187,160 @@ j9689:
         jsr $DEB8
         jsr $DE40
         jmp $D6C1
-.incbin "build/rom.nes", $156A5, $296B
+; --- Hand asm: bank5 $9695 routines ($9695-$97C3).
+; $9695 (entry unproven: no jsr/jmp xref):
+        ldx #$4A
+        lda $02
+        eor #$03
+        sta $02
+        jmp $F0D7
+; $969A (entry unproven: no jsr/jmp xref):
+        lda #$46
+        jmp $F0CC
+; $969F (entry unproven: no jsr/jmp xref):
+        ldy #$50
+        lda #$02
+        sta $02
+        ldx #$3C
+        jsr $F1F4
+        jsr $F0D7
+        lda $C9
+        pha
+        asl a
+        asl a
+        and #$0F
+        sta $C9
+        lda $2A,x
+        sta $00
+        lda $01
+        clc
+        adc #$10
+        sta $01
+        dec $02
+        ldx #$3C
+        jsr $F1F4
+        lda $00
+        sec
+        sbc $D9
+        jsr $F0D7
+        lda $2A,x
+        sta $0270
+        sta $0278
+        adc #$10
+        sta $0274
+        sta $027C
+        lda $12
+        and #$10
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $05
+        adc $CD
+        sec
+        sbc #$08
+        sta $0273
+        sta $0277
+        lda $CD
+        clc
+        adc #$20
+        sec
+        sbc $05
+        sta $027B
+        sta $027F
+        lda #$F0
+        sta $0271
+        sta $0279
+        lda #$F6
+        sta $0275
+        sta $027D
+        lda $0252
+        sta $0272
+        sta $0276
+        ora #$40
+        sta $027A
+        sta $027E
+        lda $4E,x
+        pha
+        sec
+        sbc #$08
+        sta $4E,x
+        lda $3C,x
+        pha
+        sbc #$00
+        sta $3C,x
+        inx
+        ldy #$01
+        jsr $F2D3
+        ldx $10
+        and #$84
+        beq j975a
+        bpl j974f
+        ldy #$F8
+        sty $0270
+        sty $0274
+j974f:
+        asl a
+        beq j975a
+        ldy #$F8
+        sty $0278
+        sty $027C
+j975a:
+        pla
+        sta $3C,x
+        pla
+        sta $4E,x
+        pla
+        sta $C9
+        rts
+; $9764:
+        lda $12
+        lsr a
+        bcs j9795
+        jsr $DBCE
+        bcs j9795
+        lda #$0C
+        sta $87,y
+        lda $051B,x
+        and #$1F
+        adc $2A,x
+        sbc #$06
+        sta $30,y
+        lda $051C,x
+        and #$0F
+        sbc #$08
+        adc $4E,x
+        sta $54,y
+        lda $3C,x
+        sta $42,y
+        lda #$10
+        sta $77,y
+j9795:
+        rts
+; $9796 (entry unproven: no jsr/jmp xref):
+        lda #$23
+        sta $A1
+        lda #$08
+        sta $C2
+        lda $4E,x
+        sta $4E
+        lda $2A,x
+        sta $2A
+        lda $3C,x
+        sta $3C
+        lda #$02
+        sta $0753
+        lsr a
+        sta $1A
+        sta $B6
+        lsr a
+        sta $B6,x
+        sta $61
+        sta $62
+        sta $63
+        sta $64
+        lda $BC,x
+        sta $BC
+        rts
+.incbin "build/rom.nes", $157D4, $283C
 
