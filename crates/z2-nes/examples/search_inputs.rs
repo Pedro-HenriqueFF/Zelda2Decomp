@@ -361,10 +361,12 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         seen_hp: bool,
         /// Enemy slots cleared (active->$B6==0 transitions) so far.
         kills: u32,
+        /// Type-weighted kill score (type13/33 kills unlock the exit).
+        kill_score: i64,
         /// Previous frame's active-slot bitmask ($B6+s>0), for kill edges.
         prev_active: u8,
     }
-    let score = |r: &Runner, kills: u32| -> i64 {
+    let score = |r: &Runner, kill_score: i64| -> i64 {
         // Kill-reward + progress (2026-12-11: beam4 progress-only died
         // at the right edge to the type13 pair; sword kills on the
         // edge blockers must be rewarded or the beam never fights).
@@ -380,7 +382,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
             }
         }
         let clear_bonus = if any_enemy { 0 } else { 100_000 };
-        clear_bonus + i64::from(kills) * 3000 + scroll * 10 + cc - best
+        clear_bonus + kill_score + scroll * 10 + cc - best
     };
     let active_mask = |r: &Runner| -> u8 {
         let mut m = 0u8;
@@ -392,6 +394,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         m
     };
     let town = |r: &Runner| r.bus.ram_byte(0x706) == 1 || r.bus.ram_byte(0x707) != 0;
+    let init_screen = r.bus.ram_byte(0x561);
     let write_script = |acts: &[u8]| -> Result<(), String> {
         let mut inputs = prefix.clone();
         for &a in acts {
@@ -422,6 +425,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
         acts: Vec::new(),
         seen_hp: r.bus.ram_byte(0x70) != 0,
         kills: 0,
+        kill_score: 0,
         prev_active: init_mask,
     }];
     let mut frame = start;
@@ -441,6 +445,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                 let mut dead = false;
                 let mut seen_hp = node.seen_hp;
                 let mut kills = node.kills;
+                let mut kill_score = node.kill_score;
                 let mut prev_active = node.prev_active;
                 let mut prev_stage = node.runner.bus.ram_byte(0x736);
                 for _ in 0..this_seg {
@@ -461,13 +466,35 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                     }
                     prev_stage = stage_now;
                     let cur_active = active_mask(&nr);
-                    kills += (prev_active & !cur_active).count_ones();
+                    let cleared = prev_active & !cur_active;
+                    kills += cleared.count_ones();
+                    // Type-weighted: edge type13s and bird33 unlock the
+                    // exit (6000/20000); children 3000 (beam5 baseline).
+                    for s in 0..6u16 {
+                        if cleared & (1 << s) != 0 {
+                            kill_score += match nr.bus.ram_byte(0xA1 + s) {
+                                33 => 20_000,
+                                13 => 6_000,
+                                _ => 3_000,
+                            };
+                        }
+                    }
                     prev_active = cur_active;
                 }
                 let mut acts = node.acts.clone();
                 acts.push(a);
                 if town(&nr) {
-                    eprintln!("beam: TOWN CANDIDATE at f{} (score {})", frame + this_seg as u64, score(&nr, kills));
+                    eprintln!("beam: TOWN CANDIDATE at f{} (score {})", frame + this_seg as u64, score(&nr, kill_score));
+                    write_script(&acts)?;
+                    return Ok(());
+                }
+                if nr.bus.ram_byte(0x561) != init_screen {
+                    eprintln!(
+                        "beam: NEW SCREEN ${:02x} (was ${init_screen:02x}) at f{} (score {})",
+                        nr.bus.ram_byte(0x561),
+                        frame + this_seg as u64,
+                        score(&nr, kill_score)
+                    );
                     write_script(&acts)?;
                     return Ok(());
                 }
@@ -476,6 +503,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                     acts,
                     seen_hp,
                     kills,
+                    kill_score,
                     prev_active,
                 };
                 if dead {
@@ -484,7 +512,7 @@ fn run_beam(r: &mut Runner, seed: &[(u64, u8)], out_path: &str) -> Result<(), St
                         best_dead = Some((s, cand_node));
                     }
                 } else {
-                    let s = score(&cand_node.runner, cand_node.kills);
+                    let s = score(&cand_node.runner, cand_node.kill_score);
                     cand.push((s, cand_node));
                 }
             }
