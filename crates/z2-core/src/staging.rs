@@ -3239,7 +3239,8 @@ fn fill_8bfe(ram: &mut [u8], sram: &[u8]) {
 /// Resumable `$8C30` walk: at most `budget` $0480 stores per call
 /// (mid-run cuts resume at persisted $05=y/$06=x/$03=cum).
 /// Returns true on walk exit ($7E incremented).
-pub fn walk_8c30_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
+pub fn walk_8c30_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> (bool, usize) {
+    let mut spent = 0usize;
     loop {
         let y = ram_get(ram, 0x05);
         // $07=1: byte already loaded ($02 tile/$03 cum persist);
@@ -3248,7 +3249,7 @@ pub fn walk_8c30_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
             let cum = e001_step(ram, sram, y);
             if cum >= 0x41 {
                 ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
-                return true;
+                return (true, spent);
             }
             ram_set(ram, 0x07, 1);
             cum
@@ -3260,11 +3261,12 @@ pub fn walk_8c30_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
         while cx != cum {
             if budget == 0 {
                 ram_set(ram, 0x06, cx);
-                return false;
+                return (false, spent);
             }
             ram_set(ram, 0x0480 + u16::from(cx), tile);
             cx = cx.wrapping_add(1);
             budget -= 1;
+            spent += 1;
         }
         ram_set(ram, 0x06, cx);
         ram_set(ram, 0x05, y.wrapping_add(1));
@@ -3275,7 +3277,8 @@ pub fn walk_8c30_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
 /// Resumable `$8BFE` fill: phases in $04 (3=$048B prefill,
 /// 4=$0477 prefill, 2=walk; cursors $05/$06), at most `budget`
 /// stores per call. Returns true when complete ($04 cleared).
-pub fn fill_8bfe_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
+pub fn fill_8bfe_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> (bool, usize) {
+    let mut spent = 0usize;
     if ram_get(ram, 0x04) == 0 {
         ram_set(ram, 0x04, 3);
         ram_set(ram, 0x05, 0x3E);
@@ -3285,10 +3288,11 @@ pub fn fill_8bfe_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
             3 => {
                 let x = ram_get(ram, 0x05);
                 if budget == 0 {
-                    return false;
+                    return (false, spent);
                 }
                 ram_set(ram, 0x048B + u16::from(x), 0x0C);
                 budget -= 1;
+                spent += 1;
                 if x == 0 {
                     ram_set(ram, 0x04, 4);
                     ram_set(ram, 0x05, 0x14);
@@ -3299,11 +3303,12 @@ pub fn fill_8bfe_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
             4 => {
                 let x = ram_get(ram, 0x05);
                 if budget == 0 {
-                    return false;
+                    return (false, spent);
                 }
                 let fill = if ram_get(ram, 0x706) >= 2 { 0x0C } else { 0x0B };
                 ram_set(ram, 0x0477 + u16::from(x), fill);
                 budget -= 1;
+                spent += 1;
                 if x == 0 {
                     ram_set(ram, 0x03, 0);
                     let v0 = ram_get(ram, 0x00).wrapping_add(0x10);
@@ -3312,7 +3317,7 @@ pub fn fill_8bfe_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
                     if col >= 0x4B {
                         ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
                         ram_set(ram, 0x04, 0);
-                        return true;
+                        return (true, spent);
                     }
                     fetch_col_ptr(ram, sram, col);
                     ram_set(ram, 0x05, 0);
@@ -3324,13 +3329,14 @@ pub fn fill_8bfe_step(ram: &mut [u8], sram: &[u8], mut budget: usize) -> bool {
                 }
             }
             2 => {
-                let done = walk_8c30_step(ram, sram, budget);
+                let (done, sp) = walk_8c30_step(ram, sram, budget);
+                spent += sp;
                 if done {
                     ram_set(ram, 0x04, 0);
                 }
-                return done;
+                return (done, spent);
             }
-            _ => return true,
+            _ => return (true, spent),
         }
     }
 }
@@ -3341,23 +3347,25 @@ fn copy_8a4b(ram: &mut [u8]) {
 }
 
 /// Resumable `$8A4B`: descending stores, cursor $05, flag $04=5.
-pub fn copy_8a4b_step(ram: &mut [u8], mut budget: usize) -> bool {
+pub fn copy_8a4b_step(ram: &mut [u8], mut budget: usize) -> (bool, usize) {
     if ram_get(ram, 0x04) == 0 {
         ram_set(ram, 0x04, 5);
         ram_set(ram, 0x05, 0x5F);
     }
+    let mut spent = 0usize;
     loop {
         let y = ram_get(ram, 0x05);
         if budget == 0 {
-            return false;
+            return (false, spent);
         }
         let v = ram_get(ram, 0x470 + u16::from(y));
         ram_set(ram, 0x410 + u16::from(y), v);
         budget -= 1;
+        spent += 1;
         if y == 0 {
             ram_set(ram, 0x04, 0);
             ram_set(ram, 0x05, 0);
-            return true;
+            return (true, spent);
         }
         ram_set(ram, 0x05, y - 1);
     }
@@ -3368,23 +3376,66 @@ pub fn copy_8a4b_step(ram: &mut [u8], mut budget: usize) -> bool {
 /// 0); inc $7E either way. Sequential byte order (overlapping
 /// pages handled naturally).
 fn copy_8a57(ram: &mut [u8]) {
-    let count = ram_get(ram, 0x76) & 0x0F;
-    if count != 0 {
-        let mut y = ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0;
-        let mut left = count;
-        loop {
+    let _ = copy_8a57_step(ram, usize::MAX);
+}
+
+/// Resumable `$8A57` segment copy (standalone idx4 use): cursors
+/// $05=y, $07=left, $08=pair-half persist; $04=7 while running.
+/// Returns (done, stores spent). `segcopy_loop` is the shared
+/// inner loop (caller initializes cursors).
+fn segcopy_loop(ram: &mut [u8], mut budget: usize) -> (bool, usize) {
+    let mut spent = 0usize;
+    loop {
+        if ram_get(ram, 0x07) == 0 {
+            return (true, spent);
+        }
+        let y = ram_get(ram, 0x05);
+        if ram_get(ram, 0x08) == 0 {
+            if budget == 0 {
+                return (false, spent);
+            }
             let a = ram_get(ram, 0x420 + u16::from(y));
             ram_set(ram, 0x410 + u16::from(y), a);
+            budget -= 1;
+            spent += 1;
+            ram_set(ram, 0x08, 1);
+        } else {
+            if budget == 0 {
+                return (false, spent);
+            }
             let b = ram_get(ram, 0x480 + u16::from(y));
             ram_set(ram, 0x470 + u16::from(y), b);
-            y = y.wrapping_add(1);
-            left -= 1;
+            budget -= 1;
+            spent += 1;
+            ram_set(ram, 0x08, 0);
+            ram_set(ram, 0x05, y.wrapping_add(1));
+            let left = ram_get(ram, 0x07) - 1;
+            ram_set(ram, 0x07, left);
             if left == 0 {
-                break;
+                return (true, spent);
             }
         }
     }
-    ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+}
+
+pub fn copy_8a57_step(ram: &mut [u8], budget: usize) -> (bool, usize) {
+    let count = ram_get(ram, 0x76) & 0x0F;
+    if count == 0 {
+        ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+        return (true, 0);
+    }
+    if ram_get(ram, 0x04) == 0 {
+        ram_set(ram, 0x04, 7);
+        ram_set(ram, 0x05, ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0);
+        ram_set(ram, 0x07, count);
+        ram_set(ram, 0x08, 0);
+    }
+    let (done, spent) = segcopy_loop(ram, budget);
+    if done {
+        ram_set(ram, 0x04, 0);
+        ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+    }
+    (done, spent)
 }
 
 /// `$8C57` stream build (idx1/idx2): header from $79/$7A, segment
@@ -3398,7 +3449,9 @@ fn stream_8c57(ram: &mut [u8]) {
 /// header+segment copy run on first entry (flag $04), row cursor
 /// $00/$06 persist across calls. Returns true when complete
 /// (terminator + $79/$7A advance done, $04 cleared).
-pub fn stream_8c57_step(ram: &mut [u8], max_rows: usize) -> bool {
+pub fn stream_8c57_step(ram: &mut [u8], mut budget: usize) -> (bool, usize) {
+    let mut spent = 0usize;
+    // Phase 1 ($04 0->1): header + segment align (free).
     if ram_get(ram, 0x04) == 0 {
         ram_set(ram, 0x302, ram_get(ram, 0x79));
         ram_set(ram, 0x303, ram_get(ram, 0x7A) & 0xE0);
@@ -3406,14 +3459,33 @@ pub fn stream_8c57_step(ram: &mut [u8], max_rows: usize) -> bool {
         ram_set(ram, 0x06, 0);
         let v0 = ram_get(ram, 0x00).wrapping_add(0x10) & 0xF0;
         ram_set(ram, 0x00, v0);
-        copy_8a57(ram);
         ram_set(ram, 0x04, 1);
     }
-    let mut rows = 0usize;
-    loop {
-        if rows >= max_rows {
-            return false;
+    // Phase 7 ($04 1->8): segment copy (inc $7E on completion).
+    if ram_get(ram, 0x04) == 1 {
+        let count = ram_get(ram, 0x76) & 0x0F;
+        if count == 0 {
+            ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+            ram_set(ram, 0x04, 8);
+        } else {
+            ram_set(ram, 0x04, 7);
+            ram_set(ram, 0x05, ram_get(ram, 0x76).wrapping_add(0x10) & 0xF0);
+            ram_set(ram, 0x07, count);
+            ram_set(ram, 0x08, 0);
         }
+    }
+    if ram_get(ram, 0x04) == 7 {
+        let (done, sp) = segcopy_loop(ram, budget);
+        spent += sp;
+        budget = budget.saturating_sub(sp);
+        if !done {
+            return (false, spent);
+        }
+        ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+        ram_set(ram, 0x04, 8);
+    }
+    // Phase 8: descriptor rows (2 stores/row, mid-row resume via $06 parity).
+    loop {
         let yv = ram_get(ram, 0x00);
         let tile = if yv >= 0x60 {
             0x0C
@@ -3424,20 +3496,25 @@ pub fn stream_8c57_step(ram: &mut [u8], max_rows: usize) -> bool {
         if ram_get(ram, 0x7E) != 2 {
             x = x.wrapping_add(1);
         }
-        let mut cnt: i32 = 1;
-        loop {
+        if ram_get(ram, 0x06) & 1 != 0 {
+            x = x.wrapping_add(2);
+        }
+        for _ in 0..2 {
+            if budget == 0 {
+                return (false, spent);
+            }
             let dst = 0x305 + u16::from(ram_get(ram, 0x06));
             ram_set(ram, dst, T87A3.get(usize::from(x)).copied().unwrap_or(0));
             ram_set(ram, 0x06, ram_get(ram, 0x06).wrapping_add(1));
+            budget -= 1;
+            spent += 1;
             x = x.wrapping_add(2);
-            cnt -= 1;
-            if cnt < 0 {
+            if ram_get(ram, 0x06) & 1 == 0 {
                 break;
             }
         }
         let nv = yv.wrapping_add(1);
         ram_set(ram, 0x00, nv);
-        rows += 1;
         if nv & 0x0F == 0 {
             break;
         }
@@ -3452,7 +3529,7 @@ pub fn stream_8c57_step(ram: &mut [u8], max_rows: usize) -> bool {
         ram_set(ram, 0x7A, a & 0x1F);
         ram_set(ram, 0x79, (n79 ^ 0x08) & 0xF8);
     }
-    true
+    (true, spent)
 }
 
 /// `$8A79` stream build (idx5): 8 packed bytes from $0410/$0470
@@ -3463,7 +3540,7 @@ fn stream_8a79(ram: &mut [u8]) {
 
 /// Resumable `$8A79`: at most `max_packs` packs per call; pack
 /// count $0E and started-flag $04 persist across calls.
-pub fn stream_8a79_step(ram: &mut [u8], max_packs: usize) -> bool {
+pub fn stream_8a79_step(ram: &mut [u8], max_packs: usize) -> (bool, usize) {
     let t77 = ram_get(ram, 0x77);
     if ram_get(ram, 0x04) == 0 {
         ram_set(ram, 0x302, ((t77 & 0x10) >> 1) | 0x23);
@@ -3476,7 +3553,7 @@ pub fn stream_8a79_step(ram: &mut [u8], max_packs: usize) -> bool {
     let mut packs = 0usize;
     loop {
         if packs >= max_packs {
-            return false;
+            return (false, packs);
         }
         let y = seg.wrapping_add(ram_get(ram, 0x0E).wrapping_mul(2));
         let cnt = ram_get(ram, 0x0E);
@@ -3508,7 +3585,7 @@ pub fn stream_8a79_step(ram: &mut [u8], max_packs: usize) -> bool {
     ram_set(ram, 0x04, 0);
     ram_set(ram, 0x30D, 0xFF);
     ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
-    true
+    (true, packs)
 }
 
 /// `$8A1A` gate (idx3): proceed copy+refill (inc $7E via fill) or
@@ -3536,7 +3613,7 @@ fn gate_8a1a(ram: &mut [u8], sram: &[u8]) {
 /// Resumable `$8A1A` gate: proceed check, then `$8A4B` copy step,
 /// $01 adjust, `$8BFE` fill step (shared store budget).
 /// Returns true when the gate substep completed.
-pub fn gate_8a1a_step(ram: &mut [u8], sram: &[u8], budget: usize) -> bool {
+pub fn gate_8a1a_step(ram: &mut [u8], sram: &[u8], budget: usize) -> (bool, usize) {
     let t77 = ram_get(ram, 0x77);
     let proceed = if ram_get(ram, 0x562) & 4 != 0 && t77 & 0x0F != 0x0E {
         t77 & 1 != 0
@@ -3545,9 +3622,10 @@ pub fn gate_8a1a_step(ram: &mut [u8], sram: &[u8], budget: usize) -> bool {
     };
     if !proceed {
         ram_set(ram, 0x7E, 6);
-        return true;
+        return (true, 0);
     }
     let mut remaining = budget;
+    let mut spent = 0usize;
     // Copy+adjust run once, before fill starts ($04==0 fresh or
     // $04==5 copy-resume); fill phases ($04=3/4/2) skip straight
     // to the fill step on later calls.
@@ -3557,16 +3635,20 @@ pub fn gate_8a1a_step(ram: &mut [u8], sram: &[u8], budget: usize) -> bool {
         } else {
             0x5F
         };
-        if !copy_8a4b_step(ram, remaining) {
-            return false;
+        let (cdone, cspent) = copy_8a4b_step(ram, remaining);
+        spent += cspent;
+        remaining = remaining.saturating_sub(cspent);
+        if !cdone {
+            return (false, spent);
         }
-        remaining = remaining.saturating_sub(start + 1);
+        let _ = start;
         let y = usize::from((ram_get(ram, 0x562) & 4) >> 2);
         let off: u8 = [0x01, 0xFF][y];
         let col = ram_get(ram, 0x75).wrapping_add(off);
         ram_set(ram, 0x01, col);
     }
-    fill_8bfe_step(ram, sram, remaining)
+    let (fdone, fspent) = fill_8bfe_step(ram, sram, remaining);
+    (fdone, spent + fspent)
 }
 
 /// `$88B3` dispatch by $7E (stage-3 substep; upload is caller's).
@@ -3585,17 +3667,14 @@ pub fn builder_88b3(ram: &mut [u8], sram: &[u8]) {
 /// cuts resume mid-substep; budget unit is substep stores for
 /// copy/fill/walk, rows for $8C57, packs for $8A79). Returns
 /// true when the substep completed.
-pub fn stage3_substep(ram: &mut [u8], sram: &[u8], budget: usize) -> bool {
+pub fn stage3_substep(ram: &mut [u8], sram: &[u8], budget: usize) -> (bool, usize) {
     match ram_get(ram, 0x7E) {
         0 => fill_8bfe_step(ram, sram, budget),
         1 | 2 => stream_8c57_step(ram, budget),
         3 => gate_8a1a_step(ram, sram, budget),
-        4 => {
-            copy_8a57(ram);
-            true
-        }
+        4 => copy_8a57_step(ram, budget),
         5 => stream_8a79_step(ram, budget),
-        _ => true,
+        _ => (true, 0),
     }
 }
 
@@ -6438,7 +6517,7 @@ mod tests {
         // Resumable gate in 7-store slices.
         let mut b = [0u8; 0x800];
         setup(&mut b);
-        while !gate_8a1a_step(&mut b, &sram, 7) {}
+        while !gate_8a1a_step(&mut b, &sram, 7).0 {}
         assert_eq!(&a[0x410..0x4D0], &b[0x410..0x4D0]);
         assert_eq!(a[0x7E], b[0x7E]);
     }
