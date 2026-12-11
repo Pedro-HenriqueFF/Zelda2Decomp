@@ -252,5 +252,32 @@ i82d7:
         .byte $5C, $5D, $5E, $5F, $4B, $85, $D1
 ; --- Hand asm: bank4 $83DC FF padding ($83DC-$846F).
         .res $94, $FF
-.incbin "build/rom.nes", $10480, $3B90
+; --- Hand asm: bank4 $8470 palette table + $8500 words + $850C routine ($8470-$851D).
+; $8470-$84FF data (lda $8470,y at bank7 $CE3E copy loop, 16-byte entries):
+        .byte $22, $30, $12, $16, $22, $0F, $10, $30, $22, $27, $17, $0F, $22, $30, $10, $00
+        .byte $22, $30, $12, $16, $22, $0F, $1C, $3C, $22, $27, $17, $0F, $22, $30, $10, $00
+        .byte $22, $30, $12, $16, $22, $0F, $06, $26, $22, $27, $17, $0F, $22, $30, $10, $00
+        .byte $22, $30, $12, $16, $22, $0F, $03, $23, $22, $27, $17, $0F, $22, $30, $10, $00
+        .byte $22, $30, $12, $16, $22, $0F, $0A, $2A, $22, $27, $17, $0F, $22, $30, $10, $00
+        .byte $22, $30, $12, $16, $22, $0F, $05, $25, $22, $27, $17, $0F, $22, $30, $10, $00
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $00, $10, $30, $FF, $0C, $1C, $3C
+        .byte $FF, $0F, $06, $26, $FF, $00, $10, $30, $FF, $0F, $0A, $2A, $FF, $00, $10, $30
+        .byte $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF, $FF
+; $8500-$850B data (pointer words $833D,$833D,$8379,$8391,$FFFF,$FFFF; lda $8500,y at bank7 $DFE4/$FEE1):
+        .byte $3D, $83, $3D, $83, $79, $83, $91, $83, $FF, $FF, $FF, $FF
+; $850C:
+        pha
+        and #$C0
+        clc
+        rol a
+        rol a
+        rol a
+        tay
+        dey
+        pla
+        cmp $83D9,y
+        rts
+; $851A-$851D padding:
+        .byte $00, $00, $00, $00
+.incbin "build/rom.nes", $1052E, $3AE2
 
