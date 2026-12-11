@@ -3614,6 +3614,46 @@ pub fn oam_init_80e5(ram: &mut [u8]) {
     }
 }
 
+/// Bank0 `$8726` OAM init (called from `$8558` head every battle
+/// frame): base writes entries 0/1 ($84/$8C X, $6D Y, $F5 tile,
+/// $40 attr), $0562-split entry0 tile/attr ($77/$7B by $7D&8,
+/// attr bit0<<6 or $40/0), then 15-entry fill $0208+4k
+/// (Y=$10k, tile $FF, attr $01, X $F8). (Watch: bank0 $873B/
+/// $878E at battle entry f991.)
+pub fn oam_init_8726(ram: &mut [u8]) {
+    ram_set(ram, 0x203, 0x84);
+    ram_set(ram, 0x207, 0x8C);
+    ram_set(ram, 0x200, 0x6D);
+    ram_set(ram, 0x204, 0x6D);
+    ram_set(ram, 0x205, 0xF5);
+    ram_set(ram, 0x206, 0x40);
+    let code = ram_get(ram, 0x562);
+    let t7d = ram_get(ram, 0x7D);
+    let dex2 = t7d != 0 && t7d & 8 == 0;
+    if code < 4 {
+        ram_set(ram, 0x202, (code & 1) << 6);
+        let mut x = 0x77u8;
+        if dex2 {
+            x = x.wrapping_sub(2);
+        }
+        ram_set(ram, 0x201, x);
+    } else {
+        let mut x = 0x7Bu8;
+        if code != 4 {
+            x = x.wrapping_sub(2);
+        }
+        ram_set(ram, 0x201, x);
+        ram_set(ram, 0x202, if dex2 { 0 } else { 0x40 });
+    }
+    for k in 0..15u16 {
+        let y = 4 * k;
+        ram_set(ram, 0x208 + y, (k as u8) << 4);
+        ram_set(ram, 0x209 + y, 0xFF);
+        ram_set(ram, 0x20A + y, 0x01);
+        ram_set(ram, 0x20B + y, 0xF8);
+    }
+}
+
 /// Bank0 `$968D` score-threshold check: when score16
 /// $0775:$0776 >= threshold16 $0771:$0770, set $074C=1 (closes
 /// the next NMI tail gate — frozen frame).

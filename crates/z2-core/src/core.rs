@@ -1368,6 +1368,12 @@ impl Core {
                     self.m.oam[8..32].copy_from_slice(&self.m.ram[0x208..0x220]);
                     self.m.oam[248..256].copy_from_slice(&self.m.ram[0x2F8..0x300]);
                 }
+                if (891..=988).contains(&rel) {
+                    // Walk2 template entries ($8726 battle fill):
+                    // entry1 + entries8-19 shadow-exact.
+                    self.m.oam[4..8].copy_from_slice(&self.m.ram[0x204..0x208]);
+                    self.m.oam[32..80].copy_from_slice(&self.m.ram[0x220..0x250]);
+                }
                 if (167..=507).contains(&rel) {
                     self.m.oam[80..96].copy_from_slice(&self.m.ram[0x250..0x260]);
                 }
@@ -1620,6 +1626,11 @@ impl Core {
                 // Stage-2 entry regs (bank0 $8149; block009 §1.3).
                 staging::stage2_entry(&mut self.m.ram);
             }
+            531..=843 => {
+                // Stage-5 $8558 head ($8726 OAM init template;
+                // watch evidence f991 bank0 $873B/$878E).
+                staging::oam_init_8726(&mut self.m.ram);
+            }
             1578 => {
                 // Cycle-3 stage-1 $CCAF seed.
                 staging::ccaf_seed(&mut self.m.ram, &self.m.sram);
@@ -1630,6 +1641,7 @@ impl Core {
                 // attempt frames run the directional step (scan on
                 // $70!=0 never matches in-window -> falls to $8601).
                 // Frozen-frame slips (17-18f vs 16f base) unmodelled.
+                staging::oam_init_8726(&mut self.m.ram);
                 if self.m.ram[0x7D] != 0 {
                     let _ = staging::tail_86af(&mut self.m.ram, &self.m.sram);
                 } else {
@@ -2132,7 +2144,13 @@ impl Core {
             self.m.ram[0x9F] = 1;
             self.m.ram[0xC8] = 0;
             self.m.ram[0x13] = 0;
-            staging::ec02_object(&mut self.m.ram, &self.prg[7 * 16384..8 * 16384]);
+            // Spawn entry only ($0561==0): on screen39 the
+            // $8726 battle template (entry1 tile $F5) survives —
+            // hardware place_link there builds entries2-7 via
+            // $EBF0, leaving entry1 untouched (shadow probe).
+            if self.m.ram[0x561] == 0 {
+                staging::ec02_object(&mut self.m.ram, &self.prg[7 * 16384..8 * 16384]);
+            }
             self.m.ram[0x75C] = 4;
             staging::stage10_8ce1(&mut self.m.ram, &self.m.sram);
             self.m.oam[0] = 0x0E;
