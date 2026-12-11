@@ -57,7 +57,13 @@ fn load_rom() -> Option<(Vec<u8>, Vec<u8>)> {
 fn run_golden(name: &str) {
     let rows = parse_golden(name);
     let Some((prg, chr)) = load_rom() else {
-        eprintln!("no local .nes ROM; skipping golden {name}");
+        assert!(
+            std::env::var_os("Z2_REQUIRE_ROM").is_none(),
+            "Z2_REQUIRE_ROM is set but no local .nes ROM was found at the repo root"
+        );
+        eprintln!(
+            "no local .nes ROM; skipping golden {name} (set Z2_REQUIRE_ROM=1 to fail instead)"
+        );
         return;
     };
     let mut core = Core::new(prg, chr);

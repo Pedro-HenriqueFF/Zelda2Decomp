@@ -20,7 +20,7 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `crates/z2-core` pure deterministic simulation. NO wgpu/winit/IO/GPU. Input → state+framebuffer.
 - `crates/z2-nes`  headless reference (6502/MMC1/PPU-state) generating/verifying traces from the ROM.
 - `crates/z2-app`  wgpu+winit window. Presentation only; must not influence simulation.
-- `docs/STATUS.md` work ledger (unit, bank/addr, state, evidence, next). `docs/MAP.md` labels/RAM map.
+- `docs/STATUS.md` work ledger (unit, bank/addr, state, evidence, next; `**NEXT:**` pointer = immediate unit). `docs/MAP.md` labels/RAM map. `docs/ROADMAP.md` phased plan to full equivalence + playable app (audit traceability).
 - `docs/SETUP.md` machine setup (ROM placement, toolchains, Windows/WSL notes).
 - `tools/`         extraction/trace scripts. Golden tests store hashes, not ROM bytes.
 
@@ -29,7 +29,10 @@ framebuffer) for identical inputs. Never claim B beyond traced scenarios in STAT
 - `cargo test --workspace`
 - `cargo test -p z2-core --test golden_boot <name>`  # single port-golden test (boot_zero / start_file_select)
 - `make -C asm check`                            # rebuild + SHA256 compare (no diff tolerated)
+- `make setup`                                   # once per clone: hooksPath + exact ROM/ca65/FCEUX presence report
+- `make baseline`                                # session-start baseline (state + checker/docs/Gate A/workspace/goldens, fails loudly without ROM)
 - `tools/check_asm_slice.py [--segment PRG0]`     # incbin arithmetic + listing-vs-ROM diff + segment totals + jmp-label scan (run before Gate A on asm slices)
+- `python3 tools/check_docs.py`                  # STATUS-number drift + stale-phrase regression (in pre-commit hook + CI)
 - `python3 -m unittest discover -s tools -p 'test_*.py'`  # tooling negative tests (checker/ff_chunk regression net)
 - `git config core.hooksPath .githooks`           # once per clone: checker+Gate A pre-commit hook (.githooks/pre-commit)
 - `tools/ff_chunk.py <start_hex> <len_hex> <old_incbin_line> [base_hex]`  # $FF run slice (.res) with asserted arithmetic

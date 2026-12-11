@@ -484,6 +484,7 @@ assets.rs scaffolding: 62877 lines, 24 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Docs: machine SETUP + Windows notes | done | docs/SETUP.md (ROM placement/SHA256, cc65/Rust/Python, verify checklist, pure-Windows vs WSL2 matrix, troubleshooting) + .gitattributes LF enforcement; AGENTS layout updated |
 | Docs: OpenCode install + session starter prompt | done | SETUP.md §§5-6: WSL2/native install commands, clone-inside-WSL guidance, copy-paste starter prompt (AGENTS+STATUS read, baseline gates, one-unit-per-commit loop, ROM/toolchain stop rule) |
 | Asm split: per-bank .include files (plan 2.1/Q4b) | done | zelda2.s (14382 lines) split to bank0.s-bank7.s + 35-line main (HDR/CHR stay); checker+sync parsers expand .include. Gate A byte-identical, sync output ZERO diff vs pre-split, checker PASS |
+| Roadmap + Phase 0 workflow hardening (2026-12-11 audit) | done | `docs/ROADMAP.md` (phases 0–7 + audit traceability); `Z2_REQUIRE_ROM=1` guard in ROM-backed tests (Make verify targets set it — silent-skip false-green closed); `make setup/baseline/verify-release/clean-local`; `tools/check_docs.py` (test-count/assets/GAMEPLAY-refs/stale-phrases, in hook+CI, 4 new tool tests); CI gains Python tests; `verify-full` FCEUX no longer `\|\| true`-masked; SETUP starter refreshed (no ca65-PATH claim, NEXT-pointer rule), `docs/SCOUTS.md` registry, examples index in GOLDEN.md, LICENSE added; stale Limitations fragments pruned (`$C690`/`$D625` already ported) |
 
 ## Limitations / unverified (do not build claims on these)
 
@@ -512,16 +513,17 @@ assets.rs scaffolding: 62877 lines, 24 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
   `$9AEA`+`$FED0` strip builder (ported), `$9A04` stage-9 driver
   (ported), `$FD82` attr upload (ported), `$D2BD` NT clears +
   rel124 mirroring flip (wired), `$0770` load state (generic
-  construction ported). Remaining: `$0732-$0735` still traced
-  values ($C690 generic computation pending), `$D625` enemy loop
-  skipped in driver, walk scroll/enemy diffs still asset-driven,
-  `$C4CB` record selection now PORTED (`staging::select_screen_records`,
-  wired in `core.rs` for spawn/screen39; remaining: `$C5F9` tail constants
+  construction ported). `$C690` scroll params and the `$D625` enemy
+  loop are ported+wired (see completed rows); walk scroll/enemy diffs
+  outside the computed windows (rel166-507/890-988) still asset-driven.
+  `$C4CB` record selection PORTED (`staging::select_screen_records`,
+  wired in `core.rs` for spawn/screen39); remaining: `$C5F9` tail constants
   (`$071B/$0720/$0732-$0735` via `$C690` x-index) are still traced values —
   generalization needs a third-screen trace).
-- **Gameplay movement is diff/series-driven:** load phases, walk scrolling and
-  enemy sprites in `z2-core` come from trace-derived per-frame diffs and scroll
-  series (assets.rs provenance), not yet routine ports. Link world physics
+- **Gameplay movement is diff/series-driven:** outside the computed windows
+  (rel166-507/890-988), load phases, walk scrolling and enemy sprites in
+  `z2-core` still come from trace-derived per-frame diffs and scroll series
+  (assets.rs provenance), not yet routine ports. Link world physics
   (collision, camera) is reproduced behaviorally for the spawn area only;
   `$2007` read buffering still unmodelled (may affect later areas).
   `$D2EC` engine itself is ported (unit-tested); screen staging traced:
@@ -586,6 +588,8 @@ assets.rs scaffolding: 62877 lines, 24 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 - `$2007` read path clones CHR per access (correct, slow) — optimise when rendering lands.
 
 ## Next units (in order; "continue" = first unfinished)
+
+**NEXT:** Q7 burn-down continues with the FS statics group (ROADMAP Phase 3.1), alternating with Q6/Q3 trace attempts and Phase 2 fidelity units (post-unpause `$2005` first). Phase 0 (workflow hardening) done 2026-12-11 — see `docs/ROADMAP.md`.
 
 1. ~~**Independent-oracle cross-check**~~ — done (see Gates). Re-run after each emulation
    change: `tools/oracle/run_cross_check.sh [frames] [start_frame]`.

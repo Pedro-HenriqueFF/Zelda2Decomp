@@ -25,7 +25,11 @@ fn find_rom() -> Option<Vec<u8>> {
 #[test]
 fn real_rom_boots_for_two_frames() {
     let Some(bytes) = find_rom() else {
-        eprintln!("no local .nes ROM found; skipping real-ROM smoke test");
+        assert!(
+            std::env::var_os("Z2_REQUIRE_ROM").is_none(),
+            "Z2_REQUIRE_ROM is set but no local .nes ROM was found at the repo root"
+        );
+        eprintln!("no local .nes ROM found; skipping real-ROM smoke test (set Z2_REQUIRE_ROM=1 to fail instead)");
         return;
     };
     let rom = Rom::parse(&bytes).expect("rom parses");

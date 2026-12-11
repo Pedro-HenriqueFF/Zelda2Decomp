@@ -10,5 +10,6 @@ if ! ls ./*.nes >/dev/null 2>&1; then
     exit 1
 fi
 python3 tools/check_asm_slice.py
+python3 tools/check_docs.py
 make -C asm check >/dev/null
-echo "pre-commit: checker + Gate A PASS"
+echo "pre-commit: checker + docs + Gate A PASS"

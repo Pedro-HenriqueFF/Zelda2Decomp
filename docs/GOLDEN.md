@@ -13,8 +13,8 @@ Reference-emulator `state_digest` mixes tagged regions into one running hash:
 `7`=CPU regs (a,x,y,sp,pc,status), `8`=APU write log so far, `9`=framebuffer
 (palette indices, 256×240). `FrameRecord` also carries `framebuffer_digest` (tag 9 alone).
 Tag mixing: `hash ^= tag * 0x9e3779b97f4a7c15`, then per byte `hash ^= b; hash *= prime`,
-region ends with `hash ^= len * prime`. Port-framebuffer goldens (when they exist)
-digest the 256×240 palette-index framebuffer the same plain way (`Framebuffer::digest`).
+region ends with `hash ^= len * prime`. The port (`z2-core`) digests the
+256×240 palette-index framebuffer the same plain way (`Framebuffer::digest`).
 
 ## Records
 
@@ -48,6 +48,29 @@ transitions with Right held from f700). Tests:
 `z2-nes/tests/golden_boot.rs` (all columns) and `z2-core/tests/golden_boot.rs`
 (fb + observable — the port Gate B check; requires local ROM for both).
 Recorded with `cargo run -p z2-nes --example record_golden -- <out> <frames> <pulse_at|-1> [pulse_len]`.
+
+## Diagnostic examples index
+
+`crates/z2-nes/examples/` (all take frames/script args in their docstrings):
+
+| Example | Answers |
+|---|---|
+| `record_golden` | Record/re-record a golden (STATUS root-cause note required) |
+| `search_inputs` | Reactive input search toward a target screen (Q2/Q6; env knobs in docstring) |
+| `trace_boot` | Where is the CPU each frame, zero input |
+| `trace_stream` | `$0300` stream-buffer writes + `$D2EC` upload entries (parsed blocks) per frame |
+| `trace_upload` | `$D2EC` upload calls: entry ptr, `$0725`, `$0561`, mapper banks |
+| `trace_ppu_writes` | PPU/mapper writes with dot timestamps in one frame (split timing) |
+| `trace_lines` | Scroll state at each scanline boundary in one frame |
+| `trace_name` | Name-entry mode-var writes (`$0725/$0726/$0736/$073B/$073E`) + PC histogram |
+| `trace_c755` | `$C755/$C89D` interpreter entries + SRAM buffers after return |
+| `pc_watch` | PC-fetch counts in watched ranges (asm entry/debt evidence) |
+| `watch_nmi` | NMI entry counts + `INC $0012` executions |
+| `dump_frames` | Per-frame region dump for the FCEUX oracle cross-check |
+| `dump_scroll` | Per-frame scroll (t, fine_x, ctrl) at the line-23 boundary |
+| `probe_inputs` | Scripted run dumped in `dump_frames` layout (+ `.fb`) |
+
+`crates/z2-core/examples/dump_frames`: port framebuffers per frame (palette indices).
 
 ## Rules
 

@@ -53,7 +53,13 @@ fn parse_golden(name: &str) -> Vec<FrameRecord> {
 fn run_golden(name: &str) -> (Vec<FrameRecord>, Vec<FrameRecord>) {
     let expected = parse_golden(name);
     let Some(bytes) = find_rom() else {
-        eprintln!("no local .nes ROM; skipping golden {name}");
+        assert!(
+            std::env::var_os("Z2_REQUIRE_ROM").is_none(),
+            "Z2_REQUIRE_ROM is set but no local .nes ROM was found at the repo root"
+        );
+        eprintln!(
+            "no local .nes ROM; skipping golden {name} (set Z2_REQUIRE_ROM=1 to fail instead)"
+        );
         return (expected, Vec::new());
     };
     let rom = Rom::parse(&bytes).expect("rom parses");

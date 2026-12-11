@@ -22,5 +22,8 @@ make -C asm check             # requires local ROM + ca65 (see asm/Makefile)
 cargo run -p z2-app           # window smoke test; needs a display/GPU, not a gate
 ```
 
-Status: Phase 0 infrastructure (see `docs/STATUS.md`). PPU rendering, the title-screen
-vertical slice, and audio are upcoming units in the ledger — not yet implemented.
+Status: Gate A complete (all 8 PRG banks hand-written, byte-identical rebuild).
+Gate B covers the traced scenarios boot → title → file-select → name entry →
+gameplay spawn → screen-39 walk (`next_screen` golden); the remaining work
+(towns/dungeons/bosses, APU, playable app shell wiring) is phased in
+`docs/ROADMAP.md`. Audio is register-write-log only so far.

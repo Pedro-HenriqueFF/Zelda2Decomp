@@ -124,5 +124,71 @@ class FFChunkTests(unittest.TestCase):
         self.assertIn("not all $FF", r.stderr)
 
 
+class CheckDocsTests(unittest.TestCase):
+    """check_docs.py must catch the drift it was written for (ROADMAP Phase 0)."""
+
+    def run_checker(self, root):
+        return subprocess.run(
+            [sys.executable, str(REPO / "tools" / "check_docs.py"), "--root", str(root)],
+            capture_output=True, text=True,
+        )
+
+    def make_root(self, root, status_extra="", assets_lines=6, n_tests=2):
+        (root / "crates/z2-core/src").mkdir(parents=True)
+        (root / "crates/z2-core/tests").mkdir(parents=True)
+        (root / "docs").mkdir(parents=True)
+        assets = ["pub static GAMEPLAY_DIFFS: &[u8] = &[];"] + \
+                 ["pub static GAMEPLAY_SCROLL: &[u8] = &[];"] + \
+                 ["// filler"] * (assets_lines - 2)
+        (root / "crates/z2-core/src/assets.rs").write_text("\n".join(assets) + "\n")
+        (root / "crates/z2-core/tests/t.rs").write_text("#[test]\n" * n_tests)
+        fmt = lambda n: f"{n:,}"
+        status = (
+            f"| Automated tests | {n_tests} passing |\n"
+            f"assets.rs scaffolding: {assets_lines} lines, 2 statics (GAMEPLAY)\n"
+            f"- Q7 [PORT] assets.rs scaffolding burn-down ({fmt(assets_lines)} lines tracked; "
+            f"GAMEPLAY_DIFFS l.1 + GAMEPLAY_SCROLL l.2 dominate)\n"
+            "**NEXT:** test pointer\n"
+            + status_extra
+        )
+        (root / "docs/STATUS.md").write_text(status)
+        for name in ("README.md", "docs/SETUP.md", "docs/GOLDEN.md"):
+            (root / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / name).write_text("clean\n")
+        return root
+
+    def test_happy_path_passes(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.make_root(pathlib.Path(td))
+            r = self.run_checker(root)
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_test_count_drift_caught(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.make_root(pathlib.Path(td), n_tests=3)
+            # STATUS still claims 3 via n_tests param; tamper the crates count instead:
+            (root / "crates/z2-core/tests/t.rs").write_text("#[test]\n" * 2)
+            r = self.run_checker(root)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("automated tests", r.stdout)
+
+    def test_stale_phrase_caught(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.make_root(pathlib.Path(td))
+            (root / "README.md").write_text("Phase 0 infrastructure\n")
+            r = self.run_checker(root)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("stale phrase", r.stdout)
+
+    def test_missing_next_pointer_caught(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = self.make_root(pathlib.Path(td))
+            p = root / "docs/STATUS.md"
+            p.write_text(p.read_text().replace("**NEXT:** test pointer\n", ""))
+            r = self.run_checker(root)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn("NEXT", r.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

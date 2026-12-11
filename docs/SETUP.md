@@ -18,10 +18,11 @@ golden hashes) is committed.
 
 Notes:
 
-- Build tools look for `tools/cc65/usr/bin/ca65` first, else `ca65`
-  on PATH (`asm/Makefile`, `tools/check_asm_slice.py`,
-  `tools/sync_status.py`). A system install is enough; the local
-  extraction (Ubuntu cc65 2.19) is just the proven copy.
+- Toolchain lookup differs per tool: `asm/Makefile` prefers `ca65` on
+  PATH, else `tools/cc65/usr/bin/ca65`; `tools/check_asm_slice.py` and
+  `tools/sync_status.py` prefer the local extraction, else PATH. Either
+  source works — Gate A's SHA256 match is the proof. (`ca65` does not
+  need to be on PATH when the local extraction is present.)
 - `z2-core`/`z2-nes` have minimal dependencies; the full workspace
   build fetches `wgpu` etc. for `z2-app` from crates.io on first build.
 
@@ -38,9 +39,10 @@ sha256sum "Zelda II - The Adventure of Link (USA).nes"
 # ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c
 ```
 
-Without the ROM: Gate A and the asm checker cannot run and z2-nes
-ROM-backed tests skip gracefully; z2-core port goldens (committed
-trace hashes) still pass.
+Without the ROM: Gate A and the asm checker cannot run and all
+ROM-backed tests (z2-nes goldens, z2-core port goldens) **skip
+silently** — they pass vacuously. Set `Z2_REQUIRE_ROM=1` (the Make
+verify targets do) to turn a missing ROM into a loud failure.
 
 ## 3. Clone and verify
 
@@ -49,11 +51,13 @@ git clone <your-remote-url> Zelda2Decomp
 cd Zelda2Decomp
 # copy the ROM + (optionally) tools/cc65 and tools/fceux extractions here
 
+make setup                 # hooksPath + exact ROM/ca65/FCEUX presence report
+make baseline              # full session-start baseline (fails loudly without ROM)
 make -C asm check          # GATE A PASS (byte-identical rebuild)
 cargo test --workspace     # 98 passing
 make verify-fast           # checker + Gate A + tests + next_screen golden
-git config core.hooksPath .githooks   # optional: checker+Gate A on every commit
-python3 -m unittest discover -s tools -p 'test_*.py'   # asm-tooling negative tests
+python3 tools/check_docs.py            # STATUS-number drift checker
+python3 -m unittest discover -s tools -p 'test_*.py'   # tooling negative tests
 ```
 
 `asm/build/rom.nes` is auto-copied from the root ROM by the Makefile;
@@ -142,29 +146,29 @@ First read AGENTS.md and docs/STATUS.md (queue + limitations), check
 `git log --oneline -5` and `git status`, then run the baseline:
 `python3 tools/check_asm_slice.py`, `make -C asm check`,
 `cargo test --workspace`, `cargo test -p z2-core --test golden_boot`.
-All must pass — the ROM sits at the repo root (SHA256 ad8c0fbc…680c)
-and ca65 must be on PATH. If baseline fails on a missing ROM or
-toolchain, stop and report exactly what is missing.
+All must pass — the ROM sits at the repo root (SHA256 ad8c0fbc…680c).
+ca65 resolves via PATH *or* the tools/cc65/ fallback (asm/Makefile);
+Gate A passing is the proof, PATH is not required. `make baseline`
+runs exactly this and fails loudly (Z2_REQUIRE_ROM=1) if the ROM is
+missing. If baseline fails on a missing ROM or toolchain, stop and
+report exactly what is missing.
 
-State at handoff (2026-12-11): Gate A is DONE — all 8 PRG banks are
-hand-written asm (incbin 0, byte-identical rebuild; see STATUS
-coverage). Local main is a few docs/tools commits ahead of
-origin/main, pushed manually by the user: NEVER force-push; if an
-SSH push is blocked (passphrase agent), report back and stop.
-Next work is Gate B: first unfinished item in STATUS "Next units"
-— Q7 assets.rs burn-down first (TITLE/OAM statics via their
-generating routines), alternating with Q6/Q3 third-screen trace
-attempts and fidelity residuals. Q4/Q5 are done; Q3/Q6 remain
-blocked on the screen39 bird encounter (see STATUS Limitations).
+State source of truth: STATUS "Next units" **NEXT:** pointer +
+docs/ROADMAP.md phase table (do not rely on dated handoff prose).
+Gate A is DONE (all 8 banks hand-written, incbin 0). Local main may
+be ahead of origin/main, pushed manually by the user: NEVER
+force-push; if an SSH push is blocked (passphrase agent), report
+back and stop. PORT cadence: alternate Q7 burn-down units with
+Q6/Q3 trace attempts and fidelity residuals; Q3/Q6 remain blocked
+on the screen39 bird encounter (see STATUS Limitations).
 
 Workflow (orchestrator model, retained): you are the sole writer /
-integrator. Persistent scout subagents (resume by sessionID:
-bank4 ses_d9d9b22e2ffecuB0X6jyYTMXNq, bank5
-ses_d9d9b22e0ffetY1bz5ixya9CVy, freed ses_d9d9b22daffe2kGDej63vFqTCX,
-support ses_d9d96ea94ffebK9Bu3KVLh9ZRD) act as read-only research /
-trace-search roles. Handoffs are file-based: scouts write draft
-blocks to /tmp/opencode/<area>/blockNNN.<ext> and return the path;
-you read the file (never paste from rendered message text).
+integrator. Scout subagents are read-only research / trace-search
+roles registered in docs/SCOUTS.md (session IDs + liveness — verify
+a scout resumes before relying on it; handoffs are file-based so a
+dead scout is simply replaced). Scouts write draft blocks to
+/tmp/opencode/<area>/blockNNN.<ext> and return the path; you read
+the file (never paste from rendered message text).
 
 Execute exactly one smallest verified unit, prove it per AGENTS.md
 tiered verification (Gate A for asm touches, goldens for port work;
