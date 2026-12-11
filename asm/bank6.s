@@ -773,5 +773,228 @@ k90e3:
         .byte $00, $43, $00, $3F, $00, $3B, $00, $38, $00, $35, $00, $32, $00, $2F, $00, $2C
         .byte $00, $2A, $00, $28, $00, $25, $00, $23, $00, $21, $00, $1F, $00, $1D, $00, $1C
         .byte $00, $1A
-.incbin "build/rom.nes", $1921B, $2DF5
+; --- Hand asm: bank6 $920B/$92F4 dispatchers + $929C/$93AE tick routines ($920B-$93AD).
+; $920B (jsr $9010), $92F4 (jsr $9016) entries; $93AE entry at $9331 byte-encoded
+; below (next slice). $9398 shared tail: jmp $92F1 here, bne $9398 at $93C1 next slice.
+; $920B:
+        ldy $E9
+        lda $07FA
+        lsr $E9
+        bcs k9221
+        lsr $E9
+        bcs k9230
+        lsr a
+        bcs k9264
+        lsr a
+        bcs k9264
+        jmp $9290
+k9221:
+        ldx #$C0
+        lda #$04
+        sty $07FA
+        stx $07EE
+        sta $07ED
+        bne k924b
+k9230:
+        sty $07FA
+        ldx #$C0
+        stx $07EE
+        ldx #$03
+        stx $07DA
+        lda #$08
+        bne k9243
+k9241:
+        lda #$05
+k9243:
+        sta $07ED
+        lda #$18
+        sta $07EC
+k924b:
+        tya
+        asl a
+        tay
+        lda $917B,y
+        sta $4012
+        lda $917C,y
+        sta $4013
+        lda #$0F
+        sta $4010
+        lda #$0F
+        sta $4015
+k9264:
+        dec $07EE
+        beq k928b
+        lda $07FA
+        cmp #$01
+        beq k927f
+        dec $07EC
+        bne k927f
+        inc $07DA
+        ldy $07DA
+        cpy #$08
+        bcc k9241
+k927f:
+        lda $07ED
+        beq k9290
+        dec $07ED
+        beq k9290
+        bne k9296
+k928b:
+        lda #$00
+        sta $07FA
+k9290:
+        lda #$0F
+        sta $4015
+        rts
+k9296:
+        lda #$1F
+        sta $4015
+        rts
+k929c:
+        ldx #$00
+        stx $EC
+        stx $07FC
+        stx $07E1
+        stx $07FA
+        stx $07E0
+        stx $07DF
+        ldx #$10
+        stx $4000
+        stx $400C
+        ldx #$0F
+        stx $4015
+        bne k92fd
+k92be:
+        lda #$18
+        sta $07F9
+        sty $07FF
+        ldx #$95
+        ldy #$E3
+        lda #$52
+        jsr $903F
+k92cf:
+        lda $07F9
+        cmp #$0C
+        bne k92db
+        lda #$4E
+        jsr $9042
+k92db:
+        jmp $939E
+k92de:
+        sty $07FF
+        lda #$02
+        sta $07F9
+k92e6:
+        ldx #$9C
+        ldy #$82
+        jsr $9031
+        ldx #$90
+        lda #$08
+        jmp $9398
+; $92F4:
+        ldy $EF
+        lda $07FF
+        lsr $EF
+        bcs k929c
+k92fd:
+        ldx $07DF
+        beq k9308
+        ldx #$00
+        stx $07FF
+        rts
+k9308:
+        lsr a
+        lsr a
+        bcs k92cf
+        lsr $EF
+        bcs k92be
+        lsr $EF
+        bcs k9334
+        lsr a
+        bcs k934c
+        lsr $EF
+        bcs k9334
+        lsr a
+        bcs k934c
+        lsr a
+        bcs k92e6
+        lsr $EF
+        bcs k92de
+        lsr a
+        bcs k9389
+        lsr $EF
+        bcs k937a
+        lsr a
+        bcs k939e
+        lsr $EF
+        .byte $B0, $7B ; bcs $93AE (out of slice)
+        rts
+k9334:
+        sty $07FF
+        lda $07FF
+        and #$08
+        bne k9342
+        lda #$14
+        bne k9344
+k9342:
+        lda #$3B
+k9344:
+        sta $07F9
+        lda #$8A
+        sta $4001
+k934c:
+        lda $07F9
+        lsr a
+        lsr a
+        tay
+        lda $07FF
+        and #$08
+        bne k9364
+        lda $90F8,y
+        sta $4000
+        lda $90FE,y
+        bne k9374
+k9364:
+        lda $9104,y
+        sta $4000
+        tya
+        lsr a
+        bcc k9372
+        lda #$54
+        bne k9374
+k9372:
+        lda #$62
+k9374:
+        jsr $9042
+        jmp $939E
+k937a:
+        lda #$0C
+        sta $07F9
+        sty $07FF
+        ldx #$1A
+        ldy #$7F
+        jsr $9031
+k9389:
+        lda $07F9
+        cmp #$06
+        bcc k9394
+        ldx #$FF
+        bne k9396
+k9394:
+        ldx #$00
+k9396:
+        lda #$0D
+k9398:
+        stx $4002
+        sta $4003
+k939e:
+        dec $07F9
+        bne k93ad
+        lda #$00
+        sta $07FF
+        lda #$90
+        sta $4000
+k93ad:
+        rts
+.incbin "build/rom.nes", $193BE, $2C52
 
