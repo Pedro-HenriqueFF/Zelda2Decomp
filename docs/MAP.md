@@ -281,6 +281,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank5 `$AD5E` routines/data | $AD5E/$AD7C/$ADE0 routines + $AD64 data span (HAND ASM, $AD5E-$AE14). Gate A PASS. |
 | bank5 `$AE15` routines/table | $AE15/$AE4A dispatch routines + $AEC1/$AEEE helpers (HAND ASM, $AE15-$AF18). Gate A PASS. |
 | bank5 `$AF19` dispatch/records | $AF19/$AF1F dispatch head + $AF3D records (HAND ASM, $AF19-$AFEC). Gate A PASS. |
+| bank5 `$AFED` records | $FF-terminated record + sub-records (HAND ASM, $AFED-$B08F). Gate A PASS. |
 | bank5 `$A1CA` routines/table | $A1CA/$A234 routines + $A210 table (HAND ASM, $A1CA-$A2A6). Gate A PASS. |
 | bank5 `$A133` routine/table | $A133 routine + $A17B table + $A180/$A188 routines (HAND ASM, $A133-$A1C9). Gate A PASS. |
 | bank5 `$9A85` overlap/routines | Overlap table + $9A8D/$9AF5/$9B07 routines (HAND ASM, $9A85-$9B39). Gate A PASS. |
