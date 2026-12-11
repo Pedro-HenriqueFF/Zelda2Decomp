@@ -1622,9 +1622,13 @@ impl Core {
                 // $70!=0 never matches in-window -> falls to $8601).
                 // Frozen-frame slips (17-18f vs 16f base) unmodelled.
                 if self.m.ram[0x7D] != 0 {
-                    staging::tail_86af(&mut self.m.ram);
+                    let _ = staging::tail_86af(&mut self.m.ram, &self.m.sram);
                 } else {
-                    staging::step_8601(&mut self.m.ram, &self.m.sram, self.prev_input_bits & 0x0F);
+                    let _ = staging::step_8601(
+                        &mut self.m.ram,
+                        &self.m.sram,
+                        self.prev_input_bits & 0x0F,
+                    );
                 }
             }
             1246 => {

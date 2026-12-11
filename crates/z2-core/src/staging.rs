@@ -2264,9 +2264,239 @@ pub fn df01_pack(ram: &mut [u8]) {
 /// Bank0 `$86AF` step tail: $563==7 && $12 even -> early out;
 /// else $7D-=1, $26+=1, scroll-ish $FD/$FC/$7F updates (builders
 /// $88B3/$88C7 omitted — $0302 stream is diff-covered).
-pub fn tail_86af(ram: &mut [u8]) {
+/// `$88E8` idx0 fill: $7A++ unless Right; $04D0[0..$17] prefill
+/// $0B/$0C, then per-column tile probes into $04D0 (cum from
+/// $FF walk until >= $76). Ends inc $7E, $17=0.
+fn fill_88e8(ram: &mut [u8], sram: &[u8]) {
+    if ram_get(ram, 0x562) & 1 == 0 {
+        ram_set(ram, 0x7A, ram_get(ram, 0x7A).wrapping_add(1));
+    }
+    let mut fill: u8 = 0x0C;
+    if ram_get(ram, 0x706) < 2 && ram_get(ram, 0x76) < 0x0C {
+        fill = 0x0B;
+    }
+    for x in (0..=0x17u8).rev() {
+        ram_set(ram, 0x04D0 + u16::from(x), fill);
+    }
+    ram_set(ram, 0x7B, ram_get(ram, 0x79));
+    ram_set(ram, 0x7C, ram_get(ram, 0x7A));
+    let mut col = ram_get(ram, 0x75).wrapping_sub(0x1E);
+    if ram_get(ram, 0x76) < 0x40 {
+        let mut x: u8 = 0;
+        loop {
+            if col < 0x4B {
+                fetch_col_ptr(ram, sram, col);
+                ram_set(ram, 0x03, 0xFF);
+                let mut y: u8 = 0;
+                loop {
+                    let cum = e001_step(ram, sram, y);
+                    y = y.wrapping_add(1);
+                    if cum >= ram_get(ram, 0x76) {
+                        break;
+                    }
+                }
+                let tile = ram_get(ram, 0x02);
+                ram_set(ram, 0x04D0 + u16::from(x), tile);
+            }
+            col = col.wrapping_add(1);
+            x = x.wrapping_add(1);
+            if x >= 0x18 {
+                break;
+            }
+        }
+    }
+    ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+    ram_set(ram, 0x17, 0);
+}
+
+/// `$8948` resumable stream build (idx1-6): emits descriptors
+/// from $04D0 tiles starting at $17; midexit/completion update
+/// $79/$7A/$7C + $7E/$17 exactly like asm (bank0:1061-1167).
+fn stream_8948(ram: &mut [u8]) {
+    ram_set(ram, 0x302, ram_get(ram, 0x79));
+    ram_set(ram, 0x0E, ram_get(ram, 0x79));
+    ram_set(ram, 0x303, ram_get(ram, 0x7A));
+    ram_set(ram, 0x0F, ram_get(ram, 0x7A));
+    ram_set(ram, 0x06, 0);
+    ram_set(ram, 0x07, ram_get(ram, 0x17));
+    loop {
+        let idx = ram_get(ram, 0x07);
+        let tile = ram_get(ram, 0x04D0 + u16::from(idx));
+        let mut x = tile.wrapping_mul(4);
+        let plus2 = ((ram_get(ram, 0x562) >> 1) != 0) != (ram_get(ram, 0x7E) & 4 != 0);
+        if plus2 {
+            x = x.wrapping_add(2);
+        }
+        // Pair loop: store until x even after increment.
+        loop {
+            let dst = 0x305 + u16::from(ram_get(ram, 0x06));
+            ram_set(ram, dst, T87A3.get(usize::from(x)).copied().unwrap_or(0));
+            ram_set(ram, 0x06, ram_get(ram, 0x06).wrapping_add(1));
+            x = x.wrapping_add(1);
+            if x & 1 == 0 {
+                break;
+            }
+        }
+        let n07 = idx.wrapping_add(1);
+        ram_set(ram, 0x07, n07);
+        if n07 == 0x18 {
+            // Completion.
+            let cnt = ram_get(ram, 0x06);
+            ram_set(ram, 0x304, cnt | 0x80);
+            let yv = cnt.wrapping_sub(2);
+            ram_set(ram, 0x306 + u16::from(yv), 0xFF);
+            if ram_get(ram, 0x7E) & 4 == 0 {
+                ram_set(ram, 0x17, 0);
+                ram_set(ram, 0x7E, 4);
+            } else {
+                ram_set(ram, 0x7E, 7);
+            }
+            if ram_get(ram, 0x562) >> 1 == 0 {
+                ram_set(ram, 0x7C, ram_get(ram, 0x7C).wrapping_add(1));
+            } else {
+                ram_set(ram, 0x7C, ram_get(ram, 0x7C).wrapping_sub(1));
+            }
+            let v79 = ram_get(ram, 0x7B);
+            ram_set(ram, 0x79, v79);
+            let v7a = ram_get(ram, 0x7C);
+            ram_set(ram, 0x7A, v7a);
+            return;
+        }
+        // Advance NT addr by $40.
+        let (lo, c) = ram_get(ram, 0x0F).overflowing_add(0x40);
+        ram_set(ram, 0x0F, lo);
+        let hi = ram_get(ram, 0x0E).wrapping_add(u8::from(c));
+        ram_set(ram, 0x0E, hi);
+        if hi & 3 == 3 && lo & 0xF0 >= 0xC0 {
+            // Midexit.
+            let cnt = ram_get(ram, 0x06);
+            ram_set(ram, 0x304, cnt | 0x80);
+            let yv = cnt.wrapping_sub(2);
+            ram_set(ram, 0x306 + u16::from(yv), 0xFF);
+            ram_set(ram, 0x7A, ram_get(ram, 0x7A) & 0x1F);
+            let v79 = (ram_get(ram, 0x79) ^ 0x08) & 0xF8;
+            ram_set(ram, 0x79, v79);
+            let v17 = ram_get(ram, 0x07);
+            ram_set(ram, 0x17, v17);
+            ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+            return;
+        }
+    }
+}
+
+/// `$8B02` idx7: $76 parity adjust, copy $04D0->$04E8, refill
+/// via $88E8, restore $76.
+fn fill_8b02(ram: &mut [u8], sram: &[u8]) {
+    let saved76 = ram_get(ram, 0x76);
+    let yv = ((saved76 & 1) ^ 1).wrapping_add(1);
+    if yv != ram_get(ram, 0x562) {
+        let adj = [0x0Fu8, 0xF1][usize::from(yv.wrapping_sub(1) & 1)];
+        ram_set(ram, 0x76, saved76.wrapping_add(adj));
+    } else if yv == 2 {
+        ram_set(ram, 0x76, saved76.wrapping_add(1));
+    } else {
+        ram_set(ram, 0x76, saved76.wrapping_sub(1));
+    }
+    for x in (0..=0x17u16).rev() {
+        let v = ram_get(ram, 0x04D0 + x);
+        ram_set(ram, 0x04E8 + x, v);
+    }
+    fill_88e8(ram, sram);
+    ram_set(ram, 0x76, saved76);
+}
+
+/// `$8BA8` 4-tile pack into $0305,x from $04D0/$04E8 at $72.
+fn pack_8ba8(ram: &mut [u8], blk: u8) {
+    let pack87 = |v: u8| T87A3.get(0x40 + usize::from(v)).copied().unwrap_or(0);
+    let dst = 0x305 + u16::from(blk);
+    ram_set(ram, dst, 0);
+    let y0 = ram_get(ram, 0x72);
+    let mut pack = pack87(ram_get(ram, 0x04D0 + u16::from(y0)));
+    pack |= pack87(ram_get(ram, 0x04E8 + u16::from(y0))) << 2;
+    pack |= pack87(ram_get(ram, 0x04D0 + u16::from(y0).wrapping_add(1))) << 4;
+    pack |= pack87(ram_get(ram, 0x04E8 + u16::from(y0).wrapping_add(1))) << 6;
+    if ram_get(ram, 0x76) & 1 == 0 {
+        pack = ((pack >> 2) & 0x33) | ((pack << 2) & 0xCC);
+    }
+    ram_set(ram, dst, pack);
+}
+
+/// `$8B76` one 4-byte stream block (idx8/9 inner).
+fn stream_block_8b76(ram: &mut [u8], blk: u8) {
+    let t77 = ram_get(ram, 0x77);
+    ram_set(ram, 0x302 + u16::from(blk), ((t77 & 0x10) >> 1) | 0x23);
+    let lo = ((t77 & 0x0E) << 2) | 0xC0 | ((ram_get(ram, 0x76) >> 1) & 7);
+    ram_set(ram, 0x303 + u16::from(blk), lo);
+    ram_set(ram, 0x304 + u16::from(blk), 0x01);
+    pack_8ba8(ram, blk);
+    ram_set(ram, 0x306 + u16::from(blk), 0xFF);
+}
+
+/// `$8B3A`/`$8B6E` build loop: `count` blocks with $75/$77
+/// advance per block (extra $75++ when ($77&$F)!=0x0E on the
+/// $8B3A entry path — shared loop body at $8B42).
+fn build_blocks_8b3a(ram: &mut [u8], count: u8, zero72: bool) {
+    ram_set(ram, 0x0B, count);
+    let mut blk: u8 = 0;
+    if zero72 {
+        ram_set(ram, 0x72, 0);
+    }
+    loop {
+        stream_block_8b76(ram, blk);
+        if ram_get(ram, 0x77) & 0x0F != 0x0E {
+            ram_set(ram, 0x75, ram_get(ram, 0x75).wrapping_add(1));
+            ram_set(ram, 0x72, ram_get(ram, 0x72).wrapping_add(1));
+        }
+        ram_set(ram, 0x75, ram_get(ram, 0x75).wrapping_add(1));
+        ram_set(ram, 0x72, ram_get(ram, 0x72).wrapping_add(1));
+        let v75 = ram_get(ram, 0x75);
+        let (r, q) = (v75 % 15, v75 / 15);
+        ram_set(ram, 0x00, r);
+        ram_set(ram, 0x77, (q << 4) | r);
+        blk = blk.wrapping_add(4);
+        if ram_get(ram, 0x72) >= ram_get(ram, 0x0B) {
+            break;
+        }
+        let _ = blk;
+    }
+    ram_set(ram, 0x7E, ram_get(ram, 0x7E).wrapping_add(1));
+}
+
+/// `$88C7` horizontal dispatch (bank0:995-1005): $7D>=$0E guard,
+/// then by $7E: 0 fill, 1-6 stream, 7 refill, 8/9 block builds,
+/// 10 park. Returns true if a stream was built (upload dirty).
+pub fn builder_88c7(ram: &mut [u8], sram: &[u8]) -> bool {
+    if ram_get(ram, 0x7D) >= 0x0E {
+        return false;
+    }
+    match ram_get(ram, 0x7E) {
+        0 => {
+            fill_88e8(ram, sram);
+            false
+        }
+        1..=6 => {
+            stream_8948(ram);
+            true
+        }
+        7 => {
+            fill_8b02(ram, sram);
+            false
+        }
+        8 => {
+            build_blocks_8b3a(ram, 0x0B, true);
+            true
+        }
+        9 => {
+            build_blocks_8b3a(ram, 0x18, false);
+            true
+        }
+        _ => false,
+    }
+}
+
+pub fn tail_86af(ram: &mut [u8], sram: &[u8]) -> bool {
     if ram_get(ram, 0x563) == 7 && ram_get(ram, 0x12) & 1 == 0 {
-        return;
+        return false;
     }
     ram_set(ram, 0x7D, ram_get(ram, 0x7D).wrapping_sub(1));
     ram_set(ram, 0x26, ram_get(ram, 0x26).wrapping_add(1));
@@ -2281,6 +2511,7 @@ pub fn tail_86af(ram: &mut [u8]) {
         };
         ram_set(ram, 0xFD, fd);
         ram_set(ram, 0x01, ram_get(ram, 0x75));
+        return false; // builder_88c7 parked (pacing, see STATUS)
     } else {
         if code & 8 != 0 {
             ram_set(ram, 0xFC, ram_get(ram, 0xFC).wrapping_add(1));
@@ -2301,7 +2532,9 @@ pub fn tail_86af(ram: &mut [u8]) {
         }
         ram_set(ram, 0x00, ram_get(ram, 0x76));
         ram_set(ram, 0x01, ram_get(ram, 0x75));
+        let _ = sram;
     }
+    false
 }
 
 /// Bank0 `$8601` directional tile-step (stage-5; $F7 dir bits:
@@ -2310,10 +2543,10 @@ pub fn tail_86af(ram: &mut [u8]) {
 /// $870F pass test (tile<$0B or tile==$0D&&$0788!=0; fail clears
 /// $70 and reverts). Pass tails pack $75/$76 via $DF01 then
 /// `tail_86af`. Builders $88B3/$88C7 omitted (see `tail_86af`).
-pub fn step_8601(ram: &mut [u8], sram: &[u8], dir: u8) {
+pub fn step_8601(ram: &mut [u8], sram: &[u8], dir: u8) -> bool {
     let dir = dir & 0x0F;
     if dir == 0 {
-        return;
+        return false;
     }
     ram_set(ram, 0x70, dir);
     let (code, dc74, dc73): (u8, i16, i16) = if dir & 1 != 0 {
@@ -2335,7 +2568,7 @@ pub fn step_8601(ram: &mut [u8], sram: &[u8], dir: u8) {
         ram_set(ram, 0x70, 0);
         ram_set(ram, 0x74, ram_get(ram, 0x74).wrapping_sub(dc74 as u8));
         ram_set(ram, 0x73, ram_get(ram, 0x73).wrapping_sub(dc73 as u8));
-        return;
+        return false;
     }
     match code {
         1 => {
@@ -2367,7 +2600,7 @@ pub fn step_8601(ram: &mut [u8], sram: &[u8], dir: u8) {
             df01_pack(ram);
         }
     }
-    tail_86af(ram);
+    tail_86af(ram, sram)
 }
 
 /// Bank7 `$CCAF` spawn-Y seed (stage-1 load at rel990, traced):
