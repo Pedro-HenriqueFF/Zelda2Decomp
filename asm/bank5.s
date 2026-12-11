@@ -1491,5 +1491,139 @@ j98d3:
         jsr $9A8D
         jsr $E4D9
         jmp $D6C1
-.incbin "build/rom.nes", $158FB, $2715
+; --- Hand asm: bank5 $98EB $D385 dispatch + routines ($98EB-$99DB).
+; $98EB:
+        lda $4E
+        sbc $4D
+        bpl j98f3
+        eor #$FF
+j98f3:
+        adc #$03
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp #$06
+        bcs j990c
+        jsr $D385
+; $9900-$990B $D385 table (words: $9911/$9911/$9989/$9989/$9989/$9989):
+        .byte $11, $99, $11, $99, $89, $99, $89, $99, $89, $99, $89, $99
+j990c:
+        lda #$01
+        sta $18
+        rts
+; $9911 (dispatch idx0/idx1):
+        lda $62
+        bne j994e
+        lda $F5
+        and #$40
+        beq j994f
+        lda $17
+        sta $18
+        lda $051B
+        and #$07
+        bne j994f
+        sta $03E7
+        sta $0401
+        ldy #$00
+        lda $CD
+        adc #$0C
+        bpl j9935
+        iny
+j9935:
+        lda $051C
+        and #$03
+        bne j993e
+        iny
+        iny
+j993e:
+        lda $999E,y
+        sta $71
+        lda #$FC
+        sta $057E
+        lda #$01
+        sta $62
+        sta $18
+j994e:
+        rts
+j994f:
+        lda $051D
+        and #$03
+        bne j9964
+        jsr $DC91
+        tya
+        eor #$01
+        sta $61
+        lda #$10
+        sta $0506
+        rts
+j9964:
+        ldy $0401
+        dey
+        cpy #$02
+        bcc j9988
+        lda $2A
+        cmp $29
+        bcc j9988
+        lda $17
+        eor #$01
+        sta $18
+        lda #$01
+        sta $0401
+        lsr a
+        sta $71
+        lda #$20
+        sta $ED
+        lsr a
+        sta $0504
+j9988:
+        rts
+; $9989 (dispatch idx2-idx5):
+        lda $62
+        bne j999d
+        lda $12
+        and #$C0
+        beq j999d
+        jsr $DC91
+        sty $61
+        lda #$02
+        sta $0506
+j999d:
+        rts
+; $999E table (lda $999E,y at $993E; lda $99A2,y at $99AD):
+        .byte $18, $E8, $00, $00, $14, $EC
+; $99A4:
+        lda $0506
+        beq j99b2
+        ldy $61
+        lda $99A2,y
+        sta $71
+        rts
+j99b2:
+        lda $62
+        bne j99b7
+        sta $71
+j99b7:
+        rts
+; $99B8:
+        jsr $9A0F
+        lda $2A
+        cmp #$A0
+        bcc j99cc
+        jsr $DAC1
+        sta $62
+        lda #$A0
+        sta $2A
+        .byte $D0, $16
+j99cc:
+        lda $17
+        sta $18
+        lda #$06
+        ldy $057E
+        bmi j99d9
+        lda #$02
+j99d9:
+        sta $81
+        rts
+.incbin "build/rom.nes", $159EC, $2624
 
