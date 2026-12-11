@@ -607,6 +607,15 @@ assets.rs scaffolding: 58224 lines, 2 statics (GAMEPLAY 58212L/2)
   never release off-screen, so reload $C9A5 spawns pick wrong free slots
   (port slots1,2 extra at f1752) and no contact knockback at f1901.
   Next unit: port `$EA32/$F27D` probes + `$DE3D` release path.
+  Deeper 2026-12-11: release is via `$DD34` (unmark $D6 entry unless
+  $BC<0, then $B6=0) reached from `$DDEC` (death-spin $DD6C completion
+  when $0504,x==0: $6E1D[type]==$FF → transform $DE20, else $DD34) —
+  $EA32 itself only computes box mirrors ($DA-$DD/$044B via $E1BE
+  probes), and $F27D computes $C9 off-screen bits + $CD relx. Reference
+  slots3-5 release by f1400 with $1A=1 (not the $1A>=2 $DD3D path):
+  they entered $B6==3 death-spin before f1400 (trajectory check pending)
+  or via $DE20 transform. Porting $EA32/$F27D/$DDEC/$DD34 cluster is the
+  next unit; it also gates $EF11 builder $C8-bit sprite culling.
   Reload builders then wired (rel1247-1291 normalized -403/-402 to the
   rel846 arms; component diff vs probe at f1751 = SRAM/NT 0 diffs), but
   deleting the rel1247-1291 diffs diverges at f1707 (partial-build pacing
