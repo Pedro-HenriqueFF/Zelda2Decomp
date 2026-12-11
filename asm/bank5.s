@@ -1728,5 +1728,96 @@ j9a76:
         jsr $EC02
         ldx $10
         rts
-.incbin "build/rom.nes", $15A95, $257B
+; --- Hand asm: bank5 $9A85 overlap table + $9A8D routines ($9A85-$9B39).
+; $9A85-$9A8C overlap table (adc $9A84,y at $9AA0; adc $9A87,y at $9AAD;
+; lda $9A8B,y at $9AE4; adc $9A89,y at $9B16; $9A84 rts byte is table base-1):
+        .byte $10, $FF, $11, $04, $F8, $02, $F6, $0A
+; $9A8D:
+        lda $62
+        ora $0479
+        ora $0509
+        bne j9af4
+        jsr $E9A2
+        ldy $A0
+        lda $CD
+        adc #$08
+        adc $9A84,y
+        sta $04
+        lda #$06
+        sta $06
+        ldy $18
+        lda $2A
+        adc $9A87,y
+        sta $05
+        lda #$09
+        sta $07
+        jsr $E9F9
+        bcs j9af5
+        jsr $E942
+        ldy $18
+        lda $2A
+        sta $05
+        lda #$1D
+        sta $07
+        jsr $E9F9
+        bcc j9b07
+        ldy #$00
+        sty $0401
+        dey
+        dec $C2
+        beq j9ade
+        lda #$38
+        sta $0509
+        ldy #$18
+j9ade:
+        sty $050D
+        jsr $DC91
+        lda $9A8B,y
+        sta $71
+        lda #$FD
+        sta $057E
+        lda #$01
+        sta $E9
+        sta $62
+j9af4:
+        rts
+; $9AF5:
+j9af5:
+        lda #$00
+        sta $0B
+        jsr $E371
+        lda $70
+        eor #$FF
+        sta $71
+        lda #$02
+        sta $EC
+j9b06:
+        rts
+; $9B07:
+j9b07:
+        jsr $E9D8
+        ldy #$00
+        lda $047F
+        pha
+        cmp $CD
+        bcs j9b15
+        iny
+j9b15:
+        pla
+        adc $9A89,y
+        sta $04
+        lda #$0E
+        sta $06
+        lda $0481
+        adc #$03
+        sta $05
+        lda #$02
+        sta $07
+        jsr $E9F9
+        bcs j9af5
+        jsr $E975
+        jsr $E9F9
+        bcc j9b06
+        jmp $E2EF
+.incbin "build/rom.nes", $15B4A, $24C6
 
