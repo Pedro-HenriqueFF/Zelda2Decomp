@@ -2656,5 +2656,96 @@ ib180:
         ldx $10
 ib1be:
         rts
-.incbin "build/rom.nes", $131CF, $E41
+; --- Hand asm: bank4 $B1BF init/update bodies ($B1BF-$B265).
+; $B1BF (entry via prior slice beq $B1BF):
+        lda #$80
+        sta $0504,x
+        inc $0499
+        rts
+; $B1C8 ($D385 idx3 via table at $B138):
+        lda $2A,x
+        cmp #$F0
+        bcs ib1d3
+        inc $2A,x
+        inc $2A,x
+        rts
+ib1d3:
+        lda #$00
+        sta $0499
+        lda #$60
+        sta $0504,x
+        rts
+; $B1DE (entry via jsr at $B122):
+        lda $12
+        asl a
+        bne ib1e3
+ib1e3:
+        jsr $EF11
+        jsr $D6C1
+        lda $A1,x
+        cmp #$22
+        beq ib1f6
+        lda $C9
+        bne ib1f6
+        jsr $DE40
+ib1f6:
+        lda #$01
+        cmp $B6,x
+        beq ib20c
+        sta $B6,x
+        lda #$FF
+        ldy $A1,x
+        sta $6E1D,y
+        sta $0504,x
+        lsr a
+        sta $040E,x
+ib20c:
+        rts
+; $B20D (entry via jsr at $B11F):
+        lda $0728
+        bne ib225
+        lda $072A
+        beq ib23c
+        lda #$FF
+        sta $050D
+        lda #$08
+        sta $EB
+        inc $0728
+        bne ib23c
+ib225:
+        ldy $A1,x
+        lda $6E1D,y
+        bpl ib23e
+        ldy $040E,x
+        bne ib239
+        lda #$80
+        inc $B6,x
+        lda #$80
+        sta $EB
+ib239:
+        jsr $EF11
+ib23c:
+        pla
+        pla
+ib23e:
+        rts
+; $B23F (entry via word at $A9A1):
+        ldy $A1,x
+        lda $6E1D,y
+        bmi ib260
+        lda $0728
+        beq ib250
+        lda #$06
+        jsr $9C45
+ib250:
+        jsr $EF11
+        jsr $E617
+        lda $12
+        and #$40
+        sta $0401,x
+        jsr $9C8C
+ib260:
+        jsr $B20D
+        jmp $B1E9
+.incbin "build/rom.nes", $13276, $D9A
 
