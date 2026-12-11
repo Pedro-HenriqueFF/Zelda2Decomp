@@ -247,6 +247,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank6 `$9A20` tick blocks | Five parallel tick blocks (HAND ASM, $9A20-$9B17). Gate A PASS. |
 | bank6 `$9B18` loaders | $9B18 reset/select + 4 song loaders (HAND ASM, $9B18-$9C86). Gate A PASS. |
 | bank6 `$9C87` tick complex | 4 channel blocks + FF run to $9FFF (HAND ASM, $9C87-$9FFF). Gate A PASS. |
+| bank6 `$A000` song tables | Mode-0 index stream + records + stream head (HAND ASM, $A000-$A1A1). Gate A PASS. |
 | bank2 `$9019` blob/routines | Last-record blob + $938F loop routine + $93BA pointer fetch (HAND ASM, $9019-$93FF). Gate A PASS. |
 | bank2 `$9400` dispatch tables | Enemy init/update word tables + byte tables; $95AD type33-init rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank2 `$96B3` routines | $96B3/$96BF/$96F3 routines + $9709 dedup + $9732 main (HAND ASM, $96B3-$97F2). Gate A PASS. |
