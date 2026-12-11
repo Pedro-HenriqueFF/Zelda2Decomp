@@ -2526,5 +2526,119 @@ ja051:
 ja058:
         ldx $10
         rts
-.incbin "build/rom.nes", $1606B, $1FA5
+; --- Hand asm: bank5 $A05B routines ($A05B-$A132).
+; $A05B:
+        lda $AF,x
+        pha
+        ldx #$1C
+        and #$10
+        beq ja066
+        ldx #$24
+ja066:
+        pla
+        and #$08
+        bne ja06f
+        inx
+        inx
+        inx
+        inx
+ja06f:
+        jsr $F1F4
+        jmp $F0D7
+; $A075:
+        jsr $DA02
+        jsr $DEB8
+        jsr $DEC8
+        jsr $DE3D
+        lda $A8,x
+        and #$10
+        beq ja094
+        lda $0773
+        sec
+        sbc #$01
+        bcs ja091
+        lda #$00
+ja091:
+        sta $0773
+ja094:
+        lda $074F
+        ora #$80
+        sta $074F
+        jsr $D6C1
+        lda $A1,x
+        cmp #$17
+        bne ja0fb
+        lda $C2,x
+        cmp #$C0
+        bcs ja0fb
+        asl $71,x
+        asl $057E,x
+        lda #$15
+        sta $A1,x
+        ldy #$05
+ja0b6:
+        lda $B6,y
+        beq ja0c0
+        dey
+        bpl ja0b6
+        bmi ja0fb
+ja0c0:
+        lda #$01
+        sta $B6,y
+        sta $1A,y
+        lda $C2,x
+        sta $C2,y
+        lda #$15
+        sta $A1,y
+        lda $71,x
+        sta $71,y
+        lda $057E,x
+        eor #$FF
+        sta $057E,y
+        lda $2A,x
+        adc #$10
+        sta $2A,y
+        lda $4E,x
+        adc #$10
+        sta $4E,y
+        lda $3C,x
+        adc #$00
+        sta $3C,y
+        lda #$FF
+        sta $C2,y
+        sta $C2,x
+ja0fb:
+        lda $C9
+        and #$0F
+        bne ja107
+        lda $A8,x
+        and #$03
+        beq ja10d
+ja107:
+        jsr $E8EB
+        jsr $DEB8
+ja10d:
+        lda $C9
+        and #$F0
+        bne ja119
+        lda $A8,x
+        and #$0C
+        beq ja132
+ja119:
+        lda $057E,x
+        eor #$FF
+        clc
+        adc #$01
+        sta $057E,x
+        jmp $DEC8
+; $A127 (fallthrough from jmp $DEC8 above is unreachable; entry unproven):
+        lda #$F0
+        bne ja12d
+        lda #$E0
+ja12d:
+        sta $71,x
+        sta $057E,x
+ja132:
+        rts
+.incbin "build/rom.nes", $16143, $1ECD
 
