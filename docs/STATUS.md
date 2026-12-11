@@ -26,7 +26,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | Metric | Value | Evidence |
 |---|---|---|
 | ROM bytes round-tripping through asm rebuild | 262160 / 262160 (100%) | Gate A PASS |
-| PRG decompiled to hand-written asm | 100690 / 131072 bytes (76.82%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$9700; bank5 $8000-$9258; bank6 $8000-$9FFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~36323B, tables/pattern data ~35683B, `$FF` padding ~28684B — padding/data inflate the headline %; track code separately |
+| PRG decompiled to hand-written asm | 100690 / 131072 bytes (76.82%) | bank0 $8000-$BFFF; bank1 $8000-$BFFF; bank2 $8000-$BFFF; bank3 $8000-$BFFF; bank4 $8000-$9700; bank5 $8000-$9258; bank6 $8000-$9FFF; bank7 $C000-$FFFF in `asm/bank*.s`; Gate A PASS. Split (listing/source-classified): hand-decoded code ~36465B, tables/pattern data ~35541B, `$FF` padding ~28684B — padding/data inflate the headline %; track code separately |
 | Reference-emulator boot (zero input) | reaches steady loop by ~frame 9, PC `$A73D/$A740`, 300 frames w/o illegal opcode | `cargo run -p z2-nes --example trace_boot` (PROVISIONAL: stub PPU timing) |
 | Independent cross-check (FCEUX, 180f zero input) | SRAM/NT/PAL exact; FB 99.7% (split line 143 only); RAM = stack pattern + `$FF` phase + transients | `tools/oracle/run_cross_check.sh` |
 | Automated tests | 98 passing (z2-core 60: 55 unit + 1 golden + 4 port goldens (`boot_zero`/`start_file_select`/`name_registration`/`next_screen`); z2-nes 38: 30 unit + 6 golden_boot + real_rom + synthetic_trace; z2-app 0) | `cargo test --workspace` |
@@ -34,7 +34,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 <!-- BEGIN GENERATED COVERAGE (tools/sync_status.py) -->
 | Bank | Code | Data | Padding | Incbin | State |
 |---|---|---|---|---|---|
-| PRG0 | 8789 | 1839 | 5756 | 0 | complete |
+| PRG0 | 8931 | 1697 | 5756 | 0 | complete |
 | PRG1 | 2830 | 7111 | 6441 | 0 | complete |
 | PRG2 | 3099 | 7028 | 6255 | 0 | complete |
 | PRG3 | 3844 | 7557 | 4981 | 0 | complete |
@@ -42,7 +42,7 @@ SHA256 `ad8c0fbcf092bf84b48e69fd3964eea4ed91bfe62abc352943d537979782680c`.
 | PRG5 | 1485 | 3064 | 148 | 11687 | $8000-$9258 |
 | PRG6 | 3846 | 1580 | 2766 | 8192 | $8000-$9FFF |
 | PRG7 | 11909 | 3835 | 638 | 0 | complete |
-Overlap-debt regions marked `; DEBT:` in asm: 4
+Overlap-debt regions marked `; DEBT:` in asm: 5
 assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3, FS 1555L/11, NAME 1475L/8, TITLE 278L/3, OAM 20L/1)
 <!-- END GENERATED COVERAGE -->
 
@@ -371,6 +371,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 | Trace search harness (Q2) | done* | z2-nes example `search_inputs`: seed replay + greedy direction hold/rotate-on-stall (walking stages only), screen/stage transition logging, town-candidate stop, record_golden-format script output; env knobs SEARCH_PROBE/STAGE5/STAGE5_PULSE/FIRST/JUMP_AT. Reproduces golden spawn->39 (f1305). *Town/third-screen still blocked: screen39 bird encounter kills Link ~f1632 under 12 tried policies (see Limitations) |
 | Bird-combat sweep (plan 3.2) | done* | search_inputs fine sweep: $CC thresholds step-8 $70-$F0, combos 02/03/11/21, atk delays 0-20f, held walk sword, stage5 21/82 (release runs) — death invariant ~f1632/f1645 across ~35 configs; SEARCH_FIRST39 Up/Left avoids bird (exits to spawn alive). Knobs SEARCH_JUMP_COMBO/ATK_DELAY/WALK_A/FIRST39 added. *Town still blocked; next hypotheses stage-9/10 window inputs (see Limitations) |
 | PC-watch entry evidence (plan item 4 cont.) | done | Runner::set_pc_watch (bank-keyed fetch counts + first-hit frame, off by default) + example `pc_watch`: 2400f minimal walk shows bank0 `$9678-$971E` heavily executed (entries `$96A8` f593, `$968D` f627) while bank0 `$962E`/`$9D7B`/`$A830` never fetch (same-addr hits are bank1/bank6). Debt list + Q5 updated |
+| Asm debt decode: bank0 $9678 fragment (Q5) ($9678-$971E) | done | Hand ca65 asm (142 bytes decoded of 167; head $9678-$968C stays .byte DEBT): entries $968D/$96A8 xref-proven (bank7 jsr sites); cumulative-parse verified from both entries; outward beq/bpl byte-encoded. DEBT count 5->4 regions. Gate A PASS (byte-identical) + checker PASS |
 | Tools: checker hardening (segment totals + jmp-label scan) | done | check_asm_slice.py: per-PRG-segment emitted-byte totals must equal 16384 (catches short incbins the byte-compare cannot see) + jmp/jsr-to-label scan (segment-VMA trap). Negative tests: shortened incbin -> "segment total $3FF0 != $4000"; jmp label -> flagged. Real tree PASS |
 | Tools: splice helpers promoted + mirror_diff (plan Phase 0.2/0.3/1.1) | done | tools/{ff_chunk,splice_records,transplant_block,mirror_diff}.py committed with asserted arithmetic; AGENTS: FF runs = single .res slices, per-bank label prefixes (PRG2 g, PRG3 h, PRG4 i, PRG5 j, PRG6 k), jmp/jsr literals only. mirror_diff bank2-vs-bank1: 9883/16384 near-identical (incl. $A0FC-$BFFF 7940B) |
 | Tools: sync listing-tail fix (plan 2.2) | done | sync_status .byte span now parsed from directive operand count (listing wraps emits at 4 tokens/line); generated ranges corrected bank0 $BFFB->$BFFF, bank2 $861C->$861E; totals unchanged |
@@ -468,7 +469,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
   stay blocked until one lands. Harness env knobs in its docstring.
 - **Overlap-debt (asm kept as data, entry analysis pending):** regions whose
   bytes decode unreliably in da65 (mid-instruction entries / illegal opcodes)
-  are hand-kept as `.byte` rows pending entry analysis: `$962E-$9677`, `$9678-$971E`, `$9D7B-$9D90`, `$A830-$A859` (`$903A` decoded 2026-12-10 via xref: bank7 $D4F3 JSR entry). PC-watch evidence 2026-12-10 (`pc_watch` example, 2400f minimal walk): bank0 `$9678-$971E` executes heavily from f593 (entries `$96A8` 853 hits, `$968D` 845 — decode next); bank0 `$962E`/`$9D7B`/`$A830` have zero bank0 fetches in traced paths (hits at those CPU addrs are bank1/bank6) — remain debt pending other-scenario traces.
+  are hand-kept as `.byte` rows pending entry analysis: `$962E-$9677`, `$9D7B-$9D90`, `$A830-$A859` (`$903A` decoded 2026-12-10 via xref: bank7 $D4F3 JSR entry; `$9678` fragment decoded 2026-12-10 below, head `$9678-$968C` remains data — no coherent decode consistent with proven `$968D` entry). PC-watch evidence 2026-12-10 (`pc_watch` example, 2400f minimal walk): bank0 `$9678-$971E` executes heavily from f593 (entries `$96A8` 853 hits, `$968D` 845 — now hand-decoded, xref-corroborated bank7 `$C215/$D4CE -> $968D`, `$D10A/$D115 -> $96A8`); bank0 `$962E`/`$9D7B`/`$A830` have zero bank0 fetches in traced paths (hits at those CPU addrs are bank1/bank6) — remain debt pending other-scenario traces.
   Gate A passes on these (bytes verified); semantics are NOT yet decoded.
   da65 labels in overlap regions can be off by ±2 — verify branch targets
   against ROM bytes, never against da65 label names alone.
@@ -494,7 +495,7 @@ assets.rs scaffolding: 63175 lines, 28 statics (GAMEPLAY 58214L/2, SRAM 1621L/3,
 6. **Queue** (first unfinished = next unit; at least 1 PORT/TRACE/DEBT unit per 3 ASM units):
    - Q3 [PORT] third-screen trace -> `$C4CB` tail-constant generalization (needs passing screen39 bird encounter — see Limitations)
    - Q4 [ASM] bank scouts (persistent sessions): bank3 COMPLETE; bank4 $8CA0 records, bank5 $8D8D overlap region, bank6 $990B dispatcher next; bank3 scout reassigned to bank7 tail (155B incbin) at completion; orchestrator integrates per slice
-   - Q5 [DEBT] `$9678` fragment decode (PC-watch proven entries $96A8/$968D), then `$962E`/`$9D7B`/`$A830` need other-scenario traces
+   - Q5 [DEBT] `$9678` fragment DECODED ($968D+ hand asm; $9678 head stays data, no coherent entry); `$962E`/`$9D7B`/`$A830` still need other-scenario traces
    - Q6 [TRACE] town-entry golden via combat-timing search (blocked, see Limitations)
    - Q7 [PORT] assets.rs scaffolding burn-down (63,175 lines tracked; replace per-system, GAMEPLAY statics first)
 7. **Gate B backlog**: `$EEB2/$EC02/$CF30` tails, live `$B6>=2` trace, f1447

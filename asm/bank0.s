@@ -2753,18 +2753,81 @@ b962d:
         .byte $13, $1F, $23, $00, $01, $02, $04, $08, $0D, $17, $23, $00, $00, $01, $03, $05
         .byte $09, $0F, $23, $C8, $F4, $E8, $D0, $B8, $88, $40
 ; DEBT: fragment kept as data pending entry analysis
-; --- Hand asm: bank0 $9678 fragment data ($9678-$971E).
+; --- Hand asm: bank0 $9678 fragment ($9678-$971E).
+; DEBT: $9678-$968C head kept as data (overlaps proven $968D entry at $AD byte;
+; no coherent linear decode from $9678 - see Q5 proposal evidence in STATUS).
         .byte $28, $64, $2C, $BC, $B0, $98, $AC, $70, $28, $32, $96, $90, $20, $DC, $C4, $A0
-        .byte $28, $70, $6E, $20, $68, $AD, $76, $07, $38, $ED, $71, $07, $AD, $75, $07, $ED
-        .byte $70, $07, $90, $05, $A9, $01, $8D, $4C, $07, $AC, $01, $03, $C0, $08, $B0, $74
-        .byte $A2, $00, $AD, $50, $07, $2C, $4F, $07, $F0, $6D, $2C, $50, $07, $10, $6C, $0E
-        .byte $4F, $07, $4E, $4F, $07, $BD, $2E, $96, $99, $02, $03, $C8, $E8, $E0, $13, $90
-        .byte $EE, $98, $48, $AC, $01, $03, $AD, $77, $07, $18, $69, $D0, $99, $09, $03, $AD
-        .byte $78, $07, $18, $69, $D0, $99, $05, $03, $AD, $83, $07, $AA, $18, $6D, $01, $03
-        .byte $A8, $88, $A9, $97, $99, $0C, $03, $88, $CA, $D0, $F9, $C8, $AD, $73, $07, $8D
-        .byte $64, $05, $4A, $4A, $4A, $4A, $4A, $85, $00, $C6, $00, $30, $09, $A9, $C6, $99
-        .byte $0C, $03, $C8, $4C, $01, $97, $AD, $50, $07, $49, $C0, $8D, $50, $07, $68, $A8
-        .byte $88, $8C, $01, $03, $4C, $BB, $97
+        .byte $28, $70, $6E, $20, $68
+b968d:  lda $0776
+        sec
+        sbc $0771
+        lda $0775
+        sbc $0770
+        bcc b96a1
+        lda #$01
+        sta $074C
+b96a1:  ldy $0301
+        cpy #$08
+        bcs b971c
+b96a8:  ldx #$00
+        lda $0750
+        bit $074F
+        .byte $F0, $6D              ; beq $971F
+        bit $0750
+        .byte $10, $6C              ; bpl $9723
+b96b7:  asl $074F
+        lsr $074F
+        lda $962E,x
+        sta $0302,y
+        iny
+        inx
+        cpx #$13
+        bcc b96b7
+        tya
+        pha
+        ldy $0301
+        lda $0777
+        clc
+        adc #$D0
+        sta $0309,y
+        lda $0778
+        clc
+        adc #$D0
+        sta $0305,y
+        lda $0783
+        tax
+        clc
+        adc $0301
+        tay
+        dey
+        lda #$97
+b96ec:  sta $030C,y
+        dey
+        dex
+        bne b96ec
+        iny
+        lda $0773
+        sta $0564
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta $00
+        dec $00
+        bmi b970e
+        lda #$C6
+        sta $030C,y
+        iny
+        jmp $9701
+b970e:  lda $0750
+        eor #$C0
+        sta $0750
+        pla
+        tay
+        dey
+        sty $0301
+b971c:  jmp $97BB
 ; --- Hand asm: bank0 $971F routines ($971F-$97F0).
         .byte $30, $96, $50, $F9
 ; $9723:

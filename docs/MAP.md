@@ -83,7 +83,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank0 `$9908` routines | Object/scroll routines (HAND ASM, $9908-$99E5): $98A6/$D55E writes, $9925 compare gates, $9977 scroll adjust. Gate A PASS. |
 | bank0 `$97F1` routines | Slot scan/spawn (HAND ASM, $97F1-$9907): $981B writes, $9847 probe, $9888 loop, $98C0 OAM writes. Gate A PASS. |
 | bank0 `$971F` routines | Copy/fill routines (HAND ASM, $971F-$97F0): $9641,x copy, $A5A4 pair writes, $C8/$C7 fills, $97B9 pointer writes. Gate A PASS. |
-| bank0 `$9678` fragment | Fragment data (HAND ASM, $9678-$971E): .byte rows (mid-instruction entries, kept as data). Gate A PASS. |
+| bank0 `$9678` fragment | Head data ($9678-$968C, no coherent entry) + decoded $968D+ routines (HAND ASM, $9678-$971E). Gate A PASS. |
 | bank0 `$9610`/`$962E` | Routine + data (HAND ASM, $9610-$9677): $0752/$12 gates -> $D1CE, interleaved data kept as .byte rows. Gate A PASS. |
 | bank0 `$959C` routine | Input/flag routine (HAND ASM, $959C-$960F): $F7/$F5 bit gates, $0743/$0742/$0741 writes, $960B $ED fragment. Gate A PASS. |
 | bank0 `$949E` routines | Advance/state routines (HAND ASM, $949E-$959B): table advance, $94C5 state machine via $D19B integrator tail. Gate A PASS. |
