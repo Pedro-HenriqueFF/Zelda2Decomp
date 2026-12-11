@@ -97,8 +97,9 @@ Order (each = one routine-port unit, goldens must stay green):
    fill, `$BCBF` split stream, `$B678` interactive OAM build, `$BD75`
    letter store + `$B529` at `$20CD`; SPR series were dead statics;
    scout block002).
-3. SRAM boot/transition (1,621L/3): `SRAM_BOOT_F1/F2`, `SRAM_TRANSITION`
-   via the boot-copy/tables routines (`$CD40` chunk family).
+3. SRAM boot/transition DONE 2026-12-11 (`$B960` boot init phased
+   f1/f2, `$BA40` refresh rel2-5 phased, `$B24E` copy rel6, patches rel7;
+   scout block003 — `$CD40` ruled out for boot).
 4. GAMEPLAY windows expansion (58,214L/2): extend computed windows beyond
    rel166-507/890-988 (scroll, diffs) screen by screen as traces land
    (depends on Phase 4 traces for new screens).

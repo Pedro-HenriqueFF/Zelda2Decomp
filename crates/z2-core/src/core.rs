@@ -454,11 +454,50 @@ impl Core {
 
     /// `$BA40` refresh for one slot: marker `$5A`, copies back
     /// (header 50B, stream 224B) making the `$6002` buffers authoritative.
-    fn fs_refresh_slot(&mut self, slot: usize) {
+    /// `stream_from..stream_to` phases the stream copy across frames
+    /// (frame boundaries fall mid-copy at traced byte counts).
+    fn fs_refresh_slot(&mut self, slot: usize, stream_from: usize, stream_to: usize, marker: bool) {
         let (_, hd, sd, hs, ss) = self.fs_slot_ptrs(slot);
-        self.fs_marker(slot, 0x5A);
-        self.fs_sram_copy(hd, hs, 50);
-        self.fs_sram_copy(sd, ss, 224);
+        if marker {
+            self.fs_marker(slot, 0x5A);
+        }
+        if stream_from == 0 {
+            self.fs_sram_copy(hd, hs, 50);
+        }
+        self.fs_sram_copy(
+            sd + stream_from as u16,
+            ss + stream_from as u16,
+            stream_to - stream_from,
+        );
+    }
+
+    fn fs_rom_copy(&mut self, src_off: usize, dst_cpu: u16, n: usize) {
+        let d = usize::from(dst_cpu.wrapping_sub(0x6000));
+        for (k, &v) in self.prg_slice(src_off, n).iter().enumerate() {
+            if let Some(o) = self.m.sram.get_mut(d + k) {
+                *o = v;
+            }
+        }
+    }
+
+    /// `$B960` boot-init slot: 50B header template from bank5 `$BAE3`
+    /// to hdr-dst, stream copy from bank5 `$BB15` (224B to `$BBF5`),
+    /// marker `$A5` when `marker` (jb99d, after the copies).
+    /// `stream_from..stream_to` phases the stream copy across boot
+    /// frames (slot2 splits 36/224 at the f1/f2 boundary).
+    fn fs_boot_slot(&mut self, slot: usize, stream_from: usize, stream_to: usize, marker: bool) {
+        let (_, hd, sd, _, _) = self.fs_slot_ptrs(slot);
+        if stream_from == 0 {
+            self.fs_rom_copy(BANK5_PRG_OFFSET + usize::from(0xBAE3u16 - 0x8000), hd, 50);
+        }
+        self.fs_rom_copy(
+            BANK5_PRG_OFFSET + usize::from(0xBB15u16 - 0x8000) + stream_from,
+            sd + stream_from as u16,
+            stream_to - stream_from,
+        );
+        if marker {
+            self.fs_marker(slot, 0xA5);
+        }
     }
 
     fn upload_palette(&mut self, prg_offset: usize) {
@@ -629,14 +668,15 @@ impl Core {
     fn boot_phase(&mut self, f: u64) {
         match f {
             1 => {
-                for (addr, val) in assets::SRAM_BOOT_F1 {
-                    self.m.sram[*addr as usize] = *val;
-                }
+                // $B960 boot init (from $A6A0 head), slot2 first: header
+                // template + stream copy; frame boundary after 36
+                // stream bytes (traced).
+                self.fs_boot_slot(2, 0, 36, false);
             }
             2 => {
-                for (addr, val) in assets::SRAM_BOOT_F2 {
-                    self.m.sram[*addr as usize] = *val;
-                }
+                self.fs_boot_slot(2, 36, 224, true);
+                self.fs_boot_slot(1, 0, 224, true);
+                self.fs_boot_slot(0, 0, 224, true);
             }
             3 => {
                 // Nametable fill $F4: $2000-$23BF (mirrors to $2400 page).
@@ -757,12 +797,30 @@ impl Core {
             }
             _ => {}
         }
-        if (2..=7).contains(&rel) {
-            for (r, addr, val) in assets::SRAM_TRANSITION {
-                if *r == rel as u8 {
-                    self.m.sram[*addr as usize] = *val;
-                }
+        // $BA40 refresh slots 2/1/0 phased across rel2-5 (stream copy
+        // frame boundaries at 196/179/163 bytes, traced), rel6 $B24E
+        // pristine $BC19 copy to $7F00, rel7 patched buffer to $7F00.
+        match rel {
+            2 => self.fs_refresh_slot(2, 0, 196, true),
+            3 => {
+                self.fs_refresh_slot(2, 196, 224, false);
+                self.fs_refresh_slot(1, 0, 179, true);
             }
+            4 => {
+                self.fs_refresh_slot(1, 179, 224, false);
+                self.fs_refresh_slot(0, 0, 163, true);
+            }
+            5 => self.fs_refresh_slot(0, 163, 224, false),
+            6 => {
+                let off = BANK5_PRG_OFFSET + usize::from(FS_STREAM_START - 0x8000);
+                let pristine = self.prg_slice(off, usize::from(FS_STREAM_END - FS_STREAM_START));
+                self.m.sram[0x1F00..0x1F00 + pristine.len()].copy_from_slice(&pristine);
+            }
+            7 => {
+                let patched = self.fs_patched_stream();
+                self.m.sram[0x1F00..0x1F00 + patched.len()].copy_from_slice(&patched);
+            }
+            _ => {}
         }
         if rel >= 12 && (rel - 12) % 4 == 0 {
             let tile_idx = 0x200 + 1;
@@ -1154,9 +1212,9 @@ impl Core {
                         self.fs_marker(1, 0xA5);
                         self.fs_commit_slot(0, true);
                     }
-                    7 => self.fs_refresh_slot(2),
-                    8 => self.fs_refresh_slot(1),
-                    9 => self.fs_refresh_slot(0),
+                    7 => self.fs_refresh_slot(2, 0, 224, true),
+                    8 => self.fs_refresh_slot(1, 0, 224, true),
+                    9 => self.fs_refresh_slot(0, 0, 224, true),
                     _ => {}
                 }
                 if rel >= 11 {
