@@ -494,5 +494,88 @@ i82d7:
         .byte $1F, $21, $13, $15, $1B, $1D, $1F, $21, $17, $19, $23, $25, $27, $F5, $2D, $2F
         .byte $29, $2B, $0F, $11, $13, $15, $0F, $11, $17, $19, $09, $F5, $0B, $F5, $0D, $F5
         .byte $31, $33, $45, $47, $31, $33, $49, $4B, $DC, $37, $0A, $F2
-.incbin "build/rom.nes", $1166A, $29A6
+; --- Hand asm: bank4 $965A init bodies ($965A-$9700).
+; $965A:
+        lda $AF,x
+        bne i966b
+        lda $C9
+        beq i966b
+        lda #$40
+        sta $2A,x
+        lda #$00
+        sta $71,x
+        rts
+; $966B:
+i966b:
+        lda #$01
+        sta $0444,x
+        sta $AF,x
+        jsr $EF11
+        jsr $E617
+        lda $81,x
+        beq i9695
+        ldy $0504,x
+        bne i9695
+        cmp #$02
+        bne i968c
+        lda #$FF
+        sta $81,x
+        jmp $BC23
+i968c:
+        jsr $BC23
+        jsr $EF11
+        jsr $E563
+i9695:
+        lda $80
+        cmp #$08
+        bne i96a0
+        lda #$F8
+        sta $0480
+i96a0:
+        ldy #$01
+        inx
+        jsr $F27D
+        ldx $10
+        lda $1A,x
+        cmp #$02
+        bcc i96b1
+        jmp $DD3D
+i96b1:
+        lda $C9
+        and #$FC
+        beq i96c0
+        lda $A8,x
+        and #$0F
+        sta $A8,x
+        jmp $DE6C
+i96c0:
+        jsr $E48B
+        jsr $E677
+        jsr $E4D9
+        jsr $DEBE
+        jsr $EA32
+        jsr $D6C1
+        jsr $DC91
+        lda $A8,x
+        and #$08
+        beq i96e0
+        lda #$02
+        sta $057E,x
+i96e0:
+        lda $A8,x
+        and #$04
+        .byte $F0, $1B ; beq $9701 (next slice)
+        sta $04A0,x
+        jsr $9E17
+        jsr $DAC1
+        sta $71,x
+        lda $0F
+        adc #$1E
+        cmp #$3C
+        .byte $90, $0B ; bcc $9704 (next slice)
+        ldy $60,x
+        lda $9657,y
+        sta $71,x
+        rts
+.incbin "build/rom.nes", $11711, $28FF
 

@@ -211,6 +211,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank4 `$8D46` records + FF | Remaining pointed records + FF run to $93FF (HAND ASM, $8D46-$93FF). Gate A PASS. |
 | bank4 `$9400` tables + `$95AD` rts | Dispatch word runs + byte tables + shared rts (HAND ASM, $9400-$95AD). Gate A PASS. |
 | bank4 `$95AE` data | Lead data + word runs + byte tables (HAND ASM, $95AE-$9659). Gate A PASS. |
+| bank4 `$965A` init bodies | $965A gate + $966B main init body (HAND ASM, $965A-$9700). Gate A PASS. |
 | bank5 `$8000` opening | Data + $80EE/$812F $D385 routines + $817E routine (HAND ASM, $8000-$818E). Gate A PASS. |
 | bank5 `$818F` routines | $818F tables + $81AD cluster + $8201 selector + $826A chain (HAND ASM, $818F-$82C6). Gate A PASS. |
 | bank5 `$82C7` tables/records | $82C7 sub-tables + pointed records (HAND ASM, $82C7-$838F). Gate A PASS. |
