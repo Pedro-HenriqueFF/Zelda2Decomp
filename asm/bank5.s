@@ -3192,5 +3192,192 @@ ja54e:
         rts
 ; --- Hand asm: bank5 $A54F FF padding ($A54F-$A5FF).
         .res $B1, $FF
-.incbin "build/rom.nes", $16610, $1A00
+; --- Hand asm: bank5 $A600 NMI tail table + $A610 routines ($A600-$A7C0).
+; $A600-$A60F pointer table (lda $A600,x/$A601,x by $0725 at $A648; entry into it
+; unproven - kept as data); $A610 entry (jmp $A610 from bank7 $C078 NMI tail);
+; $A6D9/$A6FF $D385 dispatch routines with inline tables at $A6DF/$A705.
+; $A600-$A60F table:
+        .byte $02, $03, $3D, $AF, $F5, $BB, $BD, $D0, $61, $AF, $00, $7F, $BF, $BC, $55, $BD
+; $A610:
+        lda $FF
+        and #$7C
+        ora $0747
+        sta $FF
+        sta $2000
+        lda $FE
+        and #$E0
+        sta $2001
+        ldy $0726
+        bne ja62c
+        lda $FE
+        ora #$1E
+ja62c:  sta $FE
+        ldx $2002
+        lda #$00
+        sta $2005
+        sta $2005
+        sta $2003
+        lda #$02
+        sta $4014
+        lda $0725
+        asl a
+        tax
+        lda $A600,x
+        sta $00
+        lda $A601,x
+        sta $01
+        jsr $D2EC
+        lda #$3F
+        sta $2006
+        ldy #$00
+        sty $2006
+        sty $2006
+        sty $2006
+        lda $FF
+        sta $2000
+        lda $2002
+        lda $FC
+        sty $2005
+        sta $2005
+        lda $FE
+        sta $2001
+        sty $0301
+        sty $0725
+        dey
+        sty $0302
+        jsr $C032
+        lda $F7
+        sta $0744
+        jsr $D346
+        .byte $EE, $12, $00         ; inc $0012
+        jsr $A6D9
+        lda $2002
+        lda $FF
+        ora #$80
+        sta $FF
+        sta $2000
+        rti
+; $A6A0:
+        jsr $B960
+        jsr $D281
+        ldy #$1F
+ja6a8:  sta $E0,y
+        dey
+        bpl ja6a8
+        sta $4011
+        lda #$0F
+        sta $4015
+        sta $076B
+        lda #$00
+        sta $2001
+        jsr $D24C
+        jsr $D266
+        inc $0726
+        lda #$06
+        sta $0768
+        lda #$80
+        sta $0100
+        lda #$B0
+        sta $FF
+        sta $2000
+        rts
+; $A6D9:
+        jsr $D174
+        jsr $D385
+; $A6DF-$A6E6 $D385 table:
+        .byte $F0, $A6, $2D, $B2, $E5, $A6, $A9, $C0
+        sta $0100
+        lda #$00
+        sta $076C
+        rts
+; $A6F0:
+        lda $0736
+        cmp #$03
+        bcc ja6ff
+        jsr $A8CF
+        jsr $A918
+        lda #$00
+ja6ff:  jsr $D168
+        jsr $D385
+; $A705-$A70E $D385 table:
+        .byte $0F, $A7, $1F, $AF, $2E, $A7, $37, $A7, $6D, $AB
+        jsr $D29C
+        lda #$0F
+        jsr $BF9D
+        lda $0568
+        bne ja723
+        lda #$01
+        sta $EA
+        inc $0568
+ja723:  jsr $ADE0
+        lda #$00
+        jsr $BFB1
+        jmp $C722
+; $A72E:
+        jsr $A8C1
+        inc $0727
+        jmp $C72D
+; $A737:
+        ldy #$00
+ja739:  nop
+        dey
+        bne ja739
+ja73d:  bit $2002
+        bvc ja73d
+        ldy #$00
+ja744:  dey
+        bne ja744
+        ldy #$4A
+ja749:  dey
+        bne ja749
+        lda $FF
+        and #$FC
+        ora $36
+        sta $FF
+        sta $2000
+        lda $27
+        ldy $28
+        sta $2006
+        sty $2006
+        lda $2007
+        lda $2007
+        lda $2002
+        lda $FC
+        cmp #$60
+        bne ja787
+        lda #$80
+        sta $0504
+        jsr $A795
+        lda $E8
+        cmp #$08
+        beq ja781
+        jmp $ABF7
+ja781:  inc $0736
+        jmp $A795
+ja787:  lda $E8
+        cmp #$02
+        bne ja795
+        lda $12
+        and #$03
+        bne ja795
+        inc $FC
+ja795:  lda $F7
+        cmp $0744
+        beq ja7c0
+        and #$10
+        beq ja7c0
+        lda #$00
+        sta $0727
+        sta $0761
+        jsr $D250
+        lda #$80
+        sta $EA
+        lda #$00
+        sta $0747
+        sta $0568
+        sta $073E
+        inc $0726
+        inc $076C
+ja7c0:  rts
+.incbin "build/rom.nes", $167D1, $183F
 
