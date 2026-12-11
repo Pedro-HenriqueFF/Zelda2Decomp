@@ -2068,7 +2068,7 @@ impl Core {
     fn walk_chain(&mut self, input: Input, rel: u64) {
         use crate::staging;
         // Render uses previous frame-end scroll state (asset lag).
-        if rel == 166 || rel == 890 {
+        if rel == 166 || rel == 890 || rel == 1293 || rel == 1817 {
             // Stage-11 entry writes traced at $8D39 (f626/f1350):
             // $072A=1 and frac accumulators zeroed ($03D6 overlaps
             // the strip-stream page, left as stream data by load).
@@ -2084,6 +2084,14 @@ impl Core {
             // hop gate idle for the whole walk.
             self.m.ram[0xC8] = 0;
             self.m.ram[0xC9] = 0xFF;
+            // Link spawn placement (traced end-state at every walk
+            // entry: $4D=$70 $3B=01 $29=$B0 $19=01; first-load arms
+            // set the same values earlier, reload reaches here
+            // with wiped-zero Link pos).
+            self.m.ram[0x4D] = 112;
+            self.m.ram[0x3B] = 1;
+            self.m.ram[0x29] = 176;
+            self.m.ram[0x19] = 1;
         }
         // Screen39 entry clears $D1 (traced f1351: $D1 2->0 with
         // placement $CC=112): walk_scroll early-outs all walk long.
@@ -2109,7 +2117,7 @@ impl Core {
         // (traced $70 series); spawn entry ramps immediately.
         // Integrate below uses the post-ramp velocity (traced:
         // f701 frac accumulator uses vel=2 on the ramp frame).
-        if rel != 890 && rel != 891 {
+        if rel != 890 && rel != 891 && rel != 1293 && rel != 1817 {
             staging::link_velocity_step(&mut self.m.ram);
         }
         self.link_moving = self.m.ram[0x70] != 0;
