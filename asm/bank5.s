@@ -4611,5 +4611,244 @@ jb659:
         sta $7F79,y
 jb677:
         rts
-.incbin "build/rom.nes", $17688, $988
+; --- Hand asm: bank5 $B678 routines ($B678-$B830).
+; $B678 (entry unproven: no jsr/jmp xref):
+        ldy $073E
+        bne jb692
+        lda #$06
+        sta $0725
+        inc $073E
+        lda #$00
+        sta $19
+        sta $1E
+        sta $1F
+        sta $20
+        jmp $B502
+jb692:
+        lda #$00
+        sta $0726
+        lda $F5
+        and #$10
+        beq jb6ac
+        lda $19
+        cmp #$03
+        bne jb6ac
+        lda #$00
+        sta $073E
+        inc $073B
+        rts
+jb6ac:
+        lda $F5
+        and #$20
+        beq jb6c6
+        lda #$04
+        sta $EB
+        inc $19
+        lda $19
+        cmp #$04
+        bne jb6c2
+        lda #$00
+        sta $19
+jb6c2:
+        lda #$00
+        sta $1E
+jb6c6:
+        lda $1A
+        ora #$08
+        sta $1A
+        lda $19
+        cmp #$03
+        beq jb6e4
+        asl a
+        bne jb6d8
+        clc
+        adc #$01
+jb6d8:
+        tay
+        and $1A
+        bne jb6e4
+        inc $19
+        tya
+        asl a
+        jmp $B6D8
+jb6e4:
+        ldx $19
+        lda $B421,x
+        sta $1B
+        lda #$4C
+        .byte $8D, $4D, $00
+        ldy $1B
+        dey
+        dey
+        dey
+        dey
+        jsr $B574
+        lda #$2C
+        ldy #$58
+        jsr $B596
+        lda $1B
+        cmp #$78
+        bne jb711
+        lda #$F8
+        sta $0204
+        sta $0208
+        jmp $B8C4
+jb711:
+        lda $F5
+        and #$C0
+        beq jb727
+        lda #$01
+        sta $EB
+        inc $1E
+        lda $1E
+        cmp #$08
+        bne jb727
+        lda #$00
+        sta $1E
+jb727:
+        lda #$68
+        ldx $1E
+jb72b:
+        beq jb734
+        clc
+        adc #$08
+        dex
+        jmp $B72B
+jb734:
+        sta $03D6
+        lda $1B
+        cmp #$78
+        bne jb73f
+        lda #$F8
+jb73f:
+        sta $24
+        lda $1D
+        and #$08
+        beq jb74b
+        lda #$F8
+        sta $24
+jb74b:
+        lda $24
+        sta $0204
+        dec $0204
+        lda $03D6
+        sta $0207
+        lda #$FF
+        sta $0205
+        lda #$03
+        sta $0206
+        lda $F7
+        and #$0F
+        bne jb772
+        lda #$00
+        sta $21
+        sta $22
+        jmp $B831
+jb772:
+        lda $21
+        beq jb78e
+        inc $22
+        lda $22
+        cmp #$1F
+        bmi jb78b
+        and #$07
+        bne jb78b
+        lda #$20
+        sta $22
+        jmp $B78E
+        beq jb78e
+jb78b:
+        jmp $B831
+jb78e:
+        lda #$01
+        sta $21
+        lda #$02
+        sta $EB
+        lda $F7
+        and #$03
+        beq jb7f2
+        cmp #$01
+        bne jb7cf
+        inc $1F
+        lda $1F
+        cmp #$0B
+        bne jb7ae
+        inc $20
+        lda #$00
+        sta $1F
+jb7ae:
+        lda $20
+        cmp #$04
+        bne jb7ba
+        lda #$00
+        sta $1F
+        sta $20
+jb7ba:
+        lda $20
+        cmp #$02
+        bne jb7cc
+        lda $1F
+        cmp #$06
+        bne jb7cc
+        lda #$00
+        sta $1F
+        inc $20
+jb7cc:
+        jmp $B831
+jb7cf:
+        dec $1F
+        bpl jb7e3
+        dec $20
+        lda #$0A
+        sta $1F
+        lda $20
+        cmp #$02
+        bne jb7e3
+        lda #$05
+        sta $1F
+jb7e3:
+        lda $20
+        bpl jb7ef
+        lda #$03
+        sta $20
+        lda #$0A
+        sta $1F
+jb7ef:
+        jmp $B831
+jb7f2:
+        lda $F7
+        and #$08
+        beq jb814
+        dec $20
+        bpl jb803
+        lda #$03
+        sta $20
+        jmp $B811
+jb803:
+        lda $1F
+        cmp #$06
+        bmi jb811
+        lda $20
+        cmp #$02
+        bne jb811
+        dec $20
+jb811:
+        jmp $B831
+jb814:
+        inc $20
+        lda $20
+        cmp #$04
+        bne jb823
+        lda #$00
+        sta $20
+        jmp $B831
+jb823:
+        lda $1F
+        cmp #$06
+        .byte $30, $08
+        lda $20
+        cmp #$02
+        .byte $D0, $02
+        inc $20
+.incbin "build/rom.nes", $17841, $7CF
 

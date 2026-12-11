@@ -296,6 +296,7 @@ Public-disassembly names stay in code comments as `BankN_$AAAA_Name` until verif
 | bank5 `$B421` routines | Overlap head + state routines (HAND ASM, $B421-$B4FC). Gate A PASS. |
 | bank5 `$B4FD` table/routines | $B4FD table + $B502/$B529/$B574/$B596 routines (HAND ASM, $B4FD-$B5B4). Gate A PASS. |
 | bank5 `$B5B5` routines | $B5B5/$B5D8/$B603/$B63C routines (HAND ASM, $B5B5-$B677). Gate A PASS. |
+| bank5 `$B678` routines | $B678 state routine + input state machine (HAND ASM, $B678-$B830). Gate A PASS. |
 | bank5 `$A1CA` routines/table | $A1CA/$A234 routines + $A210 table (HAND ASM, $A1CA-$A2A6). Gate A PASS. |
 | bank5 `$A133` routine/table | $A133 routine + $A17B table + $A180/$A188 routines (HAND ASM, $A133-$A1C9). Gate A PASS. |
 | bank5 `$9A85` overlap/routines | Overlap table + $9A8D/$9AF5/$9B07 routines (HAND ASM, $9A85-$9B39). Gate A PASS. |
