@@ -1613,5 +1613,20 @@ h9cae:  lda $0730
         .byte $F2, $E8, $EE, $F4, $DA, $EB, $DE, $FD, $E9, $DE, $EB, $EC, $E2, $EC, $ED, $DE
         .byte $E7, $ED, $FD, $DF, $E2, $E7, $DD, $F4, $E1, $DE, $DA, $EB, $ED, $FD, $E8, $EF
         .byte $DE, $EB, $F4, $E8, $DC, $DE, $DA, $E7, $FF
-.incbin "build/rom.nes", $EFCE, $1042
+; --- Hand asm: bank3 $AFBE tables records ($AFBE-$B081).
+; Records $B052/$B081; next $B082.
+        .byte $80, $A3, $A5, $A3, $BE, $A3, $D2, $A3, $FB, $A3, $25, $A4, $2C, $A4, $40, $A4
+        .byte $57, $A4, $81, $A4, $A4, $A4, $CD, $A4, $E1, $A4, $07, $A5, $2B, $A5, $53, $A5
+        .byte $7E, $A5, $A1, $A5, $C8, $A5, $EA, $A5, $14, $A6, $22, $A6, $44, $A6, $56, $A6
+        .byte $7A, $A6, $9C, $A6, $A8, $A6, $D1, $A6, $F5, $A6, $1D, $A7, $37, $A7, $53, $A7
+        .byte $5C, $A7, $88, $A7, $AF, $A7, $D9, $A7, $FE, $A7, $23, $A8, $4D, $A8, $78, $A8
+        .byte $A2, $A8, $C8, $A8, $E0, $A8, $07, $A9, $2E, $A9, $55, $A9, $79, $A9, $9E, $A9
+        .byte $C4, $A9, $F0, $A9, $F7, $A9, $20, $AA, $33, $AA, $46, $AA, $4F, $AA, $5A, $AA
+        .byte $83, $AA, $93, $AA, $A9, $AA, $BF, $AA, $D3, $AA, $FC, $AA, $24, $AB, $39, $AB
+        .byte $51, $AB, $7A, $AB, $88, $AB, $AA, $AB, $D0, $AB, $F5, $AB, $13, $AC, $3E, $AC
+        .byte $60, $AC, $7E, $AC, $A4, $AC, $CA, $AC, $E6, $AC, $01, $AD, $27, $AD, $49, $AD
+        .byte $72, $AD, $9A, $AD, $BF, $AD, $DF, $AD, $F6, $AD, $19, $AE, $1F, $AE, $38, $AE
+        .byte $5F, $AE, $85, $AE, $A9, $AE, $CC, $AE, $EC, $AE, $0F, $AF, $28, $AF, $4B, $AF
+        .byte $71, $AF, $95, $AF
+.incbin "build/rom.nes", $F092, $F7E
 
